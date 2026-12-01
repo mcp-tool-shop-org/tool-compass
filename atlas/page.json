@@ -23,56 +23,82 @@
       "kind": "part",
       "name": "npm",
       "partLabel": "npm"
+    },
+    {
+      "doors": 1,
+      "importedBy": [],
+      "importedByTests": [
+        "tests"
+      ],
+      "kind": "part",
+      "name": "scripts",
+      "partLabel": "scripts"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
-      "changed": 20,
+      "added": 3,
+      "changed": 13,
       "moved": 0,
       "parts": 5,
       "removed": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "Dockerfile is now also read by tests/test_gateway_handlers.py and tests/test_ui.py.",
+        "kind": "import-added",
+        "sentence": "tests now imports scripts.",
         "subjects": [
-          "Dockerfile",
-          "tests/test_gateway_handlers.py",
-          "tests/test_ui.py"
+          "tests",
+          "scripts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "CI now also runs scripts/check_pillow_exception_expiry.py.",
+        "subjects": [
+          ".github/workflows/ci.yml",
+          "scripts/check_pillow_exception_expiry.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "docker-entrypoint.sh is now read by tests/test_gateway_handlers.py.",
+        "sentence": ".github/workflows/ci.yml is now read by scripts/check_pillow_exception_expiry.py and tests/test_pillow_exception_guard.py.",
         "subjects": [
-          "docker-entrypoint.sh",
-          "tests/test_gateway_handlers.py"
+          ".github/workflows/ci.yml",
+          "scripts/check_pillow_exception_expiry.py",
+          "tests/test_pillow_exception_guard.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "gateway.py is now also read by tests/test_gateway_handlers.py.",
+        "sentence": "_version.py is now also read by tests/test_pillow_exception_guard.py.",
         "subjects": [
-          "gateway.py",
-          "tests/test_gateway_handlers.py"
+          "_version.py",
+          "tests/test_pillow_exception_guard.py"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "And 1 more new writer or reader of a place.",
+        "sentence": "analytics.py is now also read by tests/test_pillow_exception_guard.py.",
+        "subjects": [
+          "analytics.py",
+          "tests/test_pillow_exception_guard.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 13 more new writers and readers of places.",
         "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "20 files changed content, across 5 parts.",
+        "sentence": "3 files added and 13 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "b8a7f76284b2cef575b8bbfcb0499605f8d72d1f",
-      "generatedAt": "2026-11-11T22:49:12.709Z"
+      "commit": "03a2cf4315de134caedc90124f0e79f81180cc74",
+      "generatedAt": "2026-11-12T08:47:23.869Z"
     },
     "unchanged": false
   },
@@ -81,9 +107,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "03a2cf4315de134caedc90124f0e79f81180cc74",
+  "commit": "413a657bcc634b39e7545619aafce899bdc5b7b3",
   "defaultBranch": "main",
-  "derived": "8 parts, mostly Python (46 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 5 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
+  "derived": "8 parts, mostly Python (48 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 5 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
     {
       "checks": [
@@ -141,7 +167,7 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 3
+          "files": 4
         },
         {
           "boundary": "site",
@@ -151,7 +177,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 32
+          "files": 33
         }
       ],
       "runs": [
@@ -159,14 +185,15 @@
         "docker-entrypoint.sh",
         "gateway.py",
         "scripts/check-org-urls.sh",
+        "scripts/check_pillow_exception_expiry.py",
         "scripts/regenerate-scorecard.sh",
         "scripts/verify-metrics.sh",
         "ui.py",
         "npm/test/",
         "tests/"
       ],
-      "runsCount": 9,
-      "runsMore": 37,
+      "runsCount": 10,
+      "runsMore": 39,
       "sends": [
         "uploads coverage to Codecov",
         "runs the pre-commit hooks",
@@ -400,10 +427,10 @@
       ]
     }
   ],
-  "generatedAt": "2026-11-12T08:47:23.869Z",
+  "generatedAt": "2026-12-01T06:55:03.992Z",
   "limits": [
     "11 writes and 4 reads use paths built at run time and are not named here.",
-    "5 writes and 35 reads go to a path their caller passes, not to this repository.",
+    "5 writes and 36 reads go to a path their caller passes, not to this repository.",
     "There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
@@ -593,11 +620,11 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 34,
+  "testFiles": 35,
   "testedBy": {
     "npm": 1,
     "root": 28,
-    "scripts": 0
+    "scripts": 1
   },
   "testedByScript": [
     "npm"
@@ -607,13 +634,7 @@
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
-  "untested": [
-    {
-      "part": "scripts",
-      "partLabel": "scripts",
-      "testedBy": 0
-    }
-  ],
+  "untested": [],
   "untestedNote": [
     "npm is tested only by its package's own test script, which a workflow runs."
   ],

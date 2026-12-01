@@ -21,7 +21,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "fa3ecd5634876e89ef8c792f83ef88667407dba29fb267044300b5db5acfda7c",
+          "hash": "9b4c73b161f63c4a57c1d057e45c66fb1606316b8a236c677e2d00e60670ac1c",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -218,11 +218,15 @@
           "path": ".gitignore"
         },
         {
+          "hash": "33e18000003ea592ceb22cf23894781d792f56d59224e23803148ed44704e0d6",
+          "path": ".polyglot-pins.json"
+        },
+        {
           "hash": "33660e831ab68e25be8741a6247222bd135052bab9ce7669e5418b8cdc713a2c",
           "path": ".pre-commit-config.yaml"
         },
         {
-          "hash": "a08cd185fcda063392216888a10fd077fed1cc22d4810ddbdcd187f3f93047f9",
+          "hash": "b03536a16bf9344285a803352a823a38ed5efca2e0dad443481448b6da2f69d6",
           "path": "CHANGELOG.md"
         },
         {
@@ -246,23 +250,23 @@
           "path": "Makefile"
         },
         {
-          "hash": "db75bc1b9b41436b66b9571a99729000b9f5b85e9c6f176dc52ddd8cbe8bb2be",
+          "hash": "2c43235e7902b4d482e450c3dd3be1b76acf1fe770b21bb83fba117dbc0a7502",
           "path": "README.es.md"
         },
         {
-          "hash": "bb631c895b606add95314a26b85160938d29624dbb189c5161cce4081000a7f4",
+          "hash": "7934fba2e5ed4864f1d97daaf1944225b8ae3d8c205a90898433c62653959511",
           "path": "README.fr.md"
         },
         {
-          "hash": "cd74a8678ac2b7f831eb3f884696382c83cb0e04ba9d286b2a07bd216c8de7f6",
+          "hash": "e1e63d67edf953d4202825bc9f5ed61a96bcf5b024e12c83b0f5ed25524b1d32",
           "path": "README.hi.md"
         },
         {
-          "hash": "b708eaa18494c700f16df0e2838c650f03d919e618e31a403ef4b70e4e052a46",
+          "hash": "497632c2d62e86cdcf0375e44684c31906c9f772ba4de40bf3873bea00d21f78",
           "path": "README.it.md"
         },
         {
-          "hash": "7afd0e07e6c5ddb744bc132472c75d65b6cb88cc772a7b5c08fbdf3726f2ac98",
+          "hash": "fcf5b5cb873a1bda2b420bdb45a4f3b0141006e80665e98560f0e8811d061099",
           "path": "README.ja.md"
         },
         {
@@ -270,11 +274,11 @@
           "path": "README.md"
         },
         {
-          "hash": "e409c6ddd2612c19a4e35e941bdff89abd4f7db319d4cd62a991e21db3b5772c",
+          "hash": "efcdc6d8ed60f85833f41349997037fa748843578720a070b770a52ceb1fdbb4",
           "path": "README.pt-BR.md"
         },
         {
-          "hash": "20b4f81017220efa61c04e6c70a74c86f920800194a8b1bdb58c25a6fa4ebee9",
+          "hash": "2c348072475dfe92d1fe2e1483920da8499c1f9012304f81cfdec86d4ebb4efe",
           "path": "README.zh.md"
         },
         {
@@ -3715,10 +3719,10 @@
             {
               "in": "main",
               "kind": "except",
-              "line": 4234
+              "line": 4238
             }
           ],
-          "hash": "938fb2d40581e98cb405824ff1d5636610b4fe7c4bf2c04a6769f883811ba936",
+          "hash": "eab8613001778aa99f8332a1d6f29fd33aca1381bf2378bf2cad42628ae479fe",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -7250,6 +7254,79 @@
           "path": "scripts/check-org-urls.sh"
         },
         {
+          "entry": "main",
+          "entryRule": 1,
+          "exports": [
+            "check_expiry",
+            "ignore_vuln_present",
+            "main"
+          ],
+          "failurePaths": [
+            {
+              "kind": "raise",
+              "line": 116
+            }
+          ],
+          "hash": "25cbf4cfdf383d2c2ead96deff6b8d8fcd6a81a32e3d102a594a1a86bb15a48a",
+          "path": "scripts/check_pillow_exception_expiry.py",
+          "sequences": [
+            {
+              "calls": [
+                {
+                  "line": 42,
+                  "name": "splitlines",
+                  "target": null
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "ignore_vuln_present"
+            },
+            {
+              "calls": [
+                {
+                  "line": 42,
+                  "name": "splitlines",
+                  "target": null,
+                  "via": "ignore_vuln_present"
+                },
+                {
+                  "branch": "today >= EXPIRY_DATE",
+                  "line": 67,
+                  "name": "isoformat",
+                  "target": null
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "check_expiry"
+            },
+            {
+              "calls": [
+                {
+                  "line": 42,
+                  "name": "splitlines",
+                  "target": null,
+                  "via": "ignore_vuln_present"
+                },
+                {
+                  "branch": "today >= EXPIRY_DATE",
+                  "line": 67,
+                  "name": "isoformat",
+                  "target": null,
+                  "via": "check_expiry"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": true,
+              "isDefaultExport": false,
+              "name": "main"
+            }
+          ]
+        },
+        {
           "hash": "8b6f5b33185a80a704b233308dbfcf5fb275be28cfbf3303169234b14b988836",
           "path": "scripts/regenerate-scorecard.sh"
         },
@@ -7282,8 +7359,21 @@
       "importConfidence": "full",
       "name": "scripts",
       "origin": "authored",
+      "outsidePlaces": [
+        {
+          "reads": 1,
+          "where": [
+            "caller"
+          ],
+          "writes": 0
+        }
+      ],
+      "outsideReads": 1,
       "role": "code",
-      "testedBy": 0,
+      "testRunners": [
+        "pytest"
+      ],
+      "testedBy": 1,
       "unresolvedSites": 0
     },
     {
@@ -7299,11 +7389,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "ef594c8a92ff33a7cc33f7584a74a7faca476a9bfe48c96770548bda01e2c600",
+          "hash": "cda5f4f78fda4e5bb581e350b4ee26d1e1ea0eecfcad8d0035ce29efdcd70cdd",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "859a8307d6339930fd472d7617a348202dc86f67e4dd71d956e0888ad4806459",
+          "hash": "9ed7b339725f4f6b3e8b1cdff855925c9946271a0d45bbdf3b69006e6badf62a",
           "path": "site/package.json"
         },
         {
@@ -7734,7 +7824,7 @@
           "testFramework": "pytest"
         },
         {
-          "hash": "74a77759fca1ea4311990b468add342cf6c8da827dd39b5a7c405b38b3317013",
+          "hash": "1be03edd2af8b2a75c9a9473b6eec2df0926206957cc89124c777e7224f02071",
           "importOrder": [
             "gateway.py",
             "chain_indexer.py",
@@ -7801,6 +7891,35 @@
             "tool_manifest.py"
           ],
           "path": "tests/test_indexer.py",
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "expiry_checker",
+            "find_pil_imports",
+            "find_upload_surface_violations"
+          ],
+          "hash": "c6c1bc7d33530b94e14a02b0731a57524c251c82f4001df7b969a9b4aadbe1ef",
+          "importsFiles": [
+            "scripts/check_pillow_exception_expiry.py"
+          ],
+          "names": [
+            "_version.py",
+            "analytics.py",
+            "backend_client_mcp.py",
+            "backend_client_simple.py",
+            "bootstrap.py",
+            "chain_indexer.py",
+            "cli.py",
+            "config.py",
+            "embedder.py",
+            "gateway.py",
+            "indexer.py",
+            "sync_manager.py",
+            "tool_manifest.py",
+            "ui.py"
+          ],
+          "path": "tests/test_pillow_exception_guard.py",
           "testFramework": "pytest"
         },
         {
@@ -8039,7 +8158,8 @@
           "job": "test",
           "programs": [
             "grep",
-            "pip-audit"
+            "pip-audit",
+            "python"
           ],
           "step": "Audit Web UI extra for vulnerabilities"
         },
@@ -8453,7 +8573,7 @@
         {
           "boundary": "scripts",
           "depth": 0,
-          "files": 3
+          "files": 4
         },
         {
           "boundary": "site",
@@ -8463,7 +8583,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 32
+          "files": 33
         }
       ],
       "readers": [],
@@ -8609,6 +8729,11 @@
           "runKind": "executes"
         },
         {
+          "job": "test",
+          "path": "scripts/check_pillow_exception_expiry.py",
+          "runKind": "executes"
+        },
+        {
           "job": "lint",
           "path": "scripts/regenerate-scorecard.sh",
           "runKind": "executes",
@@ -8697,7 +8822,7 @@
           "via": "docker build Dockerfile"
         }
       ],
-      "runsCount": 28,
+      "runsCount": 29,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -8713,7 +8838,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 32,
+          "files": 33,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -8722,7 +8847,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 32,
+          "files": 33,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -8740,14 +8865,14 @@
         },
         {
           "config": "pyproject.toml",
-          "files": 32,
+          "files": 33,
           "job": "nightly-fuzz",
           "runner": "pytest",
           "step": "Run Hypothesis (nightly profile)"
         },
         {
           "config": "pyproject.toml",
-          "files": 32,
+          "files": 33,
           "job": "integration",
           "runner": "pytest",
           "step": "Run integration tests"
@@ -9938,14 +10063,37 @@
       "fromTests": true,
       "kind": "file",
       "to": "root"
+    },
+    {
+      "from": "tests",
+      "fromTests": true,
+      "kind": "file",
+      "to": "scripts"
     }
   ],
   "engine": "1.26.0",
   "generatedFrom": {
-    "commit": "03a2cf4315de134caedc90124f0e79f81180cc74",
-    "tracked": 120
+    "commit": "413a657bcc634b39e7545619aafce899bdc5b7b3",
+    "tracked": 123
   },
   "landings": [
+    {
+      "readers": [
+        {
+          "by": "scripts/check_pillow_exception_expiry.py",
+          "call": "literal",
+          "confidence": "ast"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": ".github/workflows/ci.yml",
+      "writers": []
+    },
     {
       "readers": [
         {
@@ -10105,6 +10253,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "_version.py",
@@ -10116,6 +10270,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "analytics.py",
@@ -10138,6 +10298,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "backend_client_mcp.py",
@@ -10149,6 +10315,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "backend_client_simple.py",
@@ -10160,6 +10332,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "bootstrap.py",
@@ -10171,6 +10349,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         },
         {
           "by": "tests/test_regressions_swarm_02.py",
@@ -10201,6 +10385,12 @@
         },
         {
           "by": "tests/test_features_v2_2_0.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
@@ -10248,6 +10438,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "config.py",
@@ -10277,6 +10473,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "embedder.py",
@@ -10318,6 +10520,12 @@
           "fromTests": true
         },
         {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "tests/test_regressions_swarm_01.py",
           "call": "read_text",
           "confidence": "ast",
@@ -10344,6 +10552,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         },
         {
           "by": "tests/test_regressions_swarm_02.py",
@@ -10497,6 +10711,18 @@
     {
       "readers": [
         {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "scripts/check_pillow_exception_expiry.py",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": ".github/workflows/release.yml",
           "confidence": "config"
         }
@@ -10532,6 +10758,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "sync_manager.py",
@@ -10571,6 +10803,12 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "tool_manifest.py",
@@ -10582,6 +10820,18 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "tests/test_pillow_exception_guard.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
         },
         {
           "by": "tests/test_regressions_swarm_02.py",
@@ -10603,7 +10853,7 @@
   "overlaps": [],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 34,
+  "testFiles": 35,
   "unassigned": [],
   "unseen": [
     {
