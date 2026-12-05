@@ -65,7 +65,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "npm",
-      "qualifyingSourceCommits": 8,
+      "qualifyingSourceCommits": 9,
       "rebaseline": null
     },
     {
@@ -101,7 +101,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "scripts",
-      "qualifyingSourceCommits": 0,
+      "qualifyingSourceCommits": 1,
       "rebaseline": null
     },
     {
@@ -133,7 +133,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "tests",
-      "qualifyingSourceCommits": 15,
+      "qualifyingSourceCommits": 16,
       "rebaseline": null
     }
   ],
@@ -156,8 +156,8 @@
         "path": ".github/dependabot.yml"
       },
       {
-        "commits": 21,
-        "lines": 843,
+        "commits": 23,
+        "lines": 878,
         "path": ".github/workflows/ci.yml"
       },
       {
@@ -186,8 +186,8 @@
         "path": ".polyglot-pins.json"
       },
       {
-        "commits": 14,
-        "lines": 267,
+        "commits": 15,
+        "lines": 271,
         "path": "CHANGELOG.md"
       },
       {
@@ -276,8 +276,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 12,
-        "lines": 361,
+        "commits": 13,
+        "lines": 388,
         "path": "atlas/README.md"
       },
       {
@@ -286,18 +286,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 12,
-        "lines": 1328,
+        "commits": 13,
+        "lines": 1415,
         "path": "atlas/page.json"
       },
       {
-        "commits": 12,
-        "lines": 3228,
+        "commits": 13,
+        "lines": 3580,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 12,
-        "lines": 15733,
+        "commits": 13,
+        "lines": 16035,
         "path": "atlas/structure.json"
       },
       {
@@ -406,8 +406,8 @@
         "path": "npm/README.md"
       },
       {
-        "commits": 13,
-        "lines": 329,
+        "commits": 14,
+        "lines": 333,
         "path": "npm/bin/tool-compass.js"
       },
       {
@@ -416,8 +416,8 @@
         "path": "npm/logo-lockup.png"
       },
       {
-        "commits": 9,
-        "lines": 18,
+        "commits": 10,
+        "lines": 20,
         "path": "npm/package.json"
       },
       {
@@ -426,8 +426,8 @@
         "path": "npm/test/smoke.test.js"
       },
       {
-        "commits": 12,
-        "lines": 62,
+        "commits": 13,
+        "lines": 64,
         "path": "pyproject.toml"
       },
       {
@@ -444,6 +444,11 @@
         "commits": 1,
         "lines": 6,
         "path": "scripts/check-org-urls.sh"
+      },
+      {
+        "commits": 1,
+        "lines": 116,
+        "path": "scripts/check_pillow_exception_expiry.py"
       },
       {
         "commits": 1,
@@ -606,6 +611,11 @@
         "path": "tests/test_indexer.py"
       },
       {
+        "commits": 1,
+        "lines": 411,
+        "path": "tests/test_pillow_exception_guard.py"
+      },
+      {
         "commits": 5,
         "lines": 187,
         "path": "tests/test_regressions_swarm_01.py"
@@ -661,9 +671,17 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-01T06:55:03.992Z",
+  "generatedAt": "2026-12-05T21:04:09.008Z",
   "generatedFrom": {
-    "commit": "413a657bcc634b39e7545619aafce899bdc5b7b3"
+    "commit": "756e4349db5f1d85ad3473c6f6437b1b634de820"
+  },
+  "packageImports": {
+    "filesWithLeftOutImports": 0,
+    "importSitesNotPackageNames": 0,
+    "importSitesPackageInternal": 0,
+    "importSitesResolvedInRepository": 0,
+    "namesLeftOut": {},
+    "namesLeftOutOmitted": 0
   },
   "pairs": [
     {
@@ -675,17 +693,24 @@
     },
     {
       "a": "CHANGELOG.md",
+      "b": "npm/bin/tool-compass.js",
+      "either": 14,
+      "shared": 7,
+      "strength": 0.5
+    },
+    {
+      "a": "CHANGELOG.md",
       "b": "npm/package.json",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
+      "either": 12,
+      "shared": 7,
+      "strength": 0.583333
     },
     {
       "a": "CHANGELOG.md",
       "b": "pyproject.toml",
-      "either": 13,
-      "shared": 7,
-      "strength": 0.538462
+      "either": 14,
+      "shared": 8,
+      "strength": 0.571429
     },
     {
       "a": "README.es.md",
@@ -886,65 +911,65 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "npm/bin/tool-compass.js",
       "b": "npm/package.json",
-      "either": 8,
-      "shared": 6,
-      "strength": 0.75
+      "either": 9,
+      "shared": 7,
+      "strength": 0.777778
     },
     {
       "a": "npm/bin/tool-compass.js",
       "b": "pyproject.toml",
-      "either": 11,
-      "shared": 6,
-      "strength": 0.545455
+      "either": 12,
+      "shared": 7,
+      "strength": 0.583333
     },
     {
       "a": "npm/package.json",
       "b": "pyproject.toml",
-      "either": 9,
-      "shared": 6,
-      "strength": 0.666667
+      "either": 10,
+      "shared": 7,
+      "strength": 0.7
     }
   ],
   "parameters": {
@@ -957,16 +982,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-11-25T08:00:45-05:00",
+    "headDate": "2026-12-05T16:01:25-05:00",
     "inScopeFiles": 128,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 63,
+    "qualifyingCommits": 66,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-05-29T13:00:45.000Z",
+    "since": "2026-06-08T21:01:25.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

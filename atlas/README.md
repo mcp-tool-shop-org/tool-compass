@@ -1,24 +1,19 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-01 from commit 413a657 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit 756e434 by Atlas 1.28.0.
 
 ## What this is
 
 8 parts, mostly Python (48 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 5 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-11-12 (03a2cf4)
+## What changed since 2026-12-01 (413a657)
 
-- tests now imports scripts.
-- CI now also runs scripts/check_pillow_exception_expiry.py.
-- .github/workflows/ci.yml is now read by scripts/check_pillow_exception_expiry.py and tests/test_pillow_exception_guard.py.
-- _version.py is now also read by tests/test_pillow_exception_guard.py.
-- analytics.py is now also read by tests/test_pillow_exception_guard.py.
-- And 13 more new writers and readers of places.
-- 3 files added and 13 changed content, across 5 parts.
+- CI's schedule trigger now also names `0 9 * * 1` and no longer names `0 9 * * 1,3,5`.
+- 5 files changed content, across 3 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request to main; on a push to main touching 16 paths; on a schedule (`0 9 * * 1,3,5`); or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 39 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 13 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
+1. **CI.** On a pull request to main; on a push to main touching 16 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 39 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 13 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
 2. **Publish.** When a release is published; when the workflow Release completes; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 1 more; packs LICENSE, README.md, _version.py and 14 more into an image.
 3. **Release.** When a tag matching `v*` is pushed; or by hand. Runs ui.py.
 4. **Release Binaries.** When a release is published; on a `workflow_call` event; or by hand. Runs ui.py; builds cli.py.
@@ -91,7 +86,7 @@ No two parts export a helper that looks alike.
 
 ## Hand-authored
 
-People write .github/, assets/, docs/ and site/; 11 writes with paths built at run time may land here.
+People write .github/ and site/. The data in assets/ and docs/ is written by no code this map names; 11 writes with paths built at run time may land here.
 
 ## Where to start
 
