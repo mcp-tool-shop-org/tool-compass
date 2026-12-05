@@ -156,7 +156,9 @@ jobs:
         # and is covered by the release-binaries darwin-arm64 freeze, not
         # every-push pytest. Do not revive 3.11/3.13: those were dropped for
         # runner SIGILL on hnswlib/numpy wheels (see comment below).
-        os: [ubuntu-latest, windows-latest]
+        # Ubuntu + Windows on PR/push (both are required checks); schedule runs
+        # Linux-only to keep nightly fuzz off the 2x-billable Windows runner.
+        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
         # One version, because one is all this repo can currently test.
         #
         # 3.13 was dropped earlier: hnswlib 0.8.0's cp313 wheel SIGILLs on
