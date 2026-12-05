@@ -5,7 +5,7 @@ Tests input validation, security, and edge cases using Hypothesis.
 """
 
 import pytest
-from hypothesis import given, settings, assume, HealthCheck
+from hypothesis import given, settings, assume, example, HealthCheck
 from hypothesis import strategies as st
 from unittest.mock import patch
 import json
@@ -424,15 +424,22 @@ class TestConfigFuzzing:
             max_size=5,
         )
     )
+    # Regression pin (CFG-A-002): a string value under a numeric field key
+    # (here hnsw_ef_construction) used to reach validate_and_clamp's range
+    # check `40 <= self.hnsw_ef_construction <= 800` and raise TypeError
+    # (str vs int). This exact shape was the nightly-fuzz falsifying example
+    # before 2ba9ee1 added coerce-or-reset. The strategy only finds the magic
+    # key stochastically, so pin it deterministically here forever.
+    @example(data={"hnsw_ef_construction": ""})
     @settings(max_examples=50)
     def test_config_from_arbitrary_dict(self, data):
         """CompassConfig.from_dict should handle arbitrary dicts.
 
-        Contract: unknown keys are ignored; known keys with wrong types
-        either work (coerced strings are stored as-is) or the function
-        raises AttributeError when a field like `backends` is passed a
-        non-dict value (it calls `.items()`). We `assume()` away that
-        known-bug shape so the happy path is under test.
+        Contract: unknown keys are ignored; a non-numeric string under a
+        numeric field key (e.g. ``hnsw_ef_construction``) is coerced-or-reset
+        by validate_and_clamp rather than crashing (CFG-A-002). The only
+        shape still out of scope is a non-dict ``backends`` value, which the
+        backends loop rejects with .items(); we ``assume()`` it away.
         """
         from config import CompassConfig
 
@@ -445,6 +452,40 @@ class TestConfigFuzzing:
         # Defaults preserved when keys aren't present or ignored.
         assert isinstance(config.embedding_model, str)
         assert isinstance(config.ollama_url, str)
+
+    @pytest.mark.parametrize(
+        "field, bad_value, expected_default",
+        [
+            # CFG-A-002 regression: these (field, string-value) pairs are the
+            # nightly-fuzz falsifying class that raised TypeError in
+            # validate_and_clamp's range checks before 2ba9ee1 (v2.4.0) added
+            # the coerce-or-reset pass. from_dict must now reset each to its
+            # class default instead of crashing. Pinned explicitly so a revert
+            # of the coercion is caught deterministically, not by Hypothesis luck.
+            ("hnsw_ef_construction", "", 200),
+            ("hnsw_ef_construction", "abc", 200),
+            ("hnsw_ef_search", "", 50),
+            ("hnsw_m", "", 16),
+            ("default_top_k", "", 5),
+            ("min_confidence", "high", 0.3),
+        ],
+    )
+    def test_from_dict_coerces_non_numeric_string_for_numeric_field(
+        self, field, bad_value, expected_default
+    ):
+        """Non-numeric string under a numeric field resets to default (CFG-A-002).
+
+        Deterministic regression for the pre-2ba9ee1 nightly-fuzz TypeError:
+        ``40 <= self.hnsw_ef_construction <= 800`` (and sibling range checks)
+        crashed when from_dict copied a string into a numeric field. The fix
+        coerces-or-resets up front; this asserts both no-crash and the exact
+        reset value.
+        """
+        from config import CompassConfig
+
+        config = CompassConfig.from_dict({field: bad_value})
+        assert isinstance(config, CompassConfig)
+        assert getattr(config, field) == expected_default
 
     @given(st.text(min_size=0, max_size=200))
     def test_ollama_url_arbitrary(self, url):
