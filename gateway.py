@@ -73,6 +73,16 @@ except ImportError:
         )
         raise
 
+# ToolAnnotations lives in mcp.types under BOTH the 1.x and 2.x SDKs (it is
+# independent of the FastMCP -> MCPServer rename handled above), so a single
+# import path is version-agnostic across our mcp>=1.0.0,<3.0.0 floor. Every
+# @mcp.tool() below declares all four explicit boolean behavior hints
+# (readOnlyHint / destructiveHint / idempotentHint / openWorldHint) via this
+# type; .tool(annotations=...) serializes them with their camelCase JSON
+# aliases into tools/list. See the "TOOL BEHAVIOR ANNOTATIONS" note below for
+# the per-hint audit rationale.
+from mcp.types import ToolAnnotations
+
 from indexer import CompassIndex, SearchResult
 from tool_manifest import ToolDefinition
 from config import (
@@ -1551,7 +1561,52 @@ def _hop_arguments(
 # =============================================================================
 
 
-@mcp.tool()
+# =============================================================================
+# TOOL BEHAVIOR ANNOTATIONS (MCP ToolAnnotations)
+# =============================================================================
+# Every @mcp.tool() below declares ALL FOUR explicit boolean hints so
+# tools/list emits a complete, behavior-accurate annotation on 100% of tools.
+# The values were audited against each handler's real side effects
+# (subprocess, SQLite/FAISS/index writes, Ollama embed calls, backend
+# passthrough). Summary (readOnly / destructive / idempotent / openWorld):
+#
+#   compass            F / F / F / T  records analytics (sqlite INSERT) every
+#                                      call + cold-start sync/prune; embeds the
+#                                      query via Ollama (external) on search.
+#   describe           T / F / T / F  local index SELECT + in-memory schema;
+#                                      no writes, no network.
+#   execute            F / T / F / T  proxies an ARBITRARY backend tool (may be
+#                                      destructive / non-idempotent); analytics.
+#   compass_categories T / F / T / F  local index stats only.
+#   compass_status     T / F / T / T  local subsystem reads; optional active
+#                                      liveness probe reaches backends.
+#   compass_analytics  T / F / T / F  local analytics DB read only.
+#   compass_chains     F / T / F / T  create/detect embed+write chains; run
+#                                      executes an arbitrary tool chain.
+#   compass_sync       F / T / T / T  rebuilds the index from backends
+#                                      (destructive: can drop stale tools;
+#                                      idempotent: converges to backend state).
+#   compass_resources  F / F / T / T  passthrough list/read of backend
+#                                      resources (read, but forwards externally).
+#   compass_prompts    F / F / T / T  passthrough list/get of backend prompts.
+#   read_resource      F / F / T / T  passthrough read of one backend resource.
+#   compass_audit      T / F / T / F  local index/analytics/chain/sync reads.
+#
+# readOnlyHint=True is reserved for strictly pure-read handlers that touch only
+# local state with zero index/file writes and zero subprocess/passthrough;
+# indexing, chain-execution, passthrough and analytics-writing tools are False.
+@mcp.tool(
+    # Search handler, but NOT read-only: records search analytics (sqlite
+    # INSERT) on every call and triggers cold-start sync + analytics prune;
+    # embeds the query through Ollama (open world). Writes are additive
+    # (destructive=False); accumulating analytics rows means non-idempotent.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=True,
+    )
+)
 async def compass(
     intent: str,
     top_k: int = 5,
@@ -1870,7 +1925,16 @@ async def compass(
     )
 
 
-@mcp.tool()
+@mcp.tool(
+    # Pure read: local index SELECT + in-memory backend schema cache. No
+    # writes, no subprocess, no network -> closed-world read-only.
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
 async def describe(tool_name: str) -> Dict[str, Any]:
     """
     Get the full schema for a specific tool.
@@ -2015,7 +2079,17 @@ async def describe(tool_name: str) -> Dict[str, Any]:
     return _augment_with_health(response)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Proxies an ARBITRARY tool call to a backend MCP server (open world) and
+    # records analytics. The forwarded tool may delete/mutate anything, so
+    # conservatively destructive and non-idempotent.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=True,
+    )
+)
 async def execute(
     tool_name: str,
     arguments: Optional[Dict[str, Any]] = None,
@@ -2328,7 +2402,15 @@ async def execute(
     return result
 
 
-@mcp.tool()
+@mcp.tool(
+    # Pure read: returns local index category/server stats. No writes/network.
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
 async def compass_categories() -> Dict[str, Any]:
     """
     List available tool categories and servers.
@@ -2356,7 +2438,17 @@ async def compass_categories() -> Dict[str, Any]:
     return _augment_with_health(response)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Read-only status: reads local index/analytics/sync/chain subsystem stats
+    # and never writes. open_world=True because active=True fires a live
+    # liveness probe against connected backends.
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+)
 async def compass_status(active: bool = False) -> Dict[str, Any]:
     """
     Get Tool Compass gateway status and health information.
@@ -2497,7 +2589,15 @@ async def compass_status(active: bool = False) -> Dict[str, Any]:
     return _augment_with_health(response)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Pure read: queries the local analytics sqlite DB. No writes/network.
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
 async def compass_analytics(
     timeframe: str = "24h", include_failures: bool = True
 ) -> Dict[str, Any]:
@@ -2569,7 +2669,17 @@ async def compass_analytics(
     return _augment_with_health(summary)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Not read-only: action=create/detect embed (Ollama) and dual-write chains
+    # to sqlite+HNSW; action=run executes an arbitrary tool chain via execute()
+    # (open world, may be destructive) and records chain use. Non-idempotent.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=True,
+    )
+)
 async def compass_chains(
     action: str = "list",
     chain_name: Optional[str] = None,
@@ -2871,7 +2981,18 @@ async def compass_chains(
         ))
 
 
-@mcp.tool()
+@mcp.tool(
+    # Indexing tool: connects to backends (open world) and rebuilds/updates the
+    # local index. Destructive because a rebuild can drop tools that vanished
+    # from a backend; idempotent because it converges the index to the current
+    # backend state (re-running with unchanged backends has no extra effect).
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+)
 async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Dict[str, Any]:
     """
     Check for backend changes and sync the index.
@@ -2939,7 +3060,17 @@ async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Di
         })
 
 
-@mcp.tool()
+@mcp.tool(
+    # Passthrough to live backends (open world). Listing/reading resources does
+    # not mutate the backend (non-destructive, idempotent), but it forwards
+    # externally so it is not a pure-local read -> read_only=False.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+)
 async def compass_resources(
     server: Optional[str] = None,
     uri: Optional[str] = None,
@@ -2971,7 +3102,17 @@ async def compass_resources(
     return _augment_with_health(result)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Passthrough to live backends (open world). list/get prompts is a
+    # non-destructive, idempotent read that forwards externally -> not a
+    # pure-local read.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+)
 async def compass_prompts(
     server: Optional[str] = None,
     name: Optional[str] = None,
@@ -3005,7 +3146,16 @@ async def compass_prompts(
     return _augment_with_health(result)
 
 
-@mcp.tool()
+@mcp.tool(
+    # Passthrough read of a single backend resource (open world). Non-
+    # destructive and idempotent, but forwards externally -> not pure-local.
+    annotations=ToolAnnotations(
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+)
 async def read_resource(uri: str, ctx: Optional[Context] = None) -> Dict[str, Any]:
     """Read an MCP resource qualified as server:uri (F-e126a298)."""
     trace_id = uuid.uuid4().hex[:8]
@@ -3030,7 +3180,16 @@ async def read_resource(uri: str, ctx: Optional[Context] = None) -> Dict[str, An
     return _augment_with_health(result if isinstance(result, dict) else {"result": result, "trace_id": trace_id})
 
 
-@mcp.tool()
+@mcp.tool(
+    # Pure read: aggregates local index/analytics/chain/sync status. The
+    # optional include_tools path is a local SELECT. No writes/network.
+    annotations=ToolAnnotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
 async def compass_audit(
     include_tools: bool = False, timeframe: str = "24h"
 ) -> Dict[str, Any]:
