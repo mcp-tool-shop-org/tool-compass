@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-12-06
+
+### Fixed
+- Added behavior-accurate 4-hint `ToolAnnotations` across all 12 MCP tools ([#183](https://github.com/mcp-tool-shop-org/tool-compass/pull/183)).
+- Consolidated Dependabot updates, migrated MCP SDK to 2.x, added M8ven Live Score badge, and pinned Atlas 1.28.0.
+
 ## [2.5.7] - 2026-12-01
 
 - ci: enforce dated Pillow exception expiry gate (#159) (#166)
