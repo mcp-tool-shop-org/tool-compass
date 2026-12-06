@@ -44,3 +44,7 @@ updates:
       all-docker:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # requires-python <3.15 and numpy <2.2.0 have no cp315 wheels.
+      - dependency-name: "python"
+        versions: [">= 3.15"]
