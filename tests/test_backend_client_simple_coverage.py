@@ -2011,8 +2011,27 @@ from mcp.types import (  # noqa: E402
     Tool,
     ErrorData,
 )
-from mcp.shared.exceptions import McpError  # noqa: E402
+# mcp 2.x renamed McpError -> MCPError (mcp.shared.exceptions); the dependency
+# floor spans both (mcp>=1.0.0,<3.0.0), so import whichever exists under the
+# name this module uses. The *constructor* also changed: 1.x takes a single
+# ErrorData (``McpError(error_data)``); 2.x takes positional
+# ``MCPError(code, message, data=None)``. _make_mcp_error() builds the right one
+# from an ErrorData so the call sites express the same protocol error on both.
+try:
+    from mcp.shared.exceptions import MCPError as McpError  # noqa: E402
+except ImportError:
+    from mcp.shared.exceptions import McpError  # noqa: E402
 from mcp.client.streamable_http import StreamableHTTPError  # noqa: E402
+
+
+def _make_mcp_error(error_data: ErrorData) -> McpError:
+    """Construct an MCP protocol error across mcp SDK major versions."""
+    try:
+        # mcp 1.x: McpError(error: ErrorData)
+        return McpError(error_data)
+    except TypeError:
+        # mcp 2.x: MCPError(code: int, message: str, data: Any = None)
+        return McpError(error_data.code, error_data.message, error_data.data)
 
 
 class FakeClientSession:
@@ -2046,11 +2065,15 @@ class FakeClientSession:
 
 
 class FakeStreamableHTTPClient:
-    """Async CM stand-in for streamablehttp_client(...).
+    """Async CM stand-in for the streamable-HTTP client(...).
 
-    Yields the (read, write, get_session_id) tuple the real client yields.
-    The two streams are throwaway sentinels — the FakeClientSession ignores
-    them. ``connect_error`` lets a test make entering the transport blow up.
+    Yields the tuple the real client yields: on mcp 1.x that is
+    (read, write, get_session_id); on mcp 2.x the client dropped the
+    session-id getter and yields (read, write). We mirror the installed SDK
+    (keyed off ``bcs._MCP2_HTTP_CLIENT``) so ``connect`` unpacks the same arity
+    it would at runtime. The streams are throwaway sentinels — the
+    FakeClientSession ignores them. ``connect_error`` lets a test make entering
+    the transport blow up.
     """
 
     def __init__(self, connect_error: Optional[BaseException] = None):
@@ -2062,6 +2085,8 @@ class FakeStreamableHTTPClient:
             raise self._connect_error
         read = Mock(name="read_stream")
         write = Mock(name="write_stream")
+        if getattr(bcs, "_MCP2_HTTP_CLIENT", False):
+            return (read, write)
         get_sid = Mock(name="get_session_id", return_value="sid-123")
         return (read, write, get_sid)
 
@@ -2238,7 +2263,7 @@ class TestHttpBackendConnectionCallTool:
     async def test_call_tool_mcp_error_maps_protocol_error(self):
         session = FakeClientSession()
         session.call_tool = AsyncMock(
-            side_effect=McpError(
+            side_effect=_make_mcp_error(
                 ErrorData(code=-32601, message="Method not found", data={"k": 1})
             )
         )
@@ -2297,7 +2322,7 @@ class TestHttpBackendConnectionCallTool:
         in any error envelope produced by call_tool."""
         session = FakeClientSession()
         session.call_tool = AsyncMock(
-            side_effect=McpError(
+            side_effect=_make_mcp_error(
                 ErrorData(code=-32000, message="upstream failed", data=None)
             )
         )
