@@ -1,14 +1,16 @@
 """
-Guard for the dated Pillow exception (#157, documented expiry 2026-12-10).
+Guard around the (now retired) dated Pillow exception (#157).
 
 ``.github/workflows/ci.yml``'s "Audit Web UI extra for vulnerabilities" step
-carries a block of ``--ignore-vuln`` flags suppressing ~40 advisories fixed
-in pillow 13.0 but unreachable from gradio's pinned pillow<13.0. That
-suppression rests entirely on an invariant never checked by CI: tool-compass
-itself never hands Pillow any user-supplied image bytes.
+formerly carried a block of ``--ignore-vuln`` flags suppressing ~40 advisories
+fixed in pillow 13.0 but unreachable while gradio pinned pillow<13.0. #157
+retires that exception: gradio 6.33.0 widens its pin to pillow<14,>=8 and the
+UI extra now requires pillow>=13.0.0, so the resolved install takes the patched
+line and the audit runs clean with no ignores.
 
-This module enforces that invariant two ways, for as long as the
-``--ignore-vuln`` flags remain in the workflow:
+Two defensive invariants remain enforced here. They are no longer propping up a
+live audit suppression, but they are cheap, independently valuable, and keep
+the "tool-compass never hands Pillow user-supplied bytes" property honest:
 
 1. No shipped module imports ``PIL``/``Pillow`` directly (``test_no_pil_*``).
 2. The Gradio UI exposes no interactive image/file-upload surface and no
@@ -16,8 +18,10 @@ This module enforces that invariant two ways, for as long as the
    (``test_no_upload_surface_*``).
 
 It also covers the companion CI-side date gate
-(``scripts/check_pillow_exception_expiry.py``) that fails the build once
-today (UTC) reaches 2026-12-10 while the flags are still present (#159).
+(``scripts/check_pillow_exception_expiry.py``), which stays wired as a
+tripwire: with the flags gone it passes, and it would fail loudly if a dated
+``--ignore-vuln`` exception were ever re-added past its reviewed date (#159).
+The tests below now assert the flags are *absent* from the real workflow.
 
 Every checker below ships with non-vacuous self-tests: planted synthetic
 violations proven to actually fail the same code path that passes on this
@@ -146,8 +150,8 @@ class TestNoPilImportInPackageSource:
         hits = find_pil_imports(source)
         assert hits == [], (
             f"{module_name} imports PIL/Pillow directly ({hits}), which "
-            f"breaks the unreachability invariant the dated exception (#157) "
-            f"in .github/workflows/ci.yml rests on."
+            f"breaks the defensive invariant that tool-compass never hands "
+            f"Pillow user-supplied bytes (formerly backed the #157 exception)."
         )
 
 
@@ -255,8 +259,8 @@ class TestNoUploadSurfaceInUi:
         hits = find_upload_surface_violations(source)
         assert hits == [], (
             f"ui.py exposes an upload-style Gradio surface ({hits}), which "
-            f"breaks the unreachability invariant the dated exception (#157) "
-            f"in .github/workflows/ci.yml rests on."
+            f"breaks the defensive invariant that tool-compass never hands "
+            f"Pillow user-supplied bytes (formerly backed the #157 exception)."
         )
 
 
@@ -288,9 +292,12 @@ def expiry_checker():
 
 
 class TestIgnoreVulnPresentDetection:
-    def test_detects_flag_in_real_ci_yaml(self, expiry_checker):
+    def test_real_ci_yaml_has_no_ignore_vuln_flags(self, expiry_checker):
+        # #157 retired: pillow>=13.0.0 carries the fixes, so the Web UI audit
+        # runs with no --ignore-vuln suppressions. ignore_vuln_present strips
+        # YAML comments, so prose mentioning the flag does not trip it.
         text = CI_YAML_PATH.read_text(encoding="utf-8")
-        assert expiry_checker.ignore_vuln_present(text) is True
+        assert expiry_checker.ignore_vuln_present(text) is False
 
     def test_true_when_flag_present_in_synthetic_text(self, expiry_checker):
         assert expiry_checker.ignore_vuln_present("--ignore-vuln FOO-1") is True
@@ -383,13 +390,12 @@ class TestExpiryCheckerCliAgainstRealWorkflow:
 
 
 class TestCiWorkflowWiresExpiryCheck:
-    def test_ignore_vuln_flags_still_present(self):
-        # Sanity check that this guard module stays relevant: if someone
-        # already dropped the --ignore-vuln flags, none of the above
-        # invariants are load-bearing any more and this test should be
-        # revisited rather than silently passing on a stale premise.
+    def test_no_ignore_vuln_flags_remain(self, expiry_checker):
+        # #157 retired the dated exception, so the Web UI audit must carry no
+        # active --ignore-vuln suppressions. ignore_vuln_present strips YAML
+        # comments, so the explanatory prose in the step does not trip this.
         text = CI_YAML_PATH.read_text(encoding="utf-8")
-        assert "--ignore-vuln" in text
+        assert expiry_checker.ignore_vuln_present(text) is False
 
     def test_ui_audit_step_calls_the_expiry_checker_before_pip_audit(self):
         text = CI_YAML_PATH.read_text(encoding="utf-8")
@@ -398,14 +404,13 @@ class TestCiWorkflowWiresExpiryCheck:
         assert checker_call in text
         assert text.index(checker_call) < text.index(pip_audit_call)
 
-    def test_ignore_vuln_flags_unchanged_count(self):
-        # #159 must not touch the --ignore-vuln list itself; this is a
-        # drift tripwire, not a content assertion -- if this count ever
-        # needs to change, it means the flags changed too and someone
-        # should confirm that was intentional (and not part of a #159-style
-        # PR, which should leave them alone). Matches only actual
-        # "--ignore-vuln <ID>" flag usages, not prose mentioning the flag
-        # (e.g. in this fix's own explanatory comment).
+    def test_zero_ignore_vuln_flag_uses(self):
+        # #157 retired the exception: there must be zero actual
+        # "--ignore-vuln <ID>" flag usages in the workflow. This is a drift
+        # tripwire -- if this count ever goes above 0, a dated suppression was
+        # re-added and must be reviewed against the expiry gate (#159). Matches
+        # only real flag usages, not prose (the step's comment deliberately
+        # avoids the literal token so this stays unambiguous).
         text = CI_YAML_PATH.read_text(encoding="utf-8")
         flag_uses = re.findall(r"--ignore-vuln [A-Za-z0-9-]+", text)
-        assert len(flag_uses) == 40
+        assert len(flag_uses) == 0

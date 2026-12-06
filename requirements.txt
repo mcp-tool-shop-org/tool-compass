@@ -15,7 +15,11 @@ mcp>=1.0.0,<3.0.0
 # Rich formatting. Pin range kept identical to pyproject [project.dependencies].
 rich>=13.0.0,<15.0.0
 
-# Web UI (5.x fixes CVE-2024-47872, CVE-2024-8021, and others)
-gradio>=5.0.0,<7.0.0
+# Web UI. gradio 6.33.0 widens its Pillow pin to pillow<14,>=8, so a resolved
+# UI install can take the patched pillow 13.x line instead of the vulnerable
+# 12.x it previously held (#157). Pillow is pinned explicitly here so the
+# floor is enforced at our layer, not left to gradio's transitive resolution.
+gradio>=6.33.0,<7.0.0
+pillow>=13.0.0,<14.0.0
 
 # Database (sqlite3 is built-in)

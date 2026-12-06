@@ -61,7 +61,12 @@ dependencies = [
 
 [project.optional-dependencies]
 ui = [
-    "gradio>=5.0.0,<7.0.0",
+    # gradio 6.33.0 widens its Pillow pin to pillow<14,>=8, letting a resolved
+    # UI install take the patched pillow 13.x line. pillow is pinned explicitly
+    # so the fixed floor is enforced here, not left to transitive resolution
+    # (#157 — retires the former dated pillow 12.x audit exception).
+    "gradio>=6.33.0,<7.0.0",
+    "pillow>=13.0.0,<14.0.0",
 ]
 dev = [
     "pytest>=8.0.0",

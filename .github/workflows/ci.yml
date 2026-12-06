@@ -282,69 +282,30 @@ jobs:
           retention-days: 14
 
       # Now BLOCKING, in two parts. The core install (requirements.txt without
-      # the Web UI line) is audited strictly, with no ignores. The Web UI extra
-      # (gradio) is audited next with the dated Pillow exception (#157). The
-      # report-only artifact step above still runs for the full JSON snapshot.
+      # the Web UI lines) is audited strictly. The Web UI extra (gradio +
+      # pillow) is audited next, also strictly: gradio 6.33.0 widens its Pillow
+      # pin to pillow<14,>=8, so the resolved install takes the patched pillow
+      # 13.x line and the former dated exception (#157) is retired, so no
+      # vulnerability suppressions remain. The report-only artifact step above
+      # still runs for the full JSON snapshot.
       - name: Audit core dependencies for vulnerabilities
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
-          grep -vi '^gradio' requirements.txt > "$RUNNER_TEMP/requirements-core.txt"
+          grep -viE '^(gradio|pillow)' requirements.txt > "$RUNNER_TEMP/requirements-core.txt"
           pip-audit -r "$RUNNER_TEMP/requirements-core.txt"
 
       - name: Audit Web UI extra for vulnerabilities
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
-          grep -i '^gradio' requirements.txt > "$RUNNER_TEMP/requirements-ui.txt"
-          # Dated exception until 2026-12-10 (#157): gradio 6.31.0 requires
-          # pillow<13.0, holding pillow at 12.3.0 while the 40 advisories below
-          # are fixed in 13.0.0 and unreachable from tool-compass. Remove when
-          # a stable gradio allows pillow 13, or re-read on 2026-12-10.
-          #
-          # The date above is enforced, not just documented: this fails the
-          # build once today (UTC) reaches 2026-12-10 with the --ignore-vuln
-          # flags below still present (#159).
+          grep -iE '^(gradio|pillow)' requirements.txt > "$RUNNER_TEMP/requirements-ui.txt"
+          # The dated Pillow exception (#157) is retired: pillow>=13.0.0 carries
+          # the fixes for the advisories that were formerly suppressed, so this
+          # audit now runs with no vulnerability ignores at all. The expiry gate
+          # stays wired as a tripwire — it passes while no suppression flags are
+          # present and fails loudly if a dated exception is ever re-added past
+          # its reviewed date (#159).
           python scripts/check_pillow_exception_expiry.py
-          pip-audit -r "$RUNNER_TEMP/requirements-ui.txt" \
-            --ignore-vuln PYSEC-2026-4327 \
-            --ignore-vuln PYSEC-2026-4328 \
-            --ignore-vuln PYSEC-2026-4326 \
-            --ignore-vuln PYSEC-2026-4339 \
-            --ignore-vuln PYSEC-2026-4340 \
-            --ignore-vuln PYSEC-2026-4343 \
-            --ignore-vuln PYSEC-2026-4334 \
-            --ignore-vuln PYSEC-2026-4337 \
-            --ignore-vuln PYSEC-2026-4341 \
-            --ignore-vuln PYSEC-2026-4330 \
-            --ignore-vuln PYSEC-2026-4338 \
-            --ignore-vuln PYSEC-2026-4335 \
-            --ignore-vuln PYSEC-2026-4336 \
-            --ignore-vuln PYSEC-2026-4331 \
-            --ignore-vuln PYSEC-2026-4332 \
-            --ignore-vuln PYSEC-2026-4329 \
-            --ignore-vuln PYSEC-2026-4333 \
-            --ignore-vuln PYSEC-2026-4342 \
-            --ignore-vuln CVE-2026-112895 \
-            --ignore-vuln CVE-2026-112400 \
-            --ignore-vuln CVE-2026-112897 \
-            --ignore-vuln CVE-2026-112395 \
-            --ignore-vuln CVE-2026-112404 \
-            --ignore-vuln CVE-2026-112899 \
-            --ignore-vuln CVE-2026-112900 \
-            --ignore-vuln CVE-2026-112893 \
-            --ignore-vuln CVE-2026-112891 \
-            --ignore-vuln CVE-2026-112390 \
-            --ignore-vuln CVE-2026-112401 \
-            --ignore-vuln CVE-2026-112391 \
-            --ignore-vuln CVE-2026-112894 \
-            --ignore-vuln CVE-2026-112406 \
-            --ignore-vuln CVE-2026-112399 \
-            --ignore-vuln CVE-2026-112892 \
-            --ignore-vuln CVE-2026-112393 \
-            --ignore-vuln CVE-2026-96638 \
-            --ignore-vuln CVE-2026-96640 \
-            --ignore-vuln CVE-2026-96778 \
-            --ignore-vuln GHSA-78g4-xqwv-q3g8 \
-            --ignore-vuln PYSEC-2026-4363
+          pip-audit -r "$RUNNER_TEMP/requirements-ui.txt"
 
   codecov:
     # Uploads what the test job saved, from a job of its own, so the OIDC
