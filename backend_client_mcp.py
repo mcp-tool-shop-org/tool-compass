@@ -631,8 +631,17 @@ class BackendManager:
                 conn.call_tool(tool_name, arguments), timeout=timeout
             )
 
-            # Parse result
-            if result.isError:
+            # Parse result. mcp 2.x renamed CallToolResult.isError -> is_error
+            # (the JSON wire field stays "isError"); read whichever this SDK
+            # exposes so the module works across the mcp>=1.0.0,<3.0.0 floor.
+            # Check the 1.x spelling first so a Mock's auto-fabricated is_error
+            # cannot shadow an explicitly set isError in tests.
+            _is_error = (
+                result.isError
+                if hasattr(result, "isError")
+                else getattr(result, "is_error", False)
+            )
+            if _is_error:
                 # MCP isError — tool_error. Preserve the content array.
                 content_list = list(result.content) if result.content else []
                 error_text_parts = []

@@ -66,11 +66,30 @@ from _version import __version__
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import (
-    streamablehttp_client,
     create_mcp_http_client,
     StreamableHTTPError,
 )
-from mcp.shared.exceptions import McpError
+
+# mcp 2.x renames: the streamable-HTTP client callable
+# streamablehttp_client -> streamable_http_client (NOTE the added underscore),
+# and the JSON-RPC error type McpError -> MCPError. Our dependency floor spans
+# both 1.x and 2.x (mcp>=1.0.0,<3.0.0), so import whichever exists and alias to
+# the names the rest of this module already uses. The 2.x client also changed
+# its signature (it now takes a prebuilt httpx client rather than
+# headers/timeout/auth/httpx_client_factory) — handled at the call site in
+# connect(), keyed off which callable we bound here.
+try:
+    from mcp.client.streamable_http import streamable_http_client as streamablehttp_client
+    _MCP2_HTTP_CLIENT = True
+except ImportError:
+    from mcp.client.streamable_http import streamablehttp_client
+    _MCP2_HTTP_CLIENT = False
+
+try:
+    from mcp.shared.exceptions import MCPError as McpError
+except ImportError:
+    from mcp.shared.exceptions import McpError
+
 from mcp.types import Implementation
 
 logger = logging.getLogger(__name__)
@@ -1871,16 +1890,20 @@ class HttpBackendConnection:
                 else await self._session.list_tools()
             )
             for tool in result.tools:
+                # mcp 2.x renamed the Tool attribute inputSchema -> input_schema
+                # (JSON wire key stays "inputSchema"). Read whichever this SDK
+                # exposes so schema fidelity survives across the 1.x/2.x floor;
+                # the dict key below stays "inputSchema" — downstream consumers
+                # (ToolInfo build at tool.get("inputSchema")) are unchanged.
+                _schema = getattr(tool, "inputSchema", None)
+                if _schema is None:
+                    _schema = getattr(tool, "input_schema", None)
                 tools.append({
                     "name": tool.name,
                     "description": tool.description or "",
-                    "inputSchema": (
-                        tool.inputSchema
-                        if getattr(tool, "inputSchema", None) is not None
-                        else {}
-                    ),
+                    "inputSchema": _schema if _schema is not None else {},
                 })
-            cursor = getattr(result, "nextCursor", None)
+            cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
                 break
         return tools
@@ -1903,7 +1926,7 @@ class HttpBackendConnection:
                     "mimeType": getattr(res, "mimeType", None),
                 }
                 items.append(dumped)
-            cursor = getattr(result, "nextCursor", None)
+            cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
                 break
         return items
@@ -1925,7 +1948,7 @@ class HttpBackendConnection:
                     "arguments": getattr(prompt, "arguments", None),
                 }
                 items.append(dumped)
-            cursor = getattr(result, "nextCursor", None)
+            cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
                 break
         return items
@@ -1996,36 +2019,61 @@ class HttpBackendConnection:
                 f"(url={self.backend.url} timeout={timeout}s)"
             )
 
-            # Build the underlying httpx client via the SDK's factory hook so
-            # our configured headers / connect timeout / (no) auth are applied
-            # to every request the transport makes. backend.headers is already
+            # Build the underlying httpx client via the SDK's factory so our
+            # configured headers / connect timeout / (no) auth are applied to
+            # every request the transport makes. backend.headers is already
             # redacted for logging by the config layer; the real values flow
             # here into the transport only.
-            def _http_client_factory(
-                headers: Optional[Dict[str, str]] = None,
-                timeout: Optional[httpx.Timeout] = None,  # noqa: A002 - SDK hook name
-                auth: Optional[httpx.Auth] = None,
-            ) -> httpx.AsyncClient:
-                return create_mcp_http_client(
-                    headers=dict(self.backend.headers) if self.backend.headers else None,
-                    timeout=httpx.Timeout(self.backend.timeout),
-                    auth=None,
-                )
+            _client_headers = (
+                dict(self.backend.headers) if self.backend.headers else None
+            )
 
             self._exit_stack = AsyncExitStack()
-            transport = await self._exit_stack.enter_async_context(
-                streamablehttp_client(
-                    self.backend.url,
-                    headers=dict(self.backend.headers) if self.backend.headers else None,
-                    timeout=httpx.Timeout(self.backend.timeout),
+            if _MCP2_HTTP_CLIENT:
+                # mcp 2.x: streamable_http_client takes a prebuilt client via
+                # http_client= (the headers/timeout/auth/httpx_client_factory
+                # keywords were removed), and yields (read, write) — no
+                # session-id getter. create_mcp_http_client builds the httpx2
+                # client the SDK expects; timeout is passed as a plain float so
+                # the SDK constructs its own httpx2.Timeout.
+                http_client = create_mcp_http_client(
+                    headers=_client_headers,
+                    timeout=self.backend.timeout,
                     auth=None,
-                    httpx_client_factory=_http_client_factory,
                 )
-            )
-            # streamablehttp_client yields (read, write, get_session_id). We
-            # only need the two streams for the session; the session-id getter
-            # is not used by this connection.
-            read_stream, write_stream, _get_sid = transport
+                transport = await self._exit_stack.enter_async_context(
+                    streamablehttp_client(
+                        self.backend.url,
+                        http_client=http_client,
+                    )
+                )
+                read_stream, write_stream = transport
+            else:
+                # mcp 1.x: the client callable accepts headers/timeout/auth and
+                # an httpx_client_factory hook, and yields
+                # (read, write, get_session_id). We only need the two streams;
+                # the session-id getter is not used by this connection.
+                def _http_client_factory(
+                    headers: Optional[Dict[str, str]] = None,
+                    timeout: Optional[httpx.Timeout] = None,  # noqa: A002 - SDK hook name
+                    auth: Optional[httpx.Auth] = None,
+                ) -> httpx.AsyncClient:
+                    return create_mcp_http_client(
+                        headers=_client_headers,
+                        timeout=httpx.Timeout(self.backend.timeout),
+                        auth=None,
+                    )
+
+                transport = await self._exit_stack.enter_async_context(
+                    streamablehttp_client(
+                        self.backend.url,
+                        headers=_client_headers,
+                        timeout=httpx.Timeout(self.backend.timeout),
+                        auth=None,
+                        httpx_client_factory=_http_client_factory,
+                    )
+                )
+                read_stream, write_stream, _get_sid = transport
 
             self._session = await self._exit_stack.enter_async_context(
                 ClientSession(
@@ -2155,7 +2203,7 @@ class HttpBackendConnection:
             latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
             content_list = list(res.content) if res.content else []
 
-            if res.isError:
+            if _result_is_error(res):
                 # MCP-level tool error — the LLM should reason about this.
                 # Preserve the content array (dumped to plain dicts so the
                 # envelope stays JSON-serialisable). NOT a backend-health
@@ -2419,6 +2467,36 @@ def _dump_content(content_list: List[Any]) -> List[Any]:
         else:
             dumped.append(item)
     return dumped
+
+
+def _result_is_error(result: Any) -> bool:
+    """Read the tool-error flag off a CallToolResult across mcp SDK versions.
+
+    mcp 2.x renamed the Python attribute ``CallToolResult.isError`` to
+    ``is_error`` (the JSON wire field stays ``isError`` via a pydantic alias).
+    Our dependency floor spans both 1.x and 2.x. Check the 1.x ``isError``
+    spelling first: a real 2.x CallToolResult has no ``isError`` attribute, so
+    it falls through to ``is_error``; a real 1.x result or a Mock that sets
+    ``isError`` returns that value directly (checking ``is_error`` first would
+    be fooled by Mock's auto-fabricated attributes into reading a truthy stub).
+    """
+    if hasattr(result, "isError"):
+        return bool(result.isError)
+    return bool(getattr(result, "is_error", False))
+
+
+def _next_cursor(result: Any) -> Optional[str]:
+    """Read the pagination cursor off a list result across mcp SDK versions.
+
+    mcp 2.x renamed the ``nextCursor`` attribute to ``next_cursor`` (JSON wire
+    key stays ``nextCursor``). Reading only ``nextCursor`` returns ``None`` on
+    2.x, which silently truncates paginated tools/resources/prompts to page one
+    (F-414d48d4). Read the 1.x spelling first, then the 2.x one.
+    """
+    cursor = getattr(result, "nextCursor", None)
+    if cursor is None:
+        cursor = getattr(result, "next_cursor", None)
+    return cursor
 
 
 class SimpleBackendManager:

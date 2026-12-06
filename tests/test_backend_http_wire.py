@@ -281,6 +281,11 @@ def _install_protocol_session(stub: StreamableHttpRpcStub, monkeypatch) -> None:
             async def __aenter__(self):
                 read = Mock(name="read_stream")
                 write = Mock(name="write_stream")
+                # Mirror the installed SDK's yield arity: mcp 1.x yields
+                # (read, write, get_session_id); mcp 2.x dropped the getter and
+                # yields (read, write). connect() unpacks accordingly.
+                if getattr(bcs, "_MCP2_HTTP_CLIENT", False):
+                    return (read, write)
                 return (read, write, lambda: stub.SESSION_ID)
 
             async def __aexit__(self, *_exc):

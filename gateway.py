@@ -34,6 +34,7 @@ import asyncio
 import argparse
 import fnmatch
 import hmac
+import inspect
 import logging
 import json
 import os
@@ -46,16 +47,31 @@ from typing import Optional, List, Dict, Any
 from _version import __version__
 
 # MCP imports
+# mcp 2.x renamed FastMCP -> MCPServer (mcp.server.mcpserver); the 1.x import
+# path (mcp.server.fastmcp) was removed. Our dependency floor spans both
+# (mcp>=1.0.0,<3.0.0), so try the 2.x name first and fall back to the 1.x name,
+# then alias to a single local name (FastMCP) so the rest of this module is
+# version-agnostic. The server object's surface used here — .tool(), .run(),
+# .settings.log_level, .streamable_http_app(), ._custom_starlette_routes,
+# .run_streamable_http_async — is present under both names; the host/port/
+# transport_security plumbing that *did* move is handled in build_http_app()
+# and _run_http() below.
 try:
-    from mcp.server.fastmcp import FastMCP, Context
+    from mcp.server.mcpserver import MCPServer as FastMCP, Context
 except ImportError:
-    import sys as _sys
+    try:
+        from mcp.server.fastmcp import FastMCP, Context
+    except ImportError:
+        import sys as _sys
 
-    # BE-A-016: diagnostics belong on stderr, not stdout — MCP stdio mode
-    # treats stdout as JSON-RPC framing, so a print() here corrupts the
-    # protocol envelope.
-    print("FastMCP not installed. Install with: pip install mcp", file=_sys.stderr)
-    raise
+        # BE-A-016: diagnostics belong on stderr, not stdout — MCP stdio mode
+        # treats stdout as JSON-RPC framing, so a print() here corrupts the
+        # protocol envelope.
+        print(
+            "MCP server class not installed. Install with: pip install mcp",
+            file=_sys.stderr,
+        )
+        raise
 
 from indexer import CompassIndex, SearchResult
 from tool_manifest import ToolDefinition
@@ -3502,15 +3518,22 @@ async def async_main(args) -> bool:
     return True
 
 
-def build_http_app():
+def build_http_app(host=None, transport_security=None):
     """Construct the gateway's HTTP ASGI app with the ops endpoints attached.
 
-    Registers /health, /ready and /metrics on FastMCP's custom Starlette route
-    list (idempotently) and returns ``mcp.streamable_http_app()`` — the very
-    app ``_run_http`` serves. Exposed at module scope (GW-FT-003) so tests and
-    operators can mount the app, e.g. via ``starlette.testclient.TestClient``,
+    Registers /health, /ready and /metrics on the MCP server's custom Starlette
+    route list (idempotently) and returns ``mcp.streamable_http_app()`` — the
+    very app ``_run_http`` serves. Exposed at module scope (GW-FT-003) so tests
+    and operators can mount the app, e.g. via ``starlette.testclient.TestClient``,
     without binding a socket. The route handlers below are byte-for-byte the
     ones used in production; nothing about their runtime behavior changes.
+
+    ``host`` / ``transport_security`` are forwarded to ``streamable_http_app()``
+    on mcp 2.x, where the DNS-rebinding allowlist and bind host became app-build
+    keyword arguments. On mcp 1.x that method takes no arguments and reads the
+    same values from ``mcp.settings`` (set by ``_run_http`` before calling this),
+    so they are omitted; passing ``None`` from other call sites keeps the 1.x
+    behavior unchanged.
     """
     from starlette.routing import Route
     from starlette.responses import JSONResponse, PlainTextResponse
@@ -3944,7 +3967,22 @@ def build_http_app():
         if path not in existing:
             mcp._custom_starlette_routes.append(Route(path, handler, methods=["GET"]))
 
-    return mcp.streamable_http_app()
+    # mcp 2.x: streamable_http_app() grew keyword-only host / transport_security
+    # parameters (the DNS-rebinding allowlist moved off mcp.settings). mcp 1.x:
+    # the method takes no arguments and sources both from mcp.settings. Forward
+    # only the kwargs the installed SDK actually accepts so one call site works
+    # on both — and so a passing test that patches streamable_http_app with a
+    # zero-arg stub still gets called with nothing.
+    app_kwargs = {}
+    try:
+        _params = inspect.signature(mcp.streamable_http_app).parameters
+    except (TypeError, ValueError):
+        _params = {}
+    if host is not None and "host" in _params:
+        app_kwargs["host"] = host
+    if transport_security is not None and "transport_security" in _params:
+        app_kwargs["transport_security"] = transport_security
+    return mcp.streamable_http_app(**app_kwargs)
 
 
 # =============================================================================
@@ -4089,9 +4127,6 @@ def _run_http(port: int) -> None:
             "reverse proxy sits in front, or set TOOL_COMPASS_GATEWAY_AUTH_TOKEN."
         )
 
-    mcp.settings.host = host
-    mcp.settings.port = port
-
     # Wildcard bind addresses are never valid Host headers; skip them so
     # DNS-rebinding protection is not bypassed. Known public proxy names
     # stay on the list because Fly/Smithery set HOST to a wildcard bind and
@@ -4108,21 +4143,34 @@ def _run_http(port: int) -> None:
     if host not in _not_host_headers and host not in allowed:
         allowed.append(host)
 
-    # FastMCP snapshots TransportSecuritySettings at app construction.
-    # Assign host/port/transport_security BEFORE build_http_app() so the
-    # auth path (uvicorn serving the already-built app) sees the allowlist.
-    mcp.settings.transport_security = TransportSecuritySettings(
+    transport_security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
         allowed_hosts=allowed,
     )
 
-    # Build + register the ops routes (idempotent) after settings are live.
-    app = build_http_app()
+    # host / port / transport_security moved off mcp.settings in mcp 2.x and
+    # became build/run keyword arguments; the 1.x Settings model still carries
+    # them. Set them on settings when (and only when) that SDK exposes the
+    # fields, so 1.x keeps its existing "configure then build/run" flow and 2.x
+    # does not raise "object has no field" on assignment. Either way the local
+    # host/port/transport_security variables are the source of truth passed to
+    # build_http_app()/run() below, so both versions bind the same address with
+    # the same allowlist.
+    _settings_has_host = "host" in getattr(type(mcp.settings), "model_fields", {})
+    if _settings_has_host:
+        mcp.settings.host = host
+        mcp.settings.port = port
+        mcp.settings.transport_security = transport_security
+
+    # Build + register the ops routes (idempotent). On 2.x the allowlist/host
+    # ride in as kwargs; on 1.x build_http_app() ignores them (the method takes
+    # no args) and streamable_http_app() reads mcp.settings set just above.
+    app = build_http_app(host=host, transport_security=transport_security)
 
     # OPS-1: when a non-empty token is present, install the bearer middleware
     # and serve the wrapped app directly via uvicorn (mirroring
-    # FastMCP.run_streamable_http_async). Otherwise fall back to mcp.run()
-    # (loopback without a token, or non-loopback with explicit opt-out).
+    # run_streamable_http_async). Otherwise fall back to mcp.run() (loopback
+    # without a token, or non-loopback with explicit opt-out).
     if token:
         logger.info(
             "OPS-1: bearer-token auth ENABLED on the HTTP transport "
@@ -4133,15 +4181,34 @@ def _run_http(port: int) -> None:
         wrapped = _make_bearer_auth_middleware(app, token)
         uv_config = uvicorn.Config(
             wrapped,
-            host=mcp.settings.host,
-            port=mcp.settings.port,
+            host=host,
+            port=port,
             log_level=mcp.settings.log_level.lower(),
         )
         server = uvicorn.Server(uv_config)
         asyncio.run(server.serve())
         return
 
-    mcp.run(transport="streamable-http")
+    # mcp 2.x: run() forwards **kwargs to run_streamable_http_async, so host /
+    # port / transport_security must be passed here (they are no longer on
+    # settings). mcp 1.x: run(transport, mount_path=None) takes no such kwargs
+    # and reads mcp.settings instead — so forward the kwargs only when the
+    # running SDK's run() accepts arbitrary keywords (2.x uses **kwargs).
+    run_kwargs = {}
+    try:
+        _run_params = inspect.signature(mcp.run).parameters
+    except (TypeError, ValueError):
+        _run_params = {}
+    _accepts_var_kw = any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in _run_params.values()
+    )
+    if _accepts_var_kw:
+        run_kwargs = {
+            "host": host,
+            "port": port,
+            "transport_security": transport_security,
+        }
+    mcp.run(transport="streamable-http", **run_kwargs)
 
 
 def main():

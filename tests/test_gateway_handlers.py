@@ -1213,7 +1213,10 @@ class TestRunHttpFailClosedOffLoopback:
                 )
 
         assert mock_mcp_run.call_count == 2
-        mock_mcp_run.assert_called_with(transport="streamable-http")
+        # mcp 2.x passes host/port/transport_security as additional run()
+        # kwargs (they moved off mcp.settings); 1.x passes only transport. Assert
+        # the transport selection without pinning the exact kwarg set.
+        assert mock_mcp_run.call_args.kwargs.get("transport") == "streamable-http"
         fake_uvicorn.Server.assert_not_called()
 
     def test_non_loopback_opt_out_true_or_yes_still_exits_2(
@@ -1325,7 +1328,10 @@ class TestRunHttpFailClosedOffLoopback:
                 with caplog.at_level("WARNING"):
                     gateway._run_http(port=8080)
 
-            mock_mcp_run.assert_called_once_with(transport="streamable-http")
+            # 2.x: run() also receives host/port/transport_security kwargs; 1.x:
+            # just transport. Assert transport selection, not the exact kwargs.
+            mock_mcp_run.assert_called_once()
+            assert mock_mcp_run.call_args.kwargs.get("transport") == "streamable-http"
             assert not any(
                 "non-loopback" in r.getMessage() for r in caplog.records
             )
@@ -1352,8 +1358,15 @@ class TestRunHttpFailClosedOffLoopback:
                 with caplog.at_level("WARNING"):
                     gateway._run_http(port=8080)
 
-            assert gateway.mcp.settings.host == expected_bind
-            mock_mcp_run.assert_called_once_with(transport="streamable-http")
+            # The normalized bind host must reach the transport. mcp 2.x passes
+            # it as the run() host kwarg (host/port moved off mcp.settings); mcp
+            # 1.x stashes it on mcp.settings.host. Check whichever this SDK uses.
+            if "host" in getattr(type(gateway.mcp.settings), "model_fields", {}):
+                assert gateway.mcp.settings.host == expected_bind
+            else:
+                assert mock_mcp_run.call_args.kwargs.get("host") == expected_bind
+            mock_mcp_run.assert_called_once()
+            assert mock_mcp_run.call_args.kwargs.get("transport") == "streamable-http"
             assert not any(
                 "non-loopback" in r.getMessage() for r in caplog.records
             )
