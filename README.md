@@ -24,6 +24,8 @@
 
 </div>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/mcp-tool-shop-org/tool-compass)](https://m8ven.ai/mcp/mcp-tool-shop-org/tool-compass?s=readme)
+
 ---
 
 ## The Problem
