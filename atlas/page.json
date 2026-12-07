@@ -46,97 +46,33 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 14,
+      "added": 0,
       "assigned": 0,
-      "changed": 22,
+      "changed": 2,
       "moved": 0,
-      "parts": 5,
-      "removed": 0,
+      "parts": 2,
+      "removed": 1,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `requirements/**`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also checks requirements/build-backend.txt and requirements/runtime.txt.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "requirements/build-backend.txt",
-          "requirements/runtime.txt"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Publish now also starts when a tag matching `v*` is pushed.",
-        "subjects": [
-          ".github/workflows/publish.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 3 more changes to doors.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": "pyproject.toml is now also read by .github/workflows/publish.yml.",
-        "subjects": [
-          "pyproject.toml",
-          ".github/workflows/publish.yml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "requirements/ is now read by pyproject.toml.",
-        "subjects": [
-          "requirements/",
-          "pyproject.toml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "requirements/build-tools.txt is now read by .github/workflows/publish.yml.",
-        "subjects": [
-          "requirements/build-tools.txt",
-          ".github/workflows/publish.yml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 3 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
-        "kind": "part",
-        "sentence": "requirements is a new part, drawn from `requirements/**`.",
-        "subjects": [
-          "requirements"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "14 files added and 22 changed content, across 5 parts.",
+        "sentence": "Nothing structural changed since 2026-12-07; 1 file removed and 2 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "756e4349db5f1d85ad3473c6f6437b1b634de820",
-      "generatedAt": "2026-12-05T21:04:09.008Z"
+      "commit": "e326b87e9017b52214116522c5de489c366d2c93",
+      "generatedAt": "2026-12-07T17:04:51.510Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "e326b87e9017b52214116522c5de489c366d2c93",
+  "commit": "446367480eefde8efc44929ee6ecf0d62d41bf4d",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (49 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
@@ -493,7 +429,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-07T17:04:51.510Z",
+  "generatedAt": "2026-12-07T18:16:25.783Z",
   "limits": [
     "11 writes and 4 reads use paths built at run time and are not named here.",
     "5 writes and 36 reads go to a path their caller passes, not to this repository.",
