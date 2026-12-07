@@ -1,23 +1,14 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-07 from commit e326b87 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit 4463674 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly Python (49 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-05 (756e434)
+## What changed since 2026-12-07 (e326b87)
 
-- CI's push trigger now also names `requirements/**`.
-- CI now also checks requirements/build-backend.txt and requirements/runtime.txt.
-- Publish now also starts when a tag matching `v*` is pushed.
-- And 3 more changes to doors.
-- pyproject.toml is now also read by .github/workflows/publish.yml.
-- requirements/ is now read by pyproject.toml.
-- requirements/build-tools.txt is now read by .github/workflows/publish.yml.
-- And 3 more new writers and readers of places.
-- requirements is a new part, drawn from `requirements/**`.
-- 14 files added and 22 changed content, across 5 parts.
+Nothing structural changed since 2026-12-07; 1 file removed and 2 changed content.
 
 ## What comes in
 
