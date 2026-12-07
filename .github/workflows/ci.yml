@@ -24,6 +24,7 @@ on:
       - 'tests/**'
       - 'scripts/**'
       - 'requirements*.txt'
+      - 'requirements/**'
       - 'pyproject.toml'
       - 'Dockerfile'
       - 'docker-compose.yml'
@@ -63,9 +64,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Default least-privilege; individual jobs that need more elevate explicitly.
-permissions:
-  contents: read
+# Default least-privilege; every job declares its exact required scopes.
+permissions: {}
 
 jobs:
   lint:
@@ -123,8 +123,7 @@ jobs:
         continue-on-error: true
         run: |
           if [ -f Makefile ] && grep -q "^verify-metrics:" Makefile; then
-            python -m pip install --upgrade pip
-            pip install -r requirements.txt || true
+            python -m pip install --require-hashes --no-deps -r requirements/runtime.txt || true
             make verify-metrics || true
           else
             echo "Makefile verify-metrics target missing — skipping"
@@ -195,7 +194,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
-          cache-dependency-path: 'requirements*.txt'
+          cache-dependency-path: 'requirements/dev.txt'
 
       # The committed Atlas map (atlas/) must match the tree. Atlas needs
       # Node 22 or later, and the map is the same on every cell, so it is
@@ -212,9 +211,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
+          python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+          python -m pip check
 
       - name: Run tests
         run: |
@@ -390,7 +388,7 @@ jobs:
       - name: Install and test npm wrapper
         working-directory: npm
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm test
 
   # TST-FT-002: nightly Hypothesis fuzzing. Runs on schedule (weekly, Monday
@@ -417,13 +415,12 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: 'requirements*.txt'
+          cache-dependency-path: 'requirements/dev.txt'
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
+          python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+          python -m pip check
 
       - name: Run Hypothesis (nightly profile)
         id: fuzz
@@ -480,13 +477,12 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: 'requirements*.txt'
+          cache-dependency-path: 'requirements/dev.txt'
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install -r requirements-dev.txt
+          python -m pip install --require-hashes --no-deps -r requirements/dev.txt
+          python -m pip check
 
       - name: Install pinned Ollama
         # Pinned to a specific Ollama release instead of piping `curl | sh`.

@@ -18,15 +18,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy requirements first for layer caching
 COPY requirements.txt .
+COPY requirements/runtime.txt requirements/build-backend.txt /tmp/requirements/
 COPY pyproject.toml README.md LICENSE ./
 COPY cli.py gateway.py ui.py indexer.py embedder.py chain_indexer.py \
      analytics.py config.py sync_manager.py tool_manifest.py \
      bootstrap.py backend_client_simple.py backend_client_mcp.py \
      _version.py llms.txt compass_config.example.json ./
 
-# Create virtualenv, install deps, and install the package itself so
-# the `tool-compass` console script ends up on PATH (ships with the image).
-RUN python -m venv /opt/venv
+# Create build-tools venv (stays in builder) and runtime venv (/opt/venv),
+# installing every dependency with --require-hashes and building the package
+# wheel locally with --no-build-isolation so `tool-compass` ends up on PATH.
+RUN python -m venv /opt/tools && python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 # hnswlib publishes no wheel for this interpreter, so pip compiles it here, and
 # its setup.py adds -march=native unless HNSWLIB_NO_NATIVE is set. That bakes the
@@ -37,10 +39,12 @@ ENV PATH="/opt/venv/bin:$PATH"
 # it is the same hazard for anyone pulling the published image onto an older CPU.
 # Builder stage only: the production stage copies the venv, not the variable.
 ENV HNSWLIB_NO_NATIVE=1
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir uvicorn && \
-    pip install --no-cache-dir --no-deps .
+RUN /opt/tools/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/build-backend.txt && \
+    pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements/runtime.txt && \
+    /opt/tools/bin/pip wheel --no-cache-dir --no-deps --no-build-isolation --wheel-dir /tmp/wheels . && \
+    pip install --no-cache-dir --no-deps /tmp/wheels/*.whl && \
+    pip check && \
+    rm -rf /tmp/wheels /tmp/requirements
 
 # =============================================================================
 # Stage 2: Production

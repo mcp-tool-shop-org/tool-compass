@@ -1,29 +1,38 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-05 from commit 756e434 by Atlas 1.28.0.
+Mapped at 2026-12-07 from commit e326b87 by Atlas 1.28.0.
 
 ## What this is
 
-8 parts, mostly Python (48 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 7 doors; the busiest is CI, which reaches 5 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
+9 parts, mostly Python (49 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-01 (413a657)
+## What changed since 2026-12-05 (756e434)
 
-- CI's schedule trigger now also names `0 9 * * 1` and no longer names `0 9 * * 1,3,5`.
-- 5 files changed content, across 3 parts.
+- CI's push trigger now also names `requirements/**`.
+- CI now also checks requirements/build-backend.txt and requirements/runtime.txt.
+- Publish now also starts when a tag matching `v*` is pushed.
+- And 3 more changes to doors.
+- pyproject.toml is now also read by .github/workflows/publish.yml.
+- requirements/ is now read by pyproject.toml.
+- requirements/build-tools.txt is now read by .github/workflows/publish.yml.
+- And 3 more new writers and readers of places.
+- requirements is a new part, drawn from `requirements/**`.
+- 14 files added and 22 changed content, across 5 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request to main; on a push to main touching 16 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 39 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 13 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
-2. **Publish.** When a release is published; when the workflow Release completes; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 1 more; packs LICENSE, README.md, _version.py and 14 more into an image.
+1. **CI.** On a pull request to main; on a push to main touching 17 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 40 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 15 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
+2. **Publish.** When a tag matching `v*` is pushed; when a release is published; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 1 more; packs LICENSE, README.md, _version.py and 16 more into an image.
 3. **Release.** When a tag matching `v*` is pushed; or by hand. Runs ui.py.
 4. **Release Binaries.** When a release is published; on a `workflow_call` event; or by hand. Runs ui.py; builds cli.py.
-5. **tool-compass** (a command people run, from npm/package.json). Runs npm/bin/tool-compass.js.
-6. **tool-compass** (a command people run, from pyproject.toml). Runs cli.py.
-7. **tool-compass-ui** (a command people run). Runs ui.py.
+5. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`53 19 * * 1`), Monday at 19:53 UTC; or by hand. Runs no file this map can see.
+6. **tool-compass** (a command people run, from npm/package.json). Runs npm/bin/tool-compass.js.
+7. **tool-compass** (a command people run, from pyproject.toml). Runs cli.py.
+8. **tool-compass-ui** (a command people run). Runs ui.py.
 
 ## What happens through CI
 
-1. The workflow runs npm/test/ in npm, 4 files in the repository root, 4 files in scripts, and tests/ in tests; it checks requirements.txt in the repository root; it packs 16 files in the repository root into an image.
+1. The workflow runs npm/test/ in npm, 4 files in the repository root, 4 files in scripts, and tests/ in tests; it checks requirements.txt in the repository root; it packs requirements/build-backend.txt and requirements/runtime.txt in requirements and 16 files in the repository root into an image.
    1. Inside gateway.py, `main` does, in order: `config.py` (6 steps), `backend_client_simple.py` (3 steps), `ToolDefinition`, `Embedder`, `indexer.py` (3 steps), `disconnect_all` (SimpleBackendManager) and `indexer.py` (3 steps).
    2. Or, when `isinstance(explicit, str) and explicit.strip()`, `main` does `redact_url_credentials` instead.
    3. Or, when `_is_ollama_embedding_provider(cfg)`, `main` does `redact_url_credentials` instead.
@@ -41,11 +50,13 @@ CI writes nothing this map can see.
 
 ## The other doors
 
-**Publish** runs cli.py, docker-entrypoint.sh, gateway.py and 1 more, packs LICENSE, README.md, _version.py and 14 more into an image, and publishes to PyPI and a container image.
+**Publish** runs cli.py, docker-entrypoint.sh, gateway.py and 1 more, packs LICENSE, README.md, _version.py and 16 more into an image, and publishes to PyPI and a container image.
 
 **Release** runs ui.py, publishes @mcptoolshop/tool-compass to npm, creates a GitHub release, and uploads artifacts/* to the release.
 
 **Release Binaries** runs ui.py, creates a GitHub release, and builds cli.py into binaries for darwin-arm64, linux-x64 and win-x64 and uploads them to the release.
+
+**OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
 **tool-compass** (a command people run, from npm/package.json) runs npm/bin/tool-compass.js.
 
@@ -57,13 +68,14 @@ CI writes nothing this map can see.
 
 - **the repository root** is imported only from tests, by 1 part (tests), and sits on the path of 6 doors.
 - **npm** is imported by no other part and sits on the path of 2 doors.
+- **requirements** is imported by no other part and sits on the path of 2 doors.
 - **scripts** is imported only from tests, by 1 part (tests), and sits on the path of 1 door.
 
 ## What tends to change together
 
 No two source files changed together often enough to name.
 
-Window: 180 days; a pair counts from 3 shared commits, since 0 source files reach 10 revisions; the floor rises to 10 when 25 do.
+Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 
@@ -86,7 +98,7 @@ No two parts export a helper that looks alike.
 
 ## Hand-authored
 
-People write .github/ and site/. The data in assets/ and docs/ is written by no code this map names; 11 writes with paths built at run time may land here.
+People write .github/, requirements/ and site/. The data in assets/ and docs/ is written by no code this map names; 11 writes with paths built at run time may land here.
 
 ## Where to start
 

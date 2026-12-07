@@ -41,8 +41,7 @@ concurrency:
 
 # Standalone triggers (release / workflow_dispatch). Ignored when this file is
 # called as a reusable workflow — the caller grants the token scopes.
-permissions:
-  contents: read
+permissions: {}
 
 env:
   TOOL_NAME: tool-compass
@@ -66,6 +65,8 @@ jobs:
             ext: ".exe"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,10 +81,14 @@ jobs:
       - name: Install package[ui] + PyInstaller
         shell: bash
         run: |
-          python -m pip install --upgrade pip
-          # [ui] pulls Gradio. A core-only `pip install .` freezes a binary
-          # that cannot serve `tool-compass ui` (the npx zero-prerequisite path).
-          pip install ".[ui]" "pyinstaller>=6.9.0"
+          set -euo pipefail
+          # [ui] pulls Gradio. A core-only install freezes a binary that cannot
+          # serve `tool-compass ui` (the npx zero-prerequisite path). Install
+          # the full hash-pinned closure, then build and install this repo's
+          # wheel offline with --no-build-isolation so every pip step is pinned.
+          python -m pip install --require-hashes --no-deps -r requirements/pyinstaller.txt
+          python -m pip wheel --no-deps --no-build-isolation --wheel-dir "$RUNNER_TEMP/wheels" .
+          python -m pip install --no-deps "$RUNNER_TEMP/wheels"/*.whl
           python -c "import ui, gradio"
 
       - name: Resolve version
@@ -160,19 +165,40 @@ jobs:
           merge-multiple: true
 
       - name: Generate checksums
+        id: checksums
         shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${{ inputs.tag || github.event.release.tag_name }}"
+          set -euo pipefail
+          TAG="${INPUT_TAG:-${RELEASE_TAG}}"
           VERSION="${TAG#v}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           cd artifacts
           sha256sum * > "checksums-${VERSION}.txt"
           echo "--- checksums-${VERSION}.txt ---"
           cat "checksums-${VERSION}.txt"
 
       - name: Attest binaries and checksums (SLSA provenance)
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: artifacts/*
+
+      - name: Stage Sigstore attestation bundle for release
+        shell: bash
+        env:
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ steps.checksums.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BUNDLE_PATH}" ] || [ ! -f "${BUNDLE_PATH}" ]; then
+            echo "::error::actions/attest-build-provenance did not emit bundle-path ('${BUNDLE_PATH}')"
+            exit 1
+          fi
+          cp "${BUNDLE_PATH}" "artifacts/tool-compass-${VERSION}.sigstore.json"
+          ls -la "artifacts/tool-compass-${VERSION}.sigstore.json"
 
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5

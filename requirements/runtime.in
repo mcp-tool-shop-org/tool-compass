@@ -1,0 +1,5 @@
+﻿# Runtime dependency input for requirements/runtime.txt.
+# Regenerate with:
+#   uv pip compile requirements/runtime.in --universal --python-version 3.12 --generate-hashes --no-emit-index-url -o requirements/runtime.txt
+-r ../requirements.txt
+uvicorn>=0.30.0

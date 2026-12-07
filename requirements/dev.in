@@ -1,0 +1,4 @@
+﻿# Development and CI dependency input for requirements/dev.txt.
+# Regenerate with:
+#   uv pip compile requirements/dev.in --universal --python-version 3.12 --generate-hashes --no-emit-index-url -o requirements/dev.txt
+-r ../requirements-dev.txt

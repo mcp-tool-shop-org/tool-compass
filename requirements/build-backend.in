@@ -1,0 +1,4 @@
+﻿# PEP 517 build backend input for requirements/build-backend.txt.
+# Regenerate with:
+#   uv pip compile requirements/build-backend.in --universal --python-version 3.12 --generate-hashes --no-emit-index-url -o requirements/build-backend.txt
+hatchling
