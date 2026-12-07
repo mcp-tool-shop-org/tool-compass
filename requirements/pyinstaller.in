@@ -1,0 +1,6 @@
+﻿# Frozen binary build input for requirements/pyinstaller.txt.
+# Regenerate with:
+#   uv pip compile requirements/pyinstaller.in --universal --python-version 3.12 --generate-hashes --no-emit-index-url -o requirements/pyinstaller.txt
+-r ../requirements.txt
+pyinstaller>=6.9.0
+hatchling

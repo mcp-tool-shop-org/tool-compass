@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.9] - 2026-12-07
+
+### Security
+- Removed the `workflow_run` untrusted checkout pattern from `.github/workflows/publish.yml`; PyPI and GHCR publishing now triggers directly on `push: tags: ['v*']`, `release: [published]`, and `workflow_dispatch` with strict semver tag validation and safe `refs/tags/<tag>` checkout.
+- Enforced least-privilege `permissions: {}` at workflow top level across all GitHub Actions workflows (`ci.yml`, `publish.yml`, `release.yml`, `release-binaries.yml`, `scorecard.yml`), scoping write permissions strictly to individual jobs.
+- Hash-pinned all `pip` installs across `Dockerfile`, `ci.yml`, `publish.yml`, and `release-binaries.yml` via universal `requirements/*.txt` lockfiles with `--require-hashes --no-deps` and `--no-build-isolation` local wheel builds.
+- Committed `npm/package-lock.json` and switched wrapper installs in `ci.yml` and `release.yml` to `npm ci`, and upgraded `release.yml`'s `publish-npm` job to Node 24 LTS (bundled npm 11.x for OIDC trusted publishing without an unpinned npm CLI install).
+- Staged the Sigstore attestation bundle emitted by `actions/attest-build-provenance` (`v4.2.2`) as a release asset (`tool-compass-<version>.sigstore.json`) alongside platform binaries and checksums, and added build provenance attestation for PyPI distributions in `publish.yml`.
+- Added `.github/CODEOWNERS`.
+
 ## [2.5.8] - 2026-12-06
 
 ### Fixed

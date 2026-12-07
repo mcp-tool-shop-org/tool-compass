@@ -16,6 +16,10 @@ boundaries:
     globs:
       - npm/**
     role: code
+  - name: requirements
+    globs:
+      - requirements/**
+    role: config
   - name: root
     globs:
       - "*"

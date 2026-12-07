@@ -1,0 +1,6 @@
+﻿# Packaging and release verification input for requirements/build-tools.txt.
+# Regenerate with:
+#   uv pip compile requirements/build-tools.in --universal --python-version 3.12 --generate-hashes --no-emit-index-url -o requirements/build-tools.txt
+build
+twine
+hatchling
