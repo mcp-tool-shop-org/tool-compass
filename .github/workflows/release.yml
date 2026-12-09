@@ -5,16 +5,19 @@
 # (.github/workflows/release.yml, workflow name "Release") — the filename and
 # the `name:` below are load-bearing and MUST NOT be renamed.
 #
-# Atomic npx path (F-2f3fd9d7): verify tag/version → create GitHub Release →
+# Atomic npx path (F-2f3fd9d7): verify tag/version → create draft GitHub Release →
 # matrix-build and attach binaries + checksums (reusable Release Binaries
-# workflow) → only then `npm publish --provenance --access public`. The
-# advertised `npx @mcptoolshop/tool-compass <command>` path must never go
-# live pointing at a Release that is missing platform binaries.
+# workflow, keeping the release as a draft) → verify all assets & seal the
+# immutable GitHub Release (`--draft=false`) → only then `npm publish
+# --provenance --access public`. The advertised
+# `npx @mcptoolshop/tool-compass <command>` path must never go live pointing at
+# a Release that is missing platform binaries, and GitHub Immutable Releases
+# reject asset uploads once published.
 #
 # Downstream chain: publish.yml (PyPI + GHCR + smoke) triggers directly on
 # `push: tags: ['v*']`, `release: published`, and `workflow_dispatch` (no
-# `workflow_run` untrusted checkout). Because the Release below is created with
-# secrets.GITHUB_TOKEN, `release: published` does not double-fire.
+# `workflow_run` untrusted checkout). Because the Release below is created and
+# sealed with secrets.GITHUB_TOKEN, `release: published` does not double-fire.
 #
 # The npm wrapper lives in the npm/ subdir (npm/package.json,
 # npm/bin/tool-compass.js), so every npm step runs with working-directory: npm.
@@ -135,17 +138,22 @@ jobs:
             echo "See CHANGELOG.md for details." >> "${NOTES_FILE}"
           fi
 
-          # Create the release only if it doesn't already exist. Binaries attach
-          # next; npm publish waits until those assets exist. Skipping when it
-          # exists makes the step idempotent on workflow_dispatch re-runs /
-          # second tag pushes (no HTTP 422 "tag_name already exists").
+          # Create the release as a draft only if it doesn't already exist.
+          # GitHub Immutable Releases reject asset uploads after publish, so
+          # binaries attach while the release is still a draft, `seal-release`
+          # verifies every asset and sets `--draft=false`, and `publish-npm`
+          # waits until the sealed release is live. Skipping when it exists
+          # makes the step idempotent on workflow_dispatch re-runs / second tag
+          # pushes (no HTTP 422 "tag_name already exists").
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            echo "Release ${GITHUB_REF_NAME} already exists; skipping create."
+            IS_DRAFT="$(gh release view "${GITHUB_REF_NAME}" --json isDraft --jq '.isDraft')"
+            echo "Release ${GITHUB_REF_NAME} already exists (isDraft=${IS_DRAFT}); skipping create."
           else
             gh release create "${GITHUB_REF_NAME}" \
               --title "Tool Compass ${GITHUB_REF_NAME}" \
               --notes-file "${NOTES_FILE}" \
-              --verify-tag
+              --verify-tag \
+              --draft
           fi
 
   binaries:
@@ -154,15 +162,59 @@ jobs:
     uses: ./.github/workflows/release-binaries.yml
     with:
       tag: ${{ github.ref_name }}
+      draft: true
     permissions:
       contents: write
       id-token: write
       attestations: write
       actions: read
 
+  seal-release:
+    name: Verify assets and seal GitHub Release
+    needs: binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Verify draft release assets and seal immutable release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          echo "Checking draft Release ${TAG} assets before sealing..."
+          ASSETS="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          echo "${ASSETS}"
+          missing=0
+          for f in \
+            "tool-compass-${VERSION}-linux-x64" \
+            "tool-compass-${VERSION}-darwin-arm64" \
+            "tool-compass-${VERSION}-win-x64.exe" \
+            "checksums-${VERSION}.txt" \
+            "tool-compass-${VERSION}.sigstore.json"
+          do
+            if ! printf '%s\n' "${ASSETS}" | grep -Fxq "${f}"; then
+              echo "::error::GitHub Release ${TAG} is missing asset ${f} — refusing to seal release"
+              missing=1
+            fi
+          done
+          if [ "${missing}" -ne 0 ]; then
+            echo "::error::Refusing to seal immutable Release ${TAG} with missing assets."
+            exit 1
+          fi
+          IS_DRAFT="$(gh release view "${TAG}" --json isDraft --jq '.isDraft')"
+          if [ "${IS_DRAFT}" = "true" ]; then
+            echo "Sealing GitHub Release ${TAG} (--draft=false)..."
+            gh release edit "${TAG}" --draft=false
+          else
+            echo "Release ${TAG} is already published (isDraft=${IS_DRAFT})."
+          fi
+
   publish-npm:
     name: Publish to npm with provenance
-    needs: binaries
+    needs: seal-release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

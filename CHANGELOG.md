@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.11] - 2026-12-09
+
+### Fixed
+- Fixed GitHub Immutable Release ordering in `.github/workflows/release.yml` and `.github/workflows/release-binaries.yml`: `create-release` now creates a `--draft` release, `release-binaries.yml` uploads platform binaries, checksums, and the Sigstore bundle while keeping `draft: true` when called from `release.yml`, and a dedicated `seal-release` job verifies all release assets before sealing (`gh release edit --draft=false`) prior to `publish-npm`.
+
 ## [2.5.10] - 2026-12-08
 
 ### Security & CI
