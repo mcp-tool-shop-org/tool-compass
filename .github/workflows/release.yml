@@ -180,12 +180,13 @@ jobs:
       - name: Verify draft release assets and seal immutable release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           VERSION="${TAG#v}"
           echo "Checking draft Release ${TAG} assets before sealing..."
-          ASSETS="$(gh release view "${TAG}" --json assets --jq '.assets[].name')"
+          ASSETS="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
           echo "${ASSETS}"
           missing=0
           for f in \
@@ -204,10 +205,10 @@ jobs:
             echo "::error::Refusing to seal immutable Release ${TAG} with missing assets."
             exit 1
           fi
-          IS_DRAFT="$(gh release view "${TAG}" --json isDraft --jq '.isDraft')"
+          IS_DRAFT="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq '.isDraft')"
           if [ "${IS_DRAFT}" = "true" ]; then
             echo "Sealing GitHub Release ${TAG} (--draft=false)..."
-            gh release edit "${TAG}" --draft=false
+            gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
           else
             echo "Release ${TAG} is already published (isDraft=${IS_DRAFT})."
           fi

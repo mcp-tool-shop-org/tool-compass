@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.12] - 2026-12-09
+
+### Fixed
+- Pass `GH_REPO` / `--repo` explicitly in `.github/workflows/release.yml` `seal-release` so `gh release view` and `gh release edit` resolve the repository without a checkout.
+
 ## [2.5.11] - 2026-12-09
 
 ### Fixed
