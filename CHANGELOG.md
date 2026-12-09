@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.10] - 2026-12-08
+
+### Security & CI
+- Added OpenSSF Scorecard and OpenSSF Best Practices Passing (`#17690`) badges to `README.md` (`#188`, `#189`).
+- Set Dependabot `open-pull-requests-limit: 0` across pip, github-actions, and docker ecosystems and removed `.github/CODEOWNERS` (`#188`).
+- Release readiness alignment across package manifests (`pyproject.toml`, `npm/package.json`, `npm/package-lock.json`, `npm/bin/tool-compass.js`) building on the OpenSSF Scorecard / Best Practices hardening, supply-chain hash-pinning, Hypothesis fuzzing, and CI fixes.
+
 ## [2.5.9] - 2026-12-07
 
 ### Security
