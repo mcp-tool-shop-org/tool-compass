@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: All 9 gateway tools in detail.
+description: All 13 gateway tools in detail.
 sidebar:
   order: 2
 ---
@@ -40,27 +40,40 @@ compass(
 | `server` | no | Filter by server (`bridge`, `doc`, `comfy`, `video`, `chat`) |
 | `min_confidence` | no | Minimum similarity score (0-1, default 0.3) |
 | `include_chains` | no | Also search for matching workflows (default true) |
+| `include_schemas` | no | Attach full `inputSchema` inline on matches for 2-hop `compass() -> execute()` calls (default false) |
 
-Returns matched tools with confidence scores, token savings, hints, and any matching chains.
+Returns matched tools with confidence scores, a ranked `servers` rollup, token savings, hints, and any matching chains.
+
+## compass_servers
+
+Find or list MCP servers by natural-language intent, domain keyword, or category. Use this when dozens of servers are connected and you want to discover *which server* handles a capability before drilling into its tools.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `query` | no | Intent, domain keyword, or server name (omit to list all servers) |
+| `category` | no | Optional category filter (`audio`, `creative`, `analysis`, `file`, `search`, etc.) |
+| `include_sample_tools` | no | Include up to 5 representative/matching entry tools per server (default true) |
 
 ## describe
 
-Get the full schema for a specific tool before calling it. This is the second step in the progressive disclosure flow.
+Get the full schema for one tool or a batch of tools before calling `execute()`.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `tool_name` | yes | Fully qualified tool name (e.g., `comfy:comfy_generate`) |
+| `tool_name` | no | Single qualified tool name (e.g., `jam:play_song`) or comma-separated names |
+| `tool_names` | no | Optional list of tool names for batch schema lookup in one round-trip |
 
-Returns the tool's complete `inputSchema` — required fields, per-parameter descriptions, enums, and defaults — alongside the collapsed `parameters` view and a hint for next steps, so you can build a correct `execute()` call in one hop.
+Returns the tool's complete `inputSchema` — required fields, per-parameter descriptions, enums, and defaults — alongside the collapsed `parameters` view (or `{tools, count, not_found}` for batch lookups).
 
 ## execute
 
-Run any indexed tool directly through the gateway. This proxies the call to the appropriate MCP backend server.
+Run any indexed tool directly through the gateway. Validates arguments against the cached schema before connecting, enforces per-backend `allow_tools`/`deny_tools` and `tool_timeouts`, forwards `notifications/progress`, and forwards non-text MCP blocks (`ImageContent`, `AudioContent`, `EmbeddedResource`, `ResourceLink`) natively without base64 JSON duplication.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `tool_name` | yes | Tool to execute (e.g., `bridge:read_file`) |
+| `tool_name` | yes | Tool to execute (e.g., `jam:view_piano_roll`) |
 | `arguments` | no | Arguments to pass to the tool as a dictionary |
+| `dry_run` | no | Validate arguments, policy, and resolved timeout without executing (default false) |
 
 ## compass_categories
 
@@ -103,6 +116,10 @@ Rebuild the HNSW search index from connected backends. Normally sync happens aut
 | Parameter | Required | Description |
 |-----------|----------|-------------|
 | `force` | no | Force full rebuild even if no changes detected (default false) |
+
+## compass_resources, compass_prompts & read_resource
+
+Passthrough tools for MCP resources and prompt templates across connected backends (`server:uri` and `server:prompt` qualification) without loading every backend directly into the host client.
 
 ## compass_audit
 

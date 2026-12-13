@@ -38,6 +38,7 @@ import inspect
 import logging
 import json
 import os
+import re
 import sqlite3
 import time
 import uuid
@@ -81,7 +82,47 @@ except ImportError:
 # type; .tool(annotations=...) serializes them with their camelCase JSON
 # aliases into tools/list. See the "TOOL BEHAVIOR ANNOTATIONS" note below for
 # the per-hint audit rationale.
-from mcp.types import ToolAnnotations
+import mcp.types as _mcp_types
+from mcp.types import (
+    AudioContent,
+    BlobResourceContents,
+    CallToolResult,
+    EmbeddedResource,
+    ImageContent,
+    TextContent,
+    TextResourceContents,
+    ToolAnnotations,
+)
+
+_ResourceLink = getattr(_mcp_types, "ResourceLink", None)
+
+
+def _tool_annotations(
+    *,
+    read_only_hint: bool,
+    destructive_hint: bool,
+    idempotent_hint: bool,
+    open_world_hint: bool,
+) -> ToolAnnotations:
+    """Construct ToolAnnotations compatible across both mcp 1.x and mcp 2.x."""
+    fields = getattr(ToolAnnotations, "model_fields", {}) or {}
+    if "readOnlyHint" in fields and "read_only_hint" not in fields:
+        return ToolAnnotations(
+            readOnlyHint=read_only_hint,
+            destructiveHint=destructive_hint,
+            idempotentHint=idempotent_hint,
+            openWorldHint=open_world_hint,
+            read_only_hint=read_only_hint,
+            destructive_hint=destructive_hint,
+            idempotent_hint=idempotent_hint,
+            open_world_hint=open_world_hint,
+        )
+    return ToolAnnotations(
+        read_only_hint=read_only_hint,
+        destructive_hint=destructive_hint,
+        idempotent_hint=idempotent_hint,
+        open_world_hint=open_world_hint,
+    )
 
 from indexer import CompassIndex, SearchResult
 from tool_manifest import ToolDefinition
@@ -1014,6 +1055,40 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _tokenize_search_terms(text: str) -> List[str]:
+    """Split text on whitespace and snake/kebab/colon delimiters (>=2 alnum chars)."""
+    if not text:
+        return []
+    out: List[str] = []
+    seen = set()
+    for part in re.split(r"[\s_:/.,;()\[\]-]+", text.lower()):
+        tok = part.strip()
+        if len(tok) >= 2 and any(ch.isalnum() for ch in tok) and tok not in seen:
+            seen.add(tok)
+            out.append(tok)
+    return out
+
+
+def _backend_meta_for_server(
+    config: Optional[CompassConfig], server_name: str
+) -> tuple[str, List[str], str]:
+    """Return (description, keywords, category) configured for ``server_name``."""
+    if config is None or not server_name:
+        return "", [], ""
+    backends = getattr(config, "backends", None) or {}
+    backend = backends.get(server_name)
+    if backend is None:
+        return "", [], ""
+    desc = getattr(backend, "description", "") or ""
+    cat = getattr(backend, "category", "") or ""
+    kws = getattr(backend, "keywords", None) or []
+    return (
+        str(desc).strip(),
+        [str(k).strip() for k in kws if str(k).strip()],
+        str(cat).strip().lower(),
+    )
+
+
 def _lexical_search_fallback(
     index: CompassIndex,
     query: str,
@@ -1021,26 +1096,17 @@ def _lexical_search_fallback(
     category: Optional[str],
     server: Optional[str],
 ) -> List[Dict[str, Any]]:
-    """Return up to ``top_k`` tool matches via a case-insensitive LIKE scan.
+    """Return up to ``top_k`` tool matches via a case-insensitive multi-field scan.
 
-    Each match is already in the response-envelope shape (``tool``,
-    ``description``, ``server``, ``category``, ``confidence``, ``degraded``).
-    Confidence is a coarse heuristic: 0.6 for a whole-query name substring,
-    0.4 for a whole-query description substring, 0.3 for a row that only
-    matched on an individual token — enough to produce a sensible ordering
-    without pretending it's a real similarity score.
-
-    GW-A-003: the query is tokenized on whitespace and each token contributes
-    its own ``(name LIKE ? OR description LIKE ?)`` clause OR'd together, so a
-    multi-word degraded-mode intent like "read file" still matches a tool
-    named ``read_file`` whose name never contains the literal "read file"
-    substring. A row that matched only via a token (not the whole query) takes
-    the 0.3 confidence tier — previously unreachable dead code because the SQL
-    used a single whole-query needle.
-
-    BE-B-007: empty queries return [] immediately rather than '%%' matching
-    the whole catalog. BE-A-007: % and _ in each token are escaped so they
-    don't act as wildcards (the ESCAPE clause stays paired with every LIKE).
+    Searches across ``name``, ``description``, ``server``, ``category``,
+    ``parameters``, ``examples``, and configured backend ``description`` /
+    ``keywords``. Preserves the confidence contract:
+      - 0.6: whole-query substring in tool name
+      - 0.55: all multi-word tokens present in tool name (e.g. 'read file' -> 'read_file')
+      - 0.5: exact server name or configured server keyword match
+      - 0.4: whole-query substring in tool or server description
+      - 0.35: whole-query substring in category, parameters, or examples
+      - 0.3: partial per-token match (ordered internally by matched-token count)
     """
     if not index or not getattr(index, "db", None):
         return []
@@ -1049,61 +1115,417 @@ def _lexical_search_fallback(
     if not q:
         return []
 
-    # Per-token LIKE: split on whitespace, drop empties, and fall back to the
-    # whole query when tokenization yields nothing (e.g. punctuation-only).
-    tokens = [t for t in q.split() if t]
-    if not tokens:
-        tokens = [q]
+    # Preserve raw whitespace tokens (so punctuation-only queries like '%' stay
+    # literal and escaped) while also adding snake/kebab sub-tokens.
+    raw_tokens = [t for t in q.split() if t]
+    if not raw_tokens:
+        raw_tokens = [q]
+    sub_tokens = _tokenize_search_terms(q)
+    tokens: List[str] = []
+    seen_toks = set()
+    for tok in [*raw_tokens, *sub_tokens]:
+        low = tok.lower()
+        if low not in seen_toks:
+            seen_toks.add(low)
+            tokens.append(tok)
 
-    token_clauses: List[str] = []
-    params: List[Any] = []
-    for tok in tokens:
-        needle = f"%{_escape_like(tok)}%"
-        token_clauses.append(
-            "lower(name) LIKE lower(?) ESCAPE '\\' "
-            "OR lower(description) LIKE lower(?) ESCAPE '\\'"
+    cfg = _config
+    matching_meta_servers: List[str] = []
+    if cfg is not None and getattr(cfg, "backends", None):
+        q_low = q.lower()
+        for srv_name in cfg.backends.keys():
+            s_desc, s_kws, s_cat = _backend_meta_for_server(cfg, srv_name)
+            meta_blob = " ".join([srv_name, s_desc, s_cat, *s_kws]).lower()
+            if q_low in meta_blob or (
+                sub_tokens and any(st in meta_blob for st in sub_tokens)
+            ):
+                matching_meta_servers.append(srv_name)
+
+    def _run_query(extended_cols: bool):
+        token_clauses: List[str] = []
+        params: List[Any] = []
+        for tok in tokens:
+            needle = f"%{_escape_like(tok)}%"
+            if extended_cols:
+                token_clauses.append(
+                    "lower(name) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(category) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
+                )
+                params.extend([needle, needle, needle, needle, needle, needle])
+            else:
+                token_clauses.append(
+                    "lower(name) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                    "OR lower(category) LIKE lower(?) ESCAPE '\\'"
+                )
+                params.extend([needle, needle, needle, needle])
+
+        if matching_meta_servers:
+            placeholders = ",".join("?" for _ in matching_meta_servers)
+            token_clauses.append(f"server IN ({placeholders})")
+            params.extend(matching_meta_servers)
+
+        where = ["(" + " OR ".join(token_clauses) + ")"]
+        if category:
+            where.append("category = ?")
+            params.append(category)
+        if server:
+            where.append("server = ?")
+            params.append(server)
+
+        cols = (
+            "name, description, category, server, parameters, examples"
+            if extended_cols
+            else "name, description, category, server"
         )
-        params.extend([needle, needle])
+        sql = f"SELECT {cols} FROM tools WHERE " + " AND ".join(where) + " LIMIT ?"
+        params.append(max(20, top_k * 5))
+        return index.db.execute(sql, params).fetchall()
 
-    where = ["(" + " OR ".join(token_clauses) + ")"]
-    if category:
-        where.append("category = ?")
-        params.append(category)
-    if server:
-        where.append("server = ?")
-        params.append(server)
+    try:
+        rows = _run_query(extended_cols=True)
+    except sqlite3.OperationalError:
+        rows = _run_query(extended_cols=False)
 
-    sql = (
-        "SELECT name, description, category, server "
-        "FROM tools WHERE " + " AND ".join(where) + " LIMIT ?"
-    )
-    params.append(max(1, top_k * 3))
-
-    rows = index.db.execute(sql, params).fetchall()
     q_lower = q.lower()
-
-    scored: List[Dict[str, Any]] = []
+    scored: List[tuple[float, int, str, Dict[str, Any]]] = []
     for row in rows:
-        name_lower = (row["name"] or "").lower()
-        desc_lower = (row["description"] or "").lower()
+        row_keys = set(row.keys()) if hasattr(row, "keys") else set()
+        name_val = row["name"] or ""
+        desc_val = row["description"] or ""
+        srv_val = row["server"] or ""
+        cat_val = row["category"] or ""
+        params_val = (row["parameters"] or "") if "parameters" in row_keys else ""
+        examples_val = (row["examples"] or "") if "examples" in row_keys else ""
+
+        name_lower = name_val.lower()
+        desc_lower = desc_val.lower()
+        srv_lower = srv_val.lower()
+        cat_lower = cat_val.lower()
+        params_lower = str(params_val).lower()
+        examples_lower = str(examples_val).lower()
+
+        srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
+        srv_desc_lower = srv_desc.lower()
+        srv_kws_lower = [k.lower() for k in srv_kws]
+        name_tokens = set(_tokenize_search_terms(name_val))
+
+        full_blob = " ".join(
+            [
+                name_lower,
+                desc_lower,
+                srv_lower,
+                cat_lower,
+                params_lower,
+                examples_lower,
+                srv_desc_lower,
+                srv_cat,
+                *srv_kws_lower,
+            ]
+        )
+        matched_count = sum(1 for st in (sub_tokens or raw_tokens) if st.lower() in full_blob)
+
         if q_lower in name_lower:
             confidence = 0.6
-        elif q_lower in desc_lower:
+        elif len(sub_tokens) >= 2 and all(
+            st in name_tokens or st in name_lower for st in sub_tokens
+        ):
+            confidence = 0.55
+        elif q_lower == srv_lower or q_lower in srv_kws_lower:
+            confidence = 0.5
+        elif q_lower in desc_lower or (srv_desc_lower and q_lower in srv_desc_lower):
             confidence = 0.4
+        elif (
+            q_lower in cat_lower
+            or (params_lower and q_lower in params_lower)
+            or (examples_lower and q_lower in examples_lower)
+        ):
+            confidence = 0.35
         else:
-            # Matched via per-token LIKE but not a whole-query substring.
+            # Matched via per-token LIKE / server keyword token, not whole-query substring.
             confidence = 0.3
-        scored.append({
-            "tool": row["name"],
-            "description": row["description"],
-            "server": row["server"],
-            "category": row["category"],
-            "confidence": confidence,
-            "degraded": True,
-        })
 
-    scored.sort(key=lambda m: m["confidence"], reverse=True)
-    return scored[:top_k]
+        scored.append(
+            (
+                confidence,
+                matched_count,
+                name_val,
+                {
+                    "tool": name_val,
+                    "description": desc_val,
+                    "server": srv_val,
+                    "category": cat_val,
+                    "confidence": confidence,
+                    "degraded": True,
+                },
+            )
+        )
+
+    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
+    return [item[3] for item in scored[:top_k]]
+
+
+def _rank_servers_for_query(
+    index: Optional[CompassIndex],
+    config: Optional[CompassConfig],
+    manager: Optional[Any],
+    query: Optional[str] = None,
+    category: Optional[str] = None,
+    semantic_matches: Optional[List[Dict[str, Any]]] = None,
+    include_sample_tools: bool = True,
+) -> List[Dict[str, Any]]:
+    """DISC-03: Rank and summarize MCP servers by intent, keyword, or category.
+
+    Pure in-memory + SQLite read (zero subprocesses, zero network calls).
+    Combines indexed tool rows with configured backend metadata (`description`,
+    `keywords`, `category`), auto-synthesizing concise descriptions and keywords
+    for backends that omitted explicit metadata.
+    """
+    rows_by_server: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    if index is not None and getattr(index, "db", None) is not None:
+        try:
+            try:
+                db_rows = index.db.execute(
+                    "SELECT name, description, category, server, is_core, "
+                    "parameters, examples FROM tools"
+                ).fetchall()
+            except sqlite3.OperationalError:
+                db_rows = index.db.execute(
+                    "SELECT name, description, category, server FROM tools"
+                ).fetchall()
+            for r in db_rows:
+                r_keys = set(r.keys()) if hasattr(r, "keys") else set()
+                rows_by_server[r["server"] or "unknown"].append(
+                    {
+                        "name": r["name"] or "",
+                        "description": r["description"] or "",
+                        "category": r["category"] or "other",
+                        "is_core": bool(r["is_core"]) if "is_core" in r_keys else False,
+                        "parameters": (r["parameters"] or "") if "parameters" in r_keys else "",
+                        "examples": (r["examples"] or "") if "examples" in r_keys else "",
+                    }
+                )
+        except sqlite3.Error as e:
+            logger.warning(f"[compass_servers] sqlite read failed: {e}")
+
+    configured_names = (
+        list(config.backends.keys())
+        if config is not None and getattr(config, "backends", None)
+        else []
+    )
+    all_servers = sorted(set(rows_by_server.keys()) | set(configured_names))
+
+    q = _clamp_query(query or "").strip()
+    q_lower = q.lower()
+    q_tokens = _tokenize_search_terms(q)
+
+    sem_by_server: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    if semantic_matches:
+        for m in semantic_matches:
+            srv = m.get("server")
+            if srv:
+                sem_by_server[srv].append(m)
+
+    ranked: List[Dict[str, Any]] = []
+    for srv in all_servers:
+        srv_tools = rows_by_server.get(srv, [])
+        cfg_desc, cfg_kws, cfg_cat = _backend_meta_for_server(config, srv)
+
+        cat_counts: Dict[str, int] = defaultdict(int)
+        for t in srv_tools:
+            cat_counts[t["category"]] += 1
+        if not cat_counts and cfg_cat:
+            cat_counts[cfg_cat] = 0
+
+        if category and category not in cat_counts and cfg_cat != category:
+            continue
+
+        # Synthesize keywords from configured keywords + server name + top categories + frequent tool stems.
+        kw_list: List[str] = []
+        seen_kw = set()
+        for candidate_kw in [
+            *cfg_kws,
+            *_tokenize_search_terms(srv),
+            *sorted(cat_counts.keys(), key=lambda c: -cat_counts[c]),
+        ]:
+            low = candidate_kw.lower()
+            if low and low != "other" and low not in seen_kw:
+                seen_kw.add(low)
+                kw_list.append(candidate_kw)
+
+        if len(kw_list) < 10 and srv_tools:
+            stem_freq: Dict[str, int] = defaultdict(int)
+            stop = {"get", "set", "list", "run", "create", "update", "delete", "add", "tool", "the", "for", "with", "and", "from"}
+            for t in srv_tools:
+                bare = t["name"].split(":", 1)[-1]
+                for tok in _tokenize_search_terms(bare):
+                    if tok not in stop and len(tok) >= 3:
+                        stem_freq[tok] += 1
+            for stem, _cnt in sorted(stem_freq.items(), key=lambda kv: (-kv[1], kv[0])):
+                if stem not in seen_kw:
+                    seen_kw.add(stem)
+                    kw_list.append(stem)
+                if len(kw_list) >= 12:
+                    break
+
+        if cfg_desc:
+            synthesized_desc = cfg_desc
+        elif srv_tools:
+            top_cats = [c for c, _ in sorted(cat_counts.items(), key=lambda kv: -kv[1]) if c != "other"][:3]
+            core_or_first = sorted(
+                srv_tools, key=lambda t: (not t["is_core"], t["name"])
+            )[:3]
+            sample_bares = [t["name"].split(":", 1)[-1] for t in core_or_first]
+            cat_phrase = f" ({', '.join(top_cats)})" if top_cats else ""
+            synthesized_desc = (
+                f"MCP server '{srv}'{cat_phrase} with {len(srv_tools)} tools "
+                f"(e.g. {', '.join(sample_bares)})"
+            )
+        else:
+            synthesized_desc = f"Configured MCP server '{srv}' (not yet synced)"
+
+        connected = False
+        if manager is not None and hasattr(manager, "is_backend_connected"):
+            try:
+                connected = bool(manager.is_backend_connected(srv))
+            except Exception:
+                connected = False
+
+        # Score against query if provided.
+        matched_tools: List[tuple[float, Dict[str, Any]]] = []
+        if not q:
+            score = 1.0
+            matched_tool_count = len(srv_tools)
+            ordered_samples = sorted(
+                srv_tools, key=lambda t: (not t["is_core"], t["name"])
+            )[:5]
+        else:
+            srv_low = srv.lower()
+            srv_tokens = set(_tokenize_search_terms(srv))
+            kw_low_set = {k.lower() for k in kw_list}
+            desc_low = synthesized_desc.lower()
+
+            meta_score = 0.0
+            if q_lower == srv_low:
+                meta_score = 0.98
+            elif q_lower in srv_low or (q_tokens and all(qt in srv_tokens for qt in q_tokens)):
+                meta_score = 0.9
+            elif q_lower in kw_low_set:
+                meta_score = 0.88
+            elif q_lower in desc_low:
+                meta_score = 0.75
+            elif q_tokens:
+                kw_blob = " ".join([srv_low, desc_low, *kw_low_set])
+                kw_hits = sum(1 for qt in q_tokens if qt in kw_blob)
+                if kw_hits:
+                    meta_score = min(0.82, 0.35 + 0.22 * (kw_hits / len(q_tokens)) + 0.1 * min(kw_hits, 3))
+
+            for t in srv_tools:
+                if category and t["category"] != category and cfg_cat != category:
+                    continue
+                t_blob = " ".join(
+                    [
+                        t["name"].lower(),
+                        t["description"].lower(),
+                        t["category"].lower(),
+                        str(t["parameters"]).lower(),
+                        str(t["examples"]).lower(),
+                    ]
+                )
+                t_score = 0.0
+                if q_lower in t["name"].lower():
+                    t_score = 0.9
+                elif q_lower in t["description"].lower():
+                    t_score = 0.72
+                elif q_tokens:
+                    thits = sum(1 for qt in q_tokens if qt in t_blob)
+                    if thits:
+                        t_score = 0.3 + 0.45 * (thits / len(q_tokens))
+                if t_score > 0:
+                    matched_tools.append((t_score, t))
+
+            sem_hits = sem_by_server.get(srv, [])
+            sem_score = 0.0
+            if sem_hits:
+                best_sem = max(float(m.get("confidence", 0.0)) for m in sem_hits)
+                sem_score = min(0.95, best_sem + min(0.1, 0.02 * (len(sem_hits) - 1)))
+                seen_matched = {mt[1]["name"] for mt in matched_tools}
+                for sm in sem_hits:
+                    sm_name = sm.get("tool", "")
+                    if sm_name and sm_name not in seen_matched:
+                        matched_tools.append(
+                            (
+                                float(sm.get("confidence", 0.5)),
+                                {
+                                    "name": sm_name,
+                                    "description": sm.get("description", ""),
+                                    "category": sm.get("category", "other"),
+                                    "is_core": False,
+                                },
+                            )
+                        )
+                        seen_matched.add(sm_name)
+
+            tool_signal = 0.0
+            if matched_tools:
+                matched_tools.sort(key=lambda pair: (-pair[0], pair[1]["name"]))
+                top_t = matched_tools[0][0]
+                density_bonus = min(0.15, 0.03 * len(matched_tools))
+                tool_signal = min(0.92, top_t + density_bonus)
+
+            score = max(meta_score, sem_score, tool_signal)
+            if meta_score > 0 and (tool_signal > 0 or sem_score > 0):
+                score = min(0.99, score + 0.06)
+
+            if score <= 0.0:
+                continue
+
+            matched_tool_count = len(matched_tools)
+            if matched_tools:
+                ordered_samples = [pair[1] for pair in matched_tools[:5]]
+            else:
+                ordered_samples = sorted(
+                    srv_tools, key=lambda t: (not t["is_core"], t["name"])
+                )[:5]
+
+        entry: Dict[str, Any] = {
+            "server": srv,
+            "description": synthesized_desc,
+            "keywords": kw_list[:12],
+            "tool_count": len(srv_tools),
+            "matched_tool_count": matched_tool_count,
+            "categories": dict(sorted(cat_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "connected": connected,
+            "score": float(round(score, 3)),
+        }
+        if include_sample_tools:
+            entry["sample_tools"] = [
+                {
+                    "tool": t["name"],
+                    "description": t["description"],
+                    "category": t["category"],
+                }
+                for t in ordered_samples
+            ]
+        elif ordered_samples:
+            entry["top_tool"] = ordered_samples[0]["name"]
+
+        ranked.append(entry)
+
+    ranked.sort(
+        key=lambda e: (
+            -e["score"],
+            -e["matched_tool_count"],
+            -e["tool_count"],
+            e["server"],
+        )
+    )
+    return ranked
 
 
 # =============================================================================
@@ -1578,6 +2000,8 @@ def _hop_arguments(
 #   execute            F / T / F / T  proxies an ARBITRARY backend tool (may be
 #                                      destructive / non-idempotent); analytics.
 #   compass_categories T / F / T / F  local index stats only.
+#   compass_servers    T / F / T / F  local index + config server discovery;
+#                                      no writes, no subprocess, no network.
 #   compass_status     T / F / T / T  local subsystem reads; optional active
 #                                      liveness probe reaches backends.
 #   compass_analytics  T / F / T / F  local analytics DB read only.
@@ -1600,7 +2024,7 @@ def _hop_arguments(
     # INSERT) on every call and triggers cold-start sync + analytics prune;
     # embeds the query through Ollama (open world). Writes are additive
     # (destructive=False); accumulating analytics rows means non-idempotent.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=False,
@@ -1614,33 +2038,33 @@ async def compass(
     server: Optional[str] = None,
     min_confidence: float = 0.3,
     include_chains: bool = True,
+    include_schemas: bool = False,
     ctx: Optional[Context] = None,
 ) -> Dict[str, Any]:
     """
-    Find tools by describing what you want to accomplish.
+    Find tools and MCP servers by describing what you want to accomplish.
 
-    This is your starting point for tool discovery. Describe your task in natural
-    language, and compass will return the most relevant tools using semantic search.
-    Also searches for tool chains (workflows) that match your intent.
+    This is your starting point for tool and server discovery. Describe your task
+    or domain keywords in natural language, and compass will return the most
+    relevant tools, matching MCP servers, and workflows using hybrid semantic +
+    keyword search.
 
     WORKFLOW:
-    1. compass("your task") -> get tool names, summaries, and matching workflows
-    2. describe("tool_name") -> get full schema for chosen tool
-    3. execute("tool_name", {...}) -> run the tool
+    - 3-hop (token-minimal): compass("your task") -> describe("server:tool") -> execute("server:tool", {...})
+    - 2-hop (fast-path):     compass("your task", include_schemas=True) -> execute("server:tool", {...})
 
     Args:
-        intent: Natural language description of what you want to do.
-                Examples: "read a file", "generate an image", "search documents"
+        intent: Natural language intent, domain keywords, or server/tool name.
+                Examples: "play midi chords on piano", "voice prosody tts", "read a file"
         top_k: Maximum number of tools to return (1-10, default 5)
-        category: Filter by category (file, git, database, ai, search, analysis, etc.)
-        server: Filter by server (bridge, doc, comfy, video, chat)
+        category: Filter by category (file, git, database, ai, audio, creative, search, analysis, etc.)
+        server: Filter by server ID (e.g., jam, voice, bridge, doc, comfy)
         min_confidence: Minimum similarity score (0-1, default 0.3)
         include_chains: Also search for matching tool chains/workflows (default True)
+        include_schemas: Attach full input schemas inline on matches to skip describe() (default False)
 
     Returns:
-        Tool matches with names, descriptions, and confidence scores.
-        Also includes matching chains (workflows) if found.
-        Use describe() to get full schemas, execute() to run tools.
+        Tool matches, matched MCP servers summary, and matching chains (workflows).
     """
     start_time = time.time()
     trace_id = uuid.uuid4().hex[:8]
@@ -1688,8 +2112,9 @@ async def compass(
     results: List[SearchResult] = []
     fallback_matches: List[Dict[str, Any]] = []
     try:
+        search_k = max(top_k * 4, 20) if getattr(config, "hybrid_search", False) else top_k
         results = await index.search(
-            query=intent, top_k=top_k, category_filter=category, server_filter=server
+            query=intent, top_k=search_k, category_filter=category, server_filter=server
         )
         _mark_ollama_up()
         # Filter by confidence
@@ -1781,7 +2206,7 @@ async def compass(
 
             semantic_matches.append(match_data)
 
-        matches = semantic_matches
+        matches = semantic_matches[:top_k]
 
         # DISC-01: hybrid search — fuse semantic + lexical ranked lists via
         # RRF so a lexically-obvious tool the semantic list buried mid-rank
@@ -1791,12 +2216,28 @@ async def compass(
         if config.hybrid_search:
             try:
                 lexical = _lexical_search_fallback(
-                    index, intent, top_k, category, server
+                    index, intent, max(top_k * 2, 10), category, server
                 )
                 for lm in lexical:
                     lm.pop("degraded", None)
                 if lexical:
                     matches = _rrf_fuse(semantic_matches, lexical, top_k)
+                    # DISC-03: if high-signal server/keyword lexical matches (>=0.5
+                    # and >=min_confidence) fell outside the semantic vector pool
+                    # and top_k still has room, append them so server-name and
+                    # configured-keyword searches never miss their server's tools.
+                    if len(matches) < top_k:
+                        existing_names = {m["tool"] for m in matches}
+                        rescue_floor = max(min_confidence, 0.5)
+                        for lm in lexical:
+                            if (
+                                lm["tool"] not in existing_names
+                                and lm.get("confidence", 0.0) >= rescue_floor
+                            ):
+                                matches.append(lm)
+                                existing_names.add(lm["tool"])
+                                if len(matches) >= top_k:
+                                    break
             except Exception as e:
                 # Fusion is best-effort polish; never let it break the healthy
                 # response. Fall back to the pure-semantic ordering.
@@ -1804,7 +2245,7 @@ async def compass(
                     f"[compass] [{trace_id}] hybrid fusion failed "
                     f"({type(e).__name__}: {e}); using semantic ordering"
                 )
-                matches = semantic_matches
+                matches = semantic_matches[:top_k]
 
         # DISC-02: exact-name boost — if the intent exactly matches a tool
         # name, force it to rank #1 at exact_match_confidence, deduped out of
@@ -1834,6 +2275,69 @@ async def compass(
                 matches = [boosted] + rest
                 matches = matches[:top_k]
 
+    # FAST-01: attach inline schemas on top matches when include_schemas=True,
+    # progressive_disclosure=False, or config.compass_inline_schemas_top_n > 0.
+    inline_n = (
+        len(matches)
+        if (include_schemas or not config.progressive_disclosure)
+        else max(0, int(getattr(config, "compass_inline_schemas_top_n", 0) or 0))
+    )
+    want_raw_schema = bool(
+        include_schemas
+        or int(getattr(config, "compass_inline_schemas_top_n", 0) or 0) > 0
+    )
+    if inline_n > 0 and matches and getattr(index, "db", None) is not None:
+        for m in matches[:inline_n]:
+            t_name = m.get("tool")
+            if not t_name:
+                continue
+            if "parameters" not in m or (
+                not config.progressive_disclosure and "examples" not in m
+            ):
+                try:
+                    p_row = index.db.execute(
+                        "SELECT parameters, examples FROM tools WHERE name = ?",
+                        (t_name,),
+                    ).fetchone()
+                    if "parameters" not in m:
+                        m["parameters"] = (
+                            json.loads(p_row["parameters"])
+                            if p_row and p_row["parameters"]
+                            else {}
+                        )
+                    if not config.progressive_disclosure and "examples" not in m:
+                        m["examples"] = (
+                            json.loads(p_row["examples"])
+                            if p_row and p_row["examples"]
+                            else []
+                        )
+                except Exception:
+                    m.setdefault("parameters", {})
+                    if not config.progressive_disclosure:
+                        m.setdefault("examples", [])
+            if want_raw_schema:
+                full_s = _load_raw_schema(index, t_name, trace_id)
+                if full_s is not None:
+                    m["schema"] = full_s
+
+    # DISC-03: rank matching MCP servers for this intent/keyword query.
+    matched_servers: List[Dict[str, Any]] = []
+    try:
+        ranked_srvs = _rank_servers_for_query(
+            index=index,
+            config=config,
+            manager=_backend_manager,
+            query=intent,
+            category=category,
+            semantic_matches=matches,
+            include_sample_tools=False,
+        )
+        if server:
+            ranked_srvs = [s for s in ranked_srvs if s["server"] == server]
+        matched_servers = ranked_srvs[:5]
+    except Exception as e:
+        logger.debug(f"[compass] [{trace_id}] server rollup skipped: {e}")
+
     # Stats
     stats = index.get_stats()
     total_tools = stats.get("total_tools", 0)
@@ -1850,13 +2354,23 @@ async def compass(
         analytics = None
     if analytics:
         try:
-            await analytics.record_search(intent, results, latency_ms, category, server)
+            await analytics.record_search(intent, results[:top_k], latency_ms, category, server)
         except Exception as rec_err:
             logger.debug(f"[compass] [{trace_id}] analytics record failed: {rec_err}")
 
+    schemas_inlined = bool(include_schemas or not config.progressive_disclosure)
+
     # Hint for next steps
     if not matches and not chain_matches:
-        hint = f"No tools found for '{intent}'. Try broader terms or use compass_categories() to see available categories."
+        if matched_servers:
+            top_srv = matched_servers[0]["server"]
+            hint = (
+                f"No exact tool cleared min_confidence for '{intent}', but server "
+                f"'{top_srv}' matched ({matched_servers[0]['score']:.0%}). "
+                f"Try compass('{intent}', server='{top_srv}', min_confidence=0.2) or compass_servers('{intent}')."
+            )
+        else:
+            hint = f"No tools found for '{intent}'. Try broader terms or use compass_servers() / compass_categories()."
     elif chain_matches and chain_matches[0]["confidence"] > (
         matches[0]["confidence"] if matches else 0
     ):
@@ -1868,12 +2382,6 @@ async def compass(
             f"Use compass_chains(action='run', chain_name='{chain_name}') to execute."
         )
     elif not matches:
-        # GW-COMPOSED-001: matches is empty but chains exist and none of them
-        # scored above the (0) tool threshold — e.g. a single chain matched at
-        # 0.000 with min_confidence=0.0. The prior chain of elifs fell through
-        # to the final `else`, which indexed matches[0] and raised IndexError
-        # (violating BE-B-004: handlers return a structured payload, never
-        # raise). Produce a chains-only hint instead of touching matches[0].
         chain_name = chain_matches[0]["name"]
         hint = (
             f"Found workflow '{chain_name}' ({chain_matches[0]['confidence']:.0%}). "
@@ -1882,16 +2390,23 @@ async def compass(
         )
     elif len(matches) == 1:
         tool_name = matches[0]["tool"]
-        if config.progressive_disclosure:
+        if not schemas_inlined:
             hint = f"Found: {tool_name}. Use describe('{tool_name}') for full schema, then execute() to run."
         else:
             hint = f"Found: {tool_name}. Use execute('{tool_name}', {{...}}) to run."
     else:
         top_name = matches[0]["tool"]
-        if config.progressive_disclosure:
+        if not schemas_inlined:
             hint = f"Found {len(matches)} tools. Top: {top_name} ({matches[0]['confidence']:.0%}). Use describe() for schemas."
         else:
             hint = f"Found {len(matches)} tools. Top: {top_name} ({matches[0]['confidence']:.0%}). Use execute() to run."
+
+    if include_schemas:
+        workflow_str = "compass(include_schemas=True) -> execute()"
+    elif config.progressive_disclosure:
+        workflow_str = "compass() -> describe() -> execute()"
+    else:
+        workflow_str = "compass() -> execute()"
 
     response = {
         "trace_id": trace_id,
@@ -1899,11 +2414,12 @@ async def compass(
         "total_indexed": total_tools,
         "tokens_saved": max(0, (total_tools - len(matches)) * 500),
         "hint": hint,
-        "workflow": "compass() -> describe() -> execute()"
-        if config.progressive_disclosure
-        else "compass() -> execute()",
+        "workflow": workflow_str,
         "degraded": degraded,
     }
+
+    if matched_servers:
+        response["servers"] = matched_servers
 
     # Include chains if any found
     if chain_matches:
@@ -1925,43 +2441,10 @@ async def compass(
     )
 
 
-@mcp.tool(
-    # Pure read: local index SELECT + in-memory backend schema cache. No
-    # writes, no subprocess, no network -> closed-world read-only.
-    annotations=ToolAnnotations(
-        read_only_hint=True,
-        destructive_hint=False,
-        idempotent_hint=True,
-        open_world_hint=False,
-    )
-)
-async def describe(tool_name: str) -> Dict[str, Any]:
-    """
-    Get the full schema for a specific tool.
-
-    Use this after compass() to get complete parameter information before calling execute().
-    This progressive disclosure pattern saves tokens by only loading schemas when needed.
-
-    Args:
-        tool_name: The tool name from compass results (e.g., "bridge:read_file")
-
-    Returns:
-        Full tool schema including all parameters, types, and descriptions.
-    """
-    trace_id = uuid.uuid4().hex[:8]
-    logger.info(f"[describe] [{trace_id}] tool_name={tool_name!r}")
-
-    # GW-A-001: surface the cold-start RuntimeError as a structured envelope
-    # rather than a raw stack (mirrors compass_status / compass_audit).
-    try:
-        index = await get_index()
-    except RuntimeError as e:
-        logger.error(f"[describe] [{trace_id}] index unavailable on cold start: {e}")
-        return _cold_start_envelope(e, trace_id=trace_id)
-
-    # Try to find in index first (from manifest).
-    # GW-B-009: trap sqlite errors so the user sees "index unhealthy" + a
-    # fallthrough to the backend lookup path instead of an opaque stack.
+async def _describe_single_tool(
+    index: CompassIndex, tool_name: str, trace_id: str
+) -> Dict[str, Any]:
+    """Lookup schema for a single qualified tool name."""
     if index.db:
         try:
             cursor = index.db.execute(
@@ -1980,10 +2463,6 @@ async def describe(tool_name: str) -> Dict[str, Any]:
             _health_state["index_available"] = True
 
         if row:
-            # GW-A-002: a malformed JSON blob in the index row must NOT raise
-            # an uncaught JSONDecodeError. Degrade the same way a sqlite error
-            # does — flag the index unhealthy and fall back to {}/[] so the
-            # caller still gets a usable (if partial) schema.
             try:
                 params = json.loads(row["parameters"]) if row["parameters"] else {}
                 examples = json.loads(row["examples"]) if row["examples"] else []
@@ -1997,7 +2476,7 @@ async def describe(tool_name: str) -> Dict[str, Any]:
                 params = {}
                 examples = []
 
-            response = {
+            response: Dict[str, Any] = {
                 "trace_id": trace_id,
                 "tool": row["name"],
                 "description": row["description"],
@@ -2007,25 +2486,14 @@ async def describe(tool_name: str) -> Dict[str, Any]:
                 "examples": examples,
                 "hint": f"Use execute('{tool_name}', {{...}}) to run this tool.",
             }
-
-            # FEAT-01: prefer the FULL input schema when the index carries one.
-            # Sibling B3 adds a `raw_schema TEXT` column (json.dumps of the tool
-            # inputSchema, with required/descriptions/enums/defaults). We probe
-            # it SEPARATELY from the main SELECT so that — before B3 lands — a
-            # missing column degrades to "no such column", is swallowed here,
-            # and describe() returns the collapsed `parameters` EXACTLY as
-            # today. The full schema is surfaced under a `schema` field
-            # alongside `parameters` for back-compat.
             full_schema = _load_raw_schema(index, tool_name, trace_id)
             if full_schema is not None:
                 response["schema"] = full_schema
-
             return _augment_with_health(response)
 
-    # Try backends if connected
     manager = await get_backends()
     schema = manager.get_tool_schema(tool_name)
-    if schema:
+    if isinstance(schema, dict) and schema:
         response = {
             "trace_id": trace_id,
             **schema,
@@ -2038,13 +2506,9 @@ async def describe(tool_name: str) -> Dict[str, Any]:
             ]
         return _augment_with_health(response)
 
-    # BE-B-001: emit a structured error envelope with nearest_tools so the
-    # caller (especially an LLM agent) can recover from a typo without a
-    # second round-trip. nearest_tools[] is the single most actionable
-    # signal — "tool_not_found: 'brige:redafile'" gets the agent nowhere,
-    # but "nearest_tools=[{'tool': 'bridge:read_file', score: 0.6}]" lets
-    # it switch strategies deterministically.
-    nearest = _lexical_search_fallback(index, tool_name, top_k=3, category=None, server=None)
+    nearest = _lexical_search_fallback(
+        index, tool_name, top_k=3, category=None, server=None
+    )
     nearest_envelope: Optional[List[Dict[str, Any]]] = None
     if nearest:
         nearest_envelope = [
@@ -2080,10 +2544,100 @@ async def describe(tool_name: str) -> Dict[str, Any]:
 
 
 @mcp.tool(
+    # Pure read: local index SELECT + in-memory backend schema cache. No
+    # writes, no subprocess, no network -> closed-world read-only.
+    annotations=_tool_annotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
+async def describe(
+    tool_name: str = "",
+    tool_names: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """
+    Get the full schema for one or more tools.
+
+    Use this after compass() to get complete parameter information before calling execute().
+    Pass multiple comma-separated names in ``tool_name`` or a list in ``tool_names`` to
+    fetch several schemas in a single round-trip.
+
+    Args:
+        tool_name: A single tool name (e.g. "bridge:read_file") or comma-separated names.
+        tool_names: Optional list of tool names for batch schema lookup.
+
+    Returns:
+        Full tool schema (or ``{tools, not_found, count}`` for batch queries).
+    """
+    trace_id = uuid.uuid4().hex[:8]
+    logger.info(
+        f"[describe] [{trace_id}] tool_name={tool_name!r} tool_names={tool_names!r}"
+    )
+
+    try:
+        index = await get_index()
+    except RuntimeError as e:
+        logger.error(f"[describe] [{trace_id}] index unavailable on cold start: {e}")
+        return _cold_start_envelope(e, trace_id=trace_id)
+
+    requested: List[str] = []
+    if tool_names:
+        for item in tool_names:
+            if isinstance(item, str) and item.strip():
+                for sub in item.split(","):
+                    s = sub.strip()
+                    if s and s not in requested:
+                        requested.append(s)
+    if isinstance(tool_name, str) and "," in tool_name:
+        for sub in tool_name.split(","):
+            s = sub.strip()
+            if s and s not in requested:
+                requested.append(s)
+
+    if not requested:
+        return await _describe_single_tool(index, tool_name, trace_id)
+
+    if isinstance(tool_name, str) and tool_name.strip() and "," not in tool_name:
+        lead = tool_name.strip()
+        if lead not in requested:
+            requested.insert(0, lead)
+
+    requested = requested[:20]
+    found: List[Dict[str, Any]] = []
+    not_found: List[Dict[str, Any]] = []
+    for name in requested:
+        single = await _describe_single_tool(index, name, trace_id)
+        if "error_envelope" in single:
+            not_found.append(
+                {
+                    "tool": name,
+                    "error": single.get("error"),
+                    "nearest_tools": single.get("error_envelope", {}).get(
+                        "nearest_tools"
+                    ),
+                }
+            )
+        else:
+            found.append(single)
+
+    batch_resp: Dict[str, Any] = {
+        "trace_id": trace_id,
+        "tools": found,
+        "count": len(found),
+        "hint": "Use execute('<server>:<tool>', {...}) to run any described tool.",
+    }
+    if not_found:
+        batch_resp["not_found"] = not_found
+    return _augment_with_health(batch_resp)
+
+
+@mcp.tool(
     # Proxies an ARBITRARY tool call to a backend MCP server (open world) and
     # records analytics. The forwarded tool may delete/mutate anything, so
     # conservatively destructive and non-idempotent.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=False,
@@ -2397,14 +2951,151 @@ async def execute(
                 f"[execute] [{trace_id}] tool={tool_name!r} ok in {latency_ms:.1f}ms"
             )
         await _report_progress(ctx, 100, 100, "done")
-        return _augment_with_health(result)
+        augmented = _augment_with_health(result)
+        if isinstance(ctx, Context):
+            mm_res = _build_multimodal_call_tool_result(augmented)
+            if mm_res is not None:
+                return mm_res  # type: ignore[return-value]
+        return augmented
     await _report_progress(ctx, 100, 100, "done")
     return result
 
 
+def _build_multimodal_call_tool_result(
+    envelope: Dict[str, Any],
+) -> Optional[CallToolResult]:
+    """MM-01: Convert non-text MCP content blocks (image/audio/resource) into a
+    native FastMCP ``CallToolResult`` so MCP clients receive genuine vision/audio
+    blocks instead of duplicate base64 inside a single JSON TextContent string.
+    """
+    content_items = envelope.get("content")
+    if not isinstance(content_items, list) or not content_items:
+        return None
+
+    mm_blocks: List[Any] = []
+    compact_content: List[Any] = []
+    for item in content_items:
+        if not isinstance(item, dict):
+            compact_content.append(item)
+            continue
+        itype = item.get("type")
+        if itype == "image" and isinstance(item.get("data"), str):
+            mime = item.get("mimeType") or item.get("mime_type") or "image/png"
+            mm_blocks.append(
+                ImageContent(type="image", data=item["data"], mimeType=mime)
+            )
+            compact_content.append(
+                {
+                    "type": "image",
+                    "mimeType": mime,
+                    "base64_length": len(item["data"]),
+                    "forwarded_as_mcp_block": True,
+                }
+            )
+        elif itype == "audio" and isinstance(item.get("data"), str):
+            mime = item.get("mimeType") or item.get("mime_type") or "audio/wav"
+            mm_blocks.append(
+                AudioContent(type="audio", data=item["data"], mimeType=mime)
+            )
+            compact_content.append(
+                {
+                    "type": "audio",
+                    "mimeType": mime,
+                    "base64_length": len(item["data"]),
+                    "forwarded_as_mcp_block": True,
+                }
+            )
+        elif itype == "resource" and isinstance(item.get("resource"), dict):
+            res_obj = item["resource"]
+            uri = str(res_obj.get("uri") or "compass://resource")
+            mime = res_obj.get("mimeType") or res_obj.get("mime_type")
+            try:
+                if isinstance(res_obj.get("blob"), str):
+                    mm_blocks.append(
+                        EmbeddedResource(
+                            type="resource",
+                            resource=BlobResourceContents(
+                                uri=uri,
+                                blob=res_obj["blob"],
+                                mimeType=mime,
+                            ),
+                        )
+                    )
+                    compact_content.append(
+                        {
+                            "type": "resource",
+                            "uri": uri,
+                            "mimeType": mime,
+                            "base64_length": len(res_obj["blob"]),
+                            "forwarded_as_mcp_block": True,
+                        }
+                    )
+                elif isinstance(res_obj.get("text"), str):
+                    mm_blocks.append(
+                        EmbeddedResource(
+                            type="resource",
+                            resource=TextResourceContents(
+                                uri=uri,
+                                text=res_obj["text"],
+                                mimeType=mime,
+                            ),
+                        )
+                    )
+                    compact_content.append(item)
+                else:
+                    compact_content.append(item)
+            except Exception as e:
+                logger.debug(f"EmbeddedResource passthrough skipped: {e}")
+                compact_content.append(item)
+        elif (
+            itype == "resource_link"
+            and _ResourceLink is not None
+            and isinstance(item.get("uri"), str)
+        ):
+            try:
+                mm_blocks.append(
+                    _ResourceLink(
+                        type="resource_link",
+                        uri=item["uri"],
+                        name=str(item.get("name") or item["uri"]),
+                        mimeType=item.get("mimeType") or item.get("mime_type"),
+                        description=item.get("description"),
+                    )
+                )
+                compact_content.append(
+                    {
+                        "type": "resource_link",
+                        "uri": item["uri"],
+                        "forwarded_as_mcp_block": True,
+                    }
+                )
+            except Exception as e:
+                logger.debug(f"ResourceLink passthrough skipped: {e}")
+                compact_content.append(item)
+        else:
+            compact_content.append(item)
+
+    if not mm_blocks:
+        return None
+
+    compact_env = dict(envelope)
+    compact_env["content"] = compact_content
+    is_err = not bool(compact_env.get("success", False)) and bool(
+        compact_env.get("error")
+    )
+    return CallToolResult(
+        content=[
+            TextContent(type="text", text=json.dumps(compact_env)),
+            *mm_blocks,
+        ],
+        structuredContent={"result": compact_env},
+        isError=is_err,
+    )
+
+
 @mcp.tool(
     # Pure read: returns local index category/server stats. No writes/network.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=True,
         destructive_hint=False,
         idempotent_hint=True,
@@ -2433,16 +3124,112 @@ async def compass_categories() -> Dict[str, Any]:
         "categories": stats.get("by_category", {}),
         "servers": stats.get("by_server", {}),
         "total_tools": stats.get("total_tools", 0),
-        "hint": "Use compass(intent, category='file') to filter searches.",
+        "hint": "Use compass(intent, category='file') or compass_servers(query) to filter searches.",
     }
     return _augment_with_health(response)
+
+
+@mcp.tool(
+    # Pure read: ranks MCP servers from local index + config metadata with zero
+    # writes, zero subprocess spawns, and zero network calls.
+    annotations=_tool_annotations(
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
+    )
+)
+async def compass_servers(
+    query: Optional[str] = None,
+    category: Optional[str] = None,
+    include_sample_tools: bool = True,
+) -> Dict[str, Any]:
+    """
+    Find and inspect MCP servers by intent, keyword, or category.
+
+    Use this when you want to know WHICH MCP server handles a domain (e.g.,
+    "music midi piano", "voice prosody tts", "code audit", "storyboarding")
+    before narrowing your search with ``compass(intent, server='...')``.
+
+    Args:
+        query: Optional natural-language intent, domain keyword, or server name.
+               Omit to list all indexed and configured servers.
+        category: Optional category filter (e.g., "audio", "file", "ai", "creative").
+        include_sample_tools: Include up to 5 representative/matching tools per server.
+
+    Returns:
+        Ranked MCP servers with descriptions, keywords, categories, tool counts,
+        and entry-point sample tools.
+    """
+    trace_id = uuid.uuid4().hex[:8]
+    config = get_config()
+    raw_query = (query or "").strip()
+    was_truncated = len(raw_query) > _MAX_QUERY_LEN
+    clamped_query = _clamp_query(raw_query) if raw_query else None
+
+    index: Optional[CompassIndex] = None
+    cold_err: Optional[RuntimeError] = None
+    try:
+        index = await get_index()
+    except RuntimeError as e:
+        cold_err = e
+
+    if cold_err is not None and not getattr(config, "backends", None):
+        logger.error(
+            f"[compass_servers] [{trace_id}] index unavailable on cold start: {cold_err}"
+        )
+        return _stamp_query_truncation(
+            _cold_start_envelope(cold_err, trace_id=trace_id),
+            was_truncated=was_truncated,
+            original_length=len(raw_query),
+        )
+
+    servers = _rank_servers_for_query(
+        index=index,
+        config=config,
+        manager=_backend_manager,
+        query=clamped_query,
+        category=category,
+        include_sample_tools=include_sample_tools,
+    )
+
+    if servers:
+        top_srv = servers[0]["server"]
+        hint = (
+            f"Top server: '{top_srv}' ({servers[0]['tool_count']} tools). "
+            f"Use compass('{clamped_query or top_srv}', server='{top_srv}') to search its tools."
+        )
+    elif clamped_query:
+        hint = (
+            f"No servers matched '{clamped_query}'. Call compass_servers() with "
+            "no query to list all available servers."
+        )
+    else:
+        hint = "No MCP servers indexed or configured yet. Run tool-compass init --preset <name>."
+
+    resp: Dict[str, Any] = {
+        "trace_id": trace_id,
+        "servers": servers,
+        "total_servers": len(servers),
+        "hint": hint,
+    }
+    if cold_err is not None:
+        resp["degraded"] = True
+        resp["warnings"] = [
+            "Index not built yet; serving configured backend metadata only."
+        ]
+    return _stamp_query_truncation(
+        _augment_with_health(resp),
+        was_truncated=was_truncated,
+        original_length=len(raw_query),
+    )
 
 
 @mcp.tool(
     # Read-only status: reads local index/analytics/sync/chain subsystem stats
     # and never writes. open_world=True because active=True fires a live
     # liveness probe against connected backends.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=True,
         destructive_hint=False,
         idempotent_hint=True,
@@ -2591,7 +3378,7 @@ async def compass_status(active: bool = False) -> Dict[str, Any]:
 
 @mcp.tool(
     # Pure read: queries the local analytics sqlite DB. No writes/network.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=True,
         destructive_hint=False,
         idempotent_hint=True,
@@ -2673,7 +3460,7 @@ async def compass_analytics(
     # Not read-only: action=create/detect embed (Ollama) and dual-write chains
     # to sqlite+HNSW; action=run executes an arbitrary tool chain via execute()
     # (open world, may be destructive) and records chain use. Non-idempotent.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=False,
@@ -2986,7 +3773,7 @@ async def compass_chains(
     # local index. Destructive because a rebuild can drop tools that vanished
     # from a backend; idempotent because it converges the index to the current
     # backend state (re-running with unchanged backends has no extra effect).
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=True,
@@ -3064,7 +3851,7 @@ async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Di
     # Passthrough to live backends (open world). Listing/reading resources does
     # not mutate the backend (non-destructive, idempotent), but it forwards
     # externally so it is not a pure-local read -> read_only=False.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=True,
@@ -3106,7 +3893,7 @@ async def compass_resources(
     # Passthrough to live backends (open world). list/get prompts is a
     # non-destructive, idempotent read that forwards externally -> not a
     # pure-local read.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=True,
@@ -3149,7 +3936,7 @@ async def compass_prompts(
 @mcp.tool(
     # Passthrough read of a single backend resource (open world). Non-
     # destructive and idempotent, but forwards externally -> not pure-local.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=True,
@@ -3183,7 +3970,7 @@ async def read_resource(uri: str, ctx: Optional[Context] = None) -> Dict[str, An
 @mcp.tool(
     # Pure read: aggregates local index/analytics/chain/sync status. The
     # optional include_tools path is a local SELECT. No writes/network.
-    annotations=ToolAnnotations(
+    annotations=_tool_annotations(
         read_only_hint=True,
         destructive_hint=False,
         idempotent_hint=True,

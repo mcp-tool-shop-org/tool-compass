@@ -9,8 +9,8 @@ export const config: SiteConfig = {
   footerText: 'MIT Licensed — built by <a href="https://github.com/mcp-tool-shop-org" style="color:var(--color-muted);text-decoration:underline">mcp-tool-shop-org</a>',
 
   hero: {
-    badge: 'MCP Gateway — v2.5.1',
-    headline: 'Find tools by',
+    badge: 'MCP Gateway — v2.6.0',
+    headline: 'Find tools and servers by',
     headlineAccent: 'intent, not memory.',
     description: 'Semantic search for MCP tools. 95% fewer tokens, ~15ms latency, graceful Ollama-offline fallback, trace IDs you can paste into a bug report.',
     primaryCta: { href: '#quick-start', label: 'Quick Start' },
@@ -71,16 +71,24 @@ export const config: SiteConfig = {
     {
       kind: 'features',
       id: 'whats-new',
-      title: "What's new in v2.5",
-      subtitle: 'Remote HTTP backends, hybrid search, full-schema describe(), per-tool timeouts, allow/deny, and an execute CLI — a 12-feature pass, each closed by an adversarial cross-wave re-audit.',
+      title: "What's new in v2.6",
+      subtitle: 'Server-by-intent discovery (compass_servers), native multimodal ImageContent/AudioContent passthrough, 2-hop inline schemas, curated @mcptoolshop studio presets, and HTTP/remote backends.',
       features: [
         {
-          title: 'HTTP / remote backends',
-          desc: 'Front remote and SaaS MCP servers over streamable-http, not just local stdio subprocesses. Optional bearer-token auth on your own gateway endpoint.',
+          title: 'Server discovery by intent & keyword',
+          desc: 'compass_servers(query) and tool-compass servers find which MCP server owns a domain (music, TTS, storyboarding, log triage) with descriptions, keywords, and entry tools.',
         },
         {
-          title: 'Hybrid search + exact-name boost',
-          desc: 'Semantic (HNSW) and lexical signals fused with Reciprocal Rank Fusion on the healthy path — describe what you want, or paste a tool name and it ranks #1.',
+          title: 'Native multimodal MCP passthrough',
+          desc: 'execute() forwards ImageContent, AudioContent, and EmbeddedResource blocks (PNG spectrograms, SVG piano-rolls, WAV stems) directly over MCP without base64 JSON duplication.',
+        },
+        {
+          title: '2-hop inline schemas & batch describe',
+          desc: 'Pass include_schemas=True to compass() to jump straight from discovery to execute() in 2 turns, or describe multiple tools at once via tool_names.',
+        },
+        {
+          title: 'Curated studio presets & NPU embeddings',
+          desc: 'tool-compass init --preset jam-studio|creative-worlds|dev-bench|full-studio --client antigravity, with Ollama, Intel AI Boost NPU, OpenAI-compatible, or offline hash embeddings.',
         },
         {
           title: 'Full-schema describe()',

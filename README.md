@@ -53,9 +53,11 @@ Tool Compass uses **semantic search** to find relevant tools from a natural lang
 
 ```bash
 npx @mcptoolshop/tool-compass --help
-npx @mcptoolshop/tool-compass serve                 # MCP gateway
-npx @mcptoolshop/tool-compass ui                    # Gradio UI
-npx @mcptoolshop/tool-compass doctor                # Diagnose setup
+npx @mcptoolshop/tool-compass init --preset jam-studio --client antigravity
+npx @mcptoolshop/tool-compass servers "music midi piano"  # Find the right MCP server by intent/keyword
+npx @mcptoolshop/tool-compass serve                       # MCP gateway
+npx @mcptoolshop/tool-compass ui                          # Gradio UI
+npx @mcptoolshop/tool-compass doctor                      # Diagnose setup
 npx @mcptoolshop/tool-compass execute fs:read_file '{"path":"README.md"}'  # Smoke-test a proxied call
 ```
 
@@ -153,8 +155,10 @@ docker run --rm -p 8080:8080 \
 
 ## Features
 
-- **Hybrid Search** - Semantic (HNSW) + lexical fusion with exact-name boost — describe what you want, or paste a tool name and it ranks #1
-- **Full-Schema Progressive Disclosure** - `compass()` → `describe()` → `execute()`; `describe()` returns the complete `inputSchema` (required fields, descriptions, enums, defaults)
+- **Server & Tool Hybrid Discovery** - Find *which MCP server* owns a domain via `compass_servers("midi piano chords")` or `tool-compass servers`, plus RRF-fused semantic (HNSW) + multi-field keyword search with exact-name boost and ranked `servers` rollups inside `compass()`
+- **2-Hop & 3-Hop Progressive Disclosure** - Token-minimal `compass()` → `describe()` (single or batch `tool_names`) → `execute()`, or 2-hop fast-path `compass(..., include_schemas=True)` → `execute()`
+- **Native Multimodal MCP Passthrough** - `execute()` forwards backend `ImageContent`, `AudioContent`, `EmbeddedResource`, and `ResourceLink` blocks (PNG spectrograms, SVG piano-rolls, WAV stems) directly over MCP without base64 JSON duplication
+- **Curated Studio Presets & Pluggable Embedders** - `tool-compass init --preset jam-studio|creative-worlds|dev-bench|full-studio` with Ollama, Intel AI Boost NPU (`--embedder npu`), OpenAI-compatible (`/v1/embeddings`), or zero-daemon offline (`--embedder hash`) embeddings
 - **stdio + HTTP backends** - Front local subprocess MCP servers *and* remote / SaaS servers over streamable-http, with optional bearer-token auth
 - **Per-tool timeouts & allow/deny** - Override the default timeout per backend/tool; expose a safe subset of a broad backend
 - **Hot Cache & Chain Detection** - Frequently used tools pre-loaded; common tool workflows discovered automatically
@@ -175,9 +179,9 @@ docker run --rm -p 8080:8080 \
 │                              │                              │
 │                              ▼                              │
 │                    ┌───────────────────┐                    │
-│                    │ Gateway (9 tools)  │                   │
-│                    │ compass, describe  │                   │
-│                    │ execute, etc.      │                   │
+│                    │ Gateway (13 tools) │                   │
+│                    │ compass, servers,  │                   │
+│                    │ describe, execute  │                   │
 │                    └───────────────────┘                    │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -216,14 +220,18 @@ Returns:
 
 | Tool | Description |
 |------|-------------|
-| `compass(intent)` | Hybrid semantic + lexical search with exact-name boost |
-| `describe(tool_name)` | Get the full `inputSchema` for a tool (required/enums/defaults) |
-| `execute(tool_name, args)` | Run a tool on its backend |
-| `compass_categories()` | List categories and servers |
+| `compass(intent, include_schemas=False)` | Hybrid semantic + keyword search returning ranked tools, matched servers, and optional inline schemas |
+| `compass_servers(query)` | Find and inspect MCP servers by intent, keyword, or category with sample entry tools |
+| `describe(tool_name, tool_names)` | Get full `inputSchema` for one tool or a batch of tools in a single call |
+| `execute(tool_name, args, dry_run)` | Run a tool on its backend (with native multimodal `ImageContent` / `AudioContent` passthrough) |
+| `compass_categories()` | List categories and indexed tool counts per server |
 | `compass_status(active)` | System health and config; `active=True` runs a live backend liveness probe |
 | `compass_analytics(timeframe)` | Usage statistics |
 | `compass_chains(action)` | Manage tool workflows |
 | `compass_sync(force)` | Rebuild index from backends |
+| `compass_resources(server, uri)` | List or read MCP resources from connected backends |
+| `compass_prompts(server, name, args)` | List or render MCP prompts from connected backends |
+| `read_resource(uri)` | Read a single `server:uri` MCP resource |
 | `compass_audit()` | Full system report |
 
 The same actions are available from the CLI — including `tool-compass execute <tool> '<json>'` to smoke-test a proxied call from the terminal.

@@ -70,11 +70,15 @@ If no config file is found, built-in defaults are used. See `compass_config.exam
 | `exact_match_confidence` | float | `1.0` | Confidence assigned to an exact-name match (clamped `0.0`–`1.0`). |
 | `analytics_retention_days` | int | `30` | Prune analytics rows older than this on startup sync (`0` = keep forever). |
 | `gateway_auth_token` | string \| null | `null` | Bearer token required on the HTTP transport (opt-in). Set here or via `TOOL_COMPASS_GATEWAY_AUTH_TOKEN` (env wins). Redacted in `doctor` output. Never affects stdio. |
+| `compass_inline_schemas_top_n` | int | `0` | Attach full `inputSchema` inline onto the top `N` (`0`–`10`) `compass()` matches automatically (`0` = off unless caller passes `include_schemas=True`). |
 
 **Per-backend options** (set inside a `backends.<name>` object):
 
 | Key | Type | Applies to | Description |
 |-----|------|------------|-------------|
+| `description` | string | stdio, http, import | Domain summary of what the MCP server provides (folded into tool embeddings and `compass_servers()` ranking). |
+| `keywords` | string[] | stdio, http, import | Domain keywords (e.g. `["music", "midi", "piano"]`) enabling direct server-by-keyword discovery. |
+| `category` | string | stdio, http, import | Default functional category for tools on this server (e.g. `"audio"`, `"creative"`, `"analysis"`). |
 | `default_timeout` | float \| null | stdio, http | Per-backend tool-call timeout in seconds, overriding the 15 s default (clamped `1.0`–`600.0`). |
 | `tool_timeouts` | object | stdio, http | Per-tool timeout override, keyed by the **bare** tool name (e.g. `{"generate_image": 120}`). |
 | `allow_tools` | string[] | stdio, http, import | Glob allowlist — only matching tools are indexed/executed (empty = allow all). |

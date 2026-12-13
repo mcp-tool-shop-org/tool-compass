@@ -1521,12 +1521,48 @@ class SimpleBackendConnection:
                         content=content_list,
                     )
 
-                # Extract text content
+                # Extract text content (summarize non-text multimodal blocks
+                # cleanly instead of str(dict)-duplicating raw base64 blobs).
                 text_parts: List[str] = []
                 if isinstance(content_list, list):
                     for item in content_list:
                         if isinstance(item, dict) and "text" in item:
-                            text_parts.append(item["text"])
+                            text_parts.append(str(item["text"]))
+                        elif isinstance(item, dict) and item.get("type") in (
+                            "image",
+                            "audio",
+                        ):
+                            mime = (
+                                item.get("mimeType")
+                                or item.get("mime_type")
+                                or "application/octet-stream"
+                            )
+                            data_val = item.get("data") or ""
+                            text_parts.append(
+                                f"[{item['type']}: {mime} ({len(str(data_val))} base64 chars)]"
+                            )
+                        elif (
+                            isinstance(item, dict)
+                            and item.get("type") == "resource"
+                            and isinstance(item.get("resource"), dict)
+                        ):
+                            res_obj = item["resource"]
+                            if isinstance(res_obj.get("text"), str):
+                                text_parts.append(res_obj["text"])
+                            else:
+                                uri = res_obj.get("uri") or "resource"
+                                mime = (
+                                    res_obj.get("mimeType")
+                                    or res_obj.get("mime_type")
+                                    or "blob"
+                                )
+                                text_parts.append(f"[resource: {uri} ({mime})]")
+                        elif (
+                            isinstance(item, dict)
+                            and item.get("type") == "resource_link"
+                        ):
+                            uri = item.get("uri") or "resource"
+                            text_parts.append(f"[resource_link: {uri}]")
                         elif isinstance(item, str):
                             text_parts.append(item)
                         else:
@@ -2463,7 +2499,10 @@ def _dump_content(content_list: List[Any]) -> List[Any]:
     dumped: List[Any] = []
     for item in content_list:
         if hasattr(item, "model_dump"):
-            dumped.append(item.model_dump(mode="json"))
+            try:
+                dumped.append(item.model_dump(mode="json", by_alias=True))
+            except TypeError:
+                dumped.append(item.model_dump(mode="json"))
         else:
             dumped.append(item)
     return dumped

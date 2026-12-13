@@ -190,6 +190,28 @@ class SyncManager:
         deny = sorted(str(p) for p in (getattr(backend, "deny_tools", None) or []))
         return allow, deny
 
+    def _resolved_backend_meta(
+        self, backend_name: Optional[str]
+    ) -> tuple[str, List[str], str]:
+        """DISC-03: Return normalized (description, keywords, category) for a backend."""
+        if not backend_name:
+            return "", [], ""
+        backends = getattr(self.config, "backends", None) or {}
+        backend = backends.get(backend_name)
+        if backend is None:
+            return "", [], ""
+        raw_desc = getattr(backend, "description", None)
+        desc = raw_desc.strip() if isinstance(raw_desc, str) else ""
+        raw_cat = getattr(backend, "category", None)
+        cat = raw_cat.strip().lower() if isinstance(raw_cat, str) else ""
+        raw_kw = getattr(backend, "keywords", None)
+        kws = (
+            [str(k).strip() for k in raw_kw if str(k).strip()]
+            if isinstance(raw_kw, (list, tuple))
+            else []
+        )
+        return desc, kws, cat
+
     def _compute_tool_hash(
         self, tools: List[Any], backend_name: Optional[str] = None
     ) -> str:
@@ -205,16 +227,28 @@ class SyncManager:
         ordering can't cause spurious hash churn (two byte-different but
         structurally-identical schemas hash the same).
 
-        F-302f6853: when ``backend_name`` is given, non-empty allow_tools /
-        deny_tools globs are mixed into the fingerprint so a policy change
-        triggers rebuild. Empty policy is omitted so the tools-only hash
-        matches callers that pass no backend name.
+        F-302f6853 / DISC-03: when ``backend_name`` is given, non-empty
+        allow_tools / deny_tools globs and non-empty server description /
+        keywords / category are mixed into the fingerprint so a policy or
+        metadata change triggers rebuild. Empty policy/metadata is omitted so
+        the tools-only hash matches callers that pass no backend name.
 
         F-ec226cba: an empty tool list still hashes (sentinel ``b"empty"``,
         or that sentinel mixed with policy) rather than being skipped.
         """
         allow, deny = self._resolved_policy(backend_name)
-        policy = {"allow_tools": allow, "deny_tools": deny} if (allow or deny) else None
+        srv_desc, srv_kws, srv_cat = self._resolved_backend_meta(backend_name)
+        policy_fields: Dict[str, Any] = {}
+        if allow or deny:
+            policy_fields["allow_tools"] = allow
+            policy_fields["deny_tools"] = deny
+        if srv_desc:
+            policy_fields["description"] = srv_desc
+        if srv_kws:
+            policy_fields["keywords"] = sorted(srv_kws)
+        if srv_cat:
+            policy_fields["category"] = srv_cat
+        policy = policy_fields if policy_fields else None
 
         if not tools:
             if policy is None:
@@ -503,16 +537,21 @@ class SyncManager:
                             params[str(param_name)] = param_type
 
                 description = getattr(tool, "description", None) or ""
+                srv_desc, srv_kws, srv_cat = self._resolved_backend_meta(server)
                 definitions.append(
                     ToolDefinition(
                         name=qualified,
                         description=description,
-                        category=self._categorize_tool(tool_name, description),
+                        category=self._categorize_tool(
+                            tool_name, description, default_category=srv_cat
+                        ),
                         server=server,
                         parameters=params,
                         examples=[],
                         is_core=False,
                         raw_schema=raw_schema,
+                        server_description=srv_desc,
+                        keywords=list(srv_kws),
                     )
                 )
             except Exception as e:
@@ -849,10 +888,15 @@ class SyncManager:
             # remained to add — that's still a successful sync.
             self._mark_backends_synced(staged_backends)
 
-    def _categorize_tool(self, name: str, description: str) -> str:
-        """Infer category from tool name and description."""
-        name_lower = name.lower()
+    def _categorize_tool(
+        self, name: str, description: str, default_category: str = ""
+    ) -> str:
+        """Infer category from tool name, description, and optional backend default."""
+        name_lower = (name or "").lower()
+        desc_lower = (description or "").lower()
 
+        if any(x in name_lower for x in ["translat", "polyglot", "i18n"]):
+            return "translation"
         if any(x in name_lower for x in ["file", "read", "write", "directory", "path"]):
             return "file"
         if any(x in name_lower for x in ["git", "commit", "branch", "repo"]):
@@ -869,6 +913,64 @@ class SyncManager:
             return "project"
         if any(x in name_lower for x in ["status", "health", "service"]):
             return "system"
+
+        combined = f"{name_lower} {desc_lower}"
+        if any(
+            x in combined
+            for x in [
+                "song",
+                "midi",
+                "chord",
+                "piano",
+                "guitar",
+                "vocal",
+                "sing",
+                "melody",
+                "harmony",
+                "spectrogram",
+                "ensemble",
+                "tempo",
+                "measure",
+                "voice",
+                "tts",
+                "speak",
+                "prosody",
+                "soundboard",
+                "sfx",
+                "lufs",
+                "audio",
+            ]
+        ):
+            return "audio"
+        if any(x in combined for x in ["translat", "polyglot", "locale", "i18n"]):
+            return "translation"
+        if any(
+            x in combined
+            for x in [
+                "story",
+                "scene",
+                "character",
+                "mood",
+                "roast",
+                "comedy",
+                "sidekick",
+                "world",
+                "room",
+                "quest",
+                "district",
+                "npc",
+                "dialogue",
+            ]
+        ):
+            return "creative"
+        if any(
+            x in combined
+            for x in ["pytest", "vitest", "fuzz", "verify", "audit", "shipcheck"]
+        ):
+            return "testing"
+
+        if default_category:
+            return default_category
 
         return "other"
 
