@@ -280,12 +280,11 @@ jobs:
           retention-days: 14
 
       # Now BLOCKING, in two parts. The core install (requirements.txt without
-      # the Web UI lines) is audited strictly. The Web UI extra (gradio +
-      # pillow) is audited next, also strictly: gradio 6.33.0 widens its Pillow
-      # pin to pillow<14,>=8, so the resolved install takes the patched pillow
-      # 13.x line and the former dated exception (#157) is retired, so no
-      # vulnerability suppressions remain. The report-only artifact step above
-      # still runs for the full JSON snapshot.
+      # the Web UI lines) is audited strictly with zero ignores. The Web UI
+      # extra (gradio + pillow) is audited next under a dated exception until
+      # 2027-01-13 (#194) for four unpatched upstream advisories on transitive
+      # orjson==3.13.0 (via gradio==6.33.0; no fix version on PyPI yet). The
+      # former Pillow exception (#157) remains retired via pillow>=13.0.0.
       - name: Audit core dependencies for vulnerabilities
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
@@ -296,14 +295,16 @@ jobs:
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
           grep -iE '^(gradio|pillow)' requirements.txt > "$RUNNER_TEMP/requirements-ui.txt"
-          # The dated Pillow exception (#157) is retired: pillow>=13.0.0 carries
-          # the fixes for the advisories that were formerly suppressed, so this
-          # audit now runs with no vulnerability ignores at all. The expiry gate
-          # stays wired as a tripwire — it passes while no suppression flags are
-          # present and fails loudly if a dated exception is ever re-added past
-          # its reviewed date (#159).
+          # Dated exception until 2027-01-13 (#194) for unpatched transitive
+          # orjson<=3.13.0 advisories pulled only by gradio==6.33.0 (core does
+          # not import or depend on orjson). Enforced mechanically below so CI
+          # fails automatically once the 2027-01-13 review window expires (#159).
           python scripts/check_pillow_exception_expiry.py
-          pip-audit -r "$RUNNER_TEMP/requirements-ui.txt"
+          pip-audit -r "$RUNNER_TEMP/requirements-ui.txt" \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
   codecov:
     # Uploads what the test job saved, from a job of its own, so the OIDC
