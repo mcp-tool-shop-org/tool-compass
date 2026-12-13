@@ -38,22 +38,22 @@ tool-compass ui --port 7860
 
 ## Core Tools
 
-### compass(intent, top_k=5)
-Find tools by describing what you want to do.
-- `intent`: Natural language description (e.g., "read a file", "generate an image")
+### compass(intent, top_k=5, include_schemas=False)
+Find tools and matching MCP servers by describing what you want to do or by domain keyword.
+- `intent`: Natural language intent or keyword (e.g., "play midi piano chords", "read a file")
 - `top_k`: Maximum results (1-10, default 5)
-- Returns: Tool matches with names, descriptions, confidence scores. When Ollama is unreachable, falls back to keyword matching and sets `degraded: true` on each match.
+- `include_schemas`: When `True`, attaches full JSON `inputSchema` inline on matches for 2-hop `compass() -> execute()` workflows.
+- Returns: Tool matches, ranked `servers` rollup, and matching chains. When the embedder is unreachable, falls back to multi-field keyword matching and sets `degraded: true`.
 
-### describe(tool_name)
-Get full schema for a specific tool.
-- `tool_name`: Tool name from compass results (e.g., "bridge:read_file")
-- Returns: Complete parameter schema with types and descriptions
+### compass_servers(query=None, category=None, include_sample_tools=True)
+Find or list MCP servers by intent, domain keyword, or category, returning server descriptions, keywords, tool counts, and sample entry-point tools.
 
-### execute(tool_name, arguments)
-Run a tool on its backend server.
-- `tool_name`: The tool to execute
-- `arguments`: Tool arguments as dictionary
-- Returns: Tool response or error
+### describe(tool_name="", tool_names=None)
+Get full schema for one tool or a batch of tools (`tool_names=[...]` or comma-separated `tool_name`).
+- Returns: Complete parameter schema with types, required fields, enums, and descriptions.
+
+### execute(tool_name, arguments, dry_run=False)
+Run a tool on its backend server. Forwards native MCP multimodal blocks (`ImageContent`, `AudioContent`, `EmbeddedResource`, `ResourceLink`) without base64 JSON duplication.
 
 ### compass_categories()
 List available tool categories and servers.

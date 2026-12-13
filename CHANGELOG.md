@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-13
+
+### Added
+- **First-class MCP server discovery by intent and keyword (`compass_servers` + `tool-compass servers`):** Added `description`, `keywords`, and `category` metadata fields across `StdioBackend`, `HttpBackend`, and `ImportBackend`, enriched `ToolDefinition` embeddings and sync fingerprints with server context, expanded multi-field lexical/hybrid retrieval (`name`, `server`, `category`, `description`, `parameters`, `examples`, and backend keywords), added a `servers` rollup inside `compass()` responses, and introduced the read-only `compass_servers(query, category, include_sample_tools)` MCP tool (`13` gateway tools total, all with 4-hint `ToolAnnotations`) and `tool-compass servers` CLI subcommand.
+- **Native multimodal MCP passthrough (`ImageContent`, `AudioContent`, `EmbeddedResource`, `ResourceLink`):** `execute()` now forwards non-text backend MCP content blocks over FastMCP as native `CallToolResult` multimodal blocks (such as PNG spectrograms, SVG piano-rolls/tablature, and WAV audio stems) without duplicating raw base64 blobs inside JSON text envelopes, while preserving the dictionary return contract for direct Python callers.
+- **2-hop inline schema fast-path & batch `describe()`:** Added `include_schemas=True` on `compass()` (and `compass_inline_schemas_top_n` in `compass_config.json`, plus `--include-schemas` on `tool-compass search`) so agents can go directly from `compass()` to `execute()` in two turns, and added multi-tool batch schema lookup via `describe(tool_names=[...])` or comma-separated `tool_name`.
+- **Curated `@mcptoolshop` studio presets, Antigravity client snippet & NPU/offline embedder profiles:** `tool-compass init` now supports `--preset {jam-studio,creative-worlds,dev-bench,full-studio,minimal}`, `--list-presets`, `--embedder {ollama,npu,openai-compatible,hash}` (including Intel AI Boost `npu-serve` on `127.0.0.1:11491` and zero-daemon offline `hash` embeddings), and `--client antigravity`.
+- **Expanded domain auto-categorization:** `SyncManager` now classifies `audio`, `translation`, `creative`, and `testing` tools in addition to `file`, `git`, `database`, `search`, `ai`, `analysis`, `project`, and `system`.
+
+### Fixed
+- Added an MCP 1.x / 2.x-compatible `_tool_annotations()` constructor helper so `tools/list` emits explicit camelCase boolean `ToolAnnotations` across the full `mcp>=1.0.0,<3.0.0` dependency range.
+- Hydrated `parameters` and `examples` across server-keyword-rescued matches when `progressive_disclosure=False`, and hardened `describe()` when a backend schema stub returns a non-mapping object.
+
 ## [2.5.12] - 2026-12-09
 
 ### Fixed

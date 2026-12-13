@@ -43,6 +43,7 @@ EXPECTED_HINTS = {
     "describe": (True, False, True, False),
     "execute": (False, True, False, True),
     "compass_categories": (True, False, True, False),
+    "compass_servers": (True, False, True, False),
     "compass_status": (True, False, True, True),
     "compass_analytics": (True, False, True, False),
     "compass_chains": (False, True, False, True),

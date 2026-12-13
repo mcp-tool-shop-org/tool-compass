@@ -42,17 +42,29 @@ class ToolDefinition:
     # None = no schema captured (e.g. static manifest entries). Deliberately
     # NOT folded into embedding_text() — embedding stays description-based.
     raw_schema: Optional[dict] = None
+    # DISC-03: optional server-level intent description and domain keywords,
+    # folded into embedding_text() ONLY when populated so existing static
+    # manifest / golden-set vector fingerprints remain byte-identical.
+    server_description: str = ""
+    keywords: List[str] = field(default_factory=list)
 
     def embedding_text(self) -> str:
         """
         Generate rich text for embedding.
-        Combines description, category, and examples for better semantic matching.
+        Combines description, category, examples, and optional server metadata
+        for better semantic and server-level intent matching.
         """
         parts = [
             f"Tool: {self.name}",
             f"Category: {self.category}",
             f"Description: {self.description}",
         ]
+
+        if self.server_description:
+            parts.append(f"Server ({self.server}): {self.server_description}")
+
+        if self.keywords:
+            parts.append(f"Keywords: {', '.join(self.keywords)}")
 
         if self.examples:
             parts.append(f"Use cases: {'; '.join(self.examples)}")
@@ -76,6 +88,8 @@ class ToolDefinition:
             "deprecated_aliases": self.deprecated_aliases,
             "deprecated_since": self.deprecated_since,
             "raw_schema": self.raw_schema,
+            "server_description": self.server_description,
+            "keywords": list(self.keywords),
         }
 
     @classmethod

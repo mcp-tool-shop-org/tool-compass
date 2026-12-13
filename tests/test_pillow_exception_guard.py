@@ -265,8 +265,73 @@ class TestNoUploadSurfaceInUi:
 
 
 # =============================================================================
-# Checker 3: CI enforces the 2026-12-10 expiry of the --ignore-vuln block
+# Checker 2b: no direct orjson import in the package source tree (#194)
 # =============================================================================
+
+
+def find_orjson_imports(source: str) -> list[str]:
+    """Return a description string for each direct ``orjson`` import in ``source``."""
+    tree = ast.parse(source)
+    hits: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".")[0]
+                if top == "orjson":
+                    hits.append(f"import {alias.name}")
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top = node.module.split(".")[0]
+            if top == "orjson":
+                hits.append(f"from {node.module} import ...")
+    return hits
+
+
+class TestFindOrjsonImportsSelfTest:
+    """Non-vacuity: prove the checker fires on planted direct orjson imports."""
+
+    def test_detects_planted_import_orjson(self):
+        assert find_orjson_imports("import orjson\n") == ["import orjson"]
+
+    def test_detects_planted_from_orjson_import(self):
+        assert find_orjson_imports("from orjson import loads, dumps\n") == [
+            "from orjson import ..."
+        ]
+
+    def test_ignores_stdlib_json_and_comments(self):
+        planted = (
+            '"""Uses stdlib json, never orjson."""\n'
+            "# orjson is transitive via gradio only\n"
+            "import json\n"
+        )
+        assert find_orjson_imports(planted) == []
+
+
+class TestNoOrjsonImportInPackageSource:
+    """None of the shipped modules import orjson directly (#194)."""
+
+    @pytest.mark.parametrize("module_name", PACKAGE_MODULES)
+    def test_module_does_not_import_orjson(self, module_name):
+        path = REPO_ROOT / module_name
+        source = path.read_text(encoding="utf-8")
+        hits = find_orjson_imports(source)
+        assert hits == [], (
+            f"{module_name} imports orjson directly ({hits}), breaking the "
+            f"#194 invariant that orjson is an unreferenced transitive "
+            f"dependency of the optional Gradio [ui] extra only."
+        )
+
+
+# =============================================================================
+# Checker 3: CI enforces the 2027-01-13 expiry of the #194 --ignore-vuln block
+# =============================================================================
+
+
+REVIEWED_ORJSON_ADVISORIES = [
+    "PYSEC-2026-4403",
+    "PYSEC-2026-4404",
+    "PYSEC-2026-4405",
+    "PYSEC-2026-4406",
+]
 
 
 def _load_expiry_checker():
@@ -292,12 +357,11 @@ def expiry_checker():
 
 
 class TestIgnoreVulnPresentDetection:
-    def test_real_ci_yaml_has_no_ignore_vuln_flags(self, expiry_checker):
-        # #157 retired: pillow>=13.0.0 carries the fixes, so the Web UI audit
-        # runs with no --ignore-vuln suppressions. ignore_vuln_present strips
-        # YAML comments, so prose mentioning the flag does not trip it.
+    def test_real_ci_yaml_carries_dated_orjson_exception(self, expiry_checker):
+        # #194 active until 2027-01-13 for unpatched transitive orjson<=3.13.0
+        # advisories on optional [ui] (gradio==6.33.0).
         text = CI_YAML_PATH.read_text(encoding="utf-8")
-        assert expiry_checker.ignore_vuln_present(text) is False
+        assert expiry_checker.ignore_vuln_present(text) is True
 
     def test_true_when_flag_present_in_synthetic_text(self, expiry_checker):
         assert expiry_checker.ignore_vuln_present("--ignore-vuln FOO-1") is True
@@ -307,57 +371,65 @@ class TestIgnoreVulnPresentDetection:
 
 
 class TestCheckExpiryDateGate:
-    """Acceptance tests from the issue: 2026-12-09 passes, 2026-12-10 and
-    2026-12-11 fail (naming #157 and the date) while --ignore-vuln flags
-    are present; 2026-12-10 passes if the flags are gone."""
+    """Acceptance tests for the #194 date gate: 2027-01-12 passes, 2027-01-13
+    and 2027-01-14 fail (naming #194 and 2027-01-13) while --ignore-vuln flags
+    are present; 2027-01-13 passes once the flags are removed."""
 
-    WITH_FLAGS = "run: |\n  pip-audit -r x.txt --ignore-vuln PYSEC-2026-1\n"
+    WITH_FLAGS = "run: |\n  pip-audit -r x.txt --ignore-vuln PYSEC-2026-4403\n"
     WITHOUT_FLAGS = "run: |\n  pip-audit -r x.txt\n"
 
     def test_day_before_expiry_passes(self, expiry_checker):
-        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2026, 12, 9))
+        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2027, 1, 12))
         assert message is None
 
     def test_expiry_day_itself_fails(self, expiry_checker):
-        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2026, 12, 10))
+        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2027, 1, 13))
         assert message is not None
-        assert "#157" in message
-        assert "2026-12-10" in message
+        assert "#194" in message
+        assert "2027-01-13" in message
 
     def test_day_after_expiry_fails(self, expiry_checker):
-        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2026, 12, 11))
+        message = expiry_checker.check_expiry(self.WITH_FLAGS, date(2027, 1, 14))
         assert message is not None
-        assert "#157" in message
-        assert "2026-12-10" in message
+        assert "#194" in message
+        assert "2027-01-13" in message
 
     def test_expiry_day_passes_once_flags_are_removed(self, expiry_checker):
-        message = expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2026, 12, 10))
+        message = expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2027, 1, 13))
         assert message is None
 
     def test_day_after_expiry_passes_once_flags_are_removed(self, expiry_checker):
-        message = expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2026, 12, 11))
+        message = expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2027, 1, 14))
         assert message is None
 
     def test_well_before_expiry_passes_regardless_of_flags(self, expiry_checker):
-        assert expiry_checker.check_expiry(self.WITH_FLAGS, date(2026, 1, 1)) is None
-        assert expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2026, 1, 1)) is None
+        assert expiry_checker.check_expiry(self.WITH_FLAGS, date(2026, 12, 13)) is None
+        assert (
+            expiry_checker.check_expiry(self.WITHOUT_FLAGS, date(2026, 12, 13)) is None
+        )
 
 
 class TestExpiryCheckerCliAgainstRealWorkflow:
     """The script, run exactly as CI invokes it, against the committed
-    workflow and today's real wall clock (2026-12-01 on this rig, well
-    before the 2026-12-10 expiry) must exit cleanly."""
+    workflow must pass within the reviewed window and fail on/after 2027-01-13."""
 
     def test_main_passes_on_real_ci_yaml_today(self, expiry_checker):
         rc = expiry_checker.main([str(CI_YAML_PATH)])
         assert rc == 0
 
+    def test_main_fails_on_real_ci_yaml_at_expiry_date(self, expiry_checker, capsys):
+        rc = expiry_checker.main([str(CI_YAML_PATH), "--today", "2027-01-13"])
+        assert rc == 1
+        captured = capsys.readouterr()
+        assert "#194" in captured.err
+        assert "2027-01-13" in captured.err
+
     @pytest.mark.parametrize(
         "faked_today,expect_rc",
         [
-            ("2026-12-09", 0),
-            ("2026-12-10", 1),
-            ("2026-12-11", 1),
+            ("2027-01-12", 0),
+            ("2027-01-13", 1),
+            ("2027-01-14", 1),
         ],
     )
     def test_main_with_faked_today_and_ignore_vuln_present(
@@ -365,37 +437,37 @@ class TestExpiryCheckerCliAgainstRealWorkflow:
     ):
         fake_ci = tmp_path / "ci.yml"
         fake_ci.write_text(
-            "run: |\n  pip-audit -r x.txt --ignore-vuln PYSEC-2026-1\n",
+            "run: |\n  pip-audit -r x.txt --ignore-vuln PYSEC-2026-4403\n",
             encoding="utf-8",
         )
         rc = expiry_checker.main([str(fake_ci), "--today", faked_today])
         assert rc == expect_rc
         if expect_rc != 0:
             captured = capsys.readouterr()
-            assert "#157" in captured.err
-            assert "2026-12-10" in captured.err
+            assert "#194" in captured.err
+            assert "2027-01-13" in captured.err
 
     def test_main_with_faked_expiry_day_passes_without_ignore_vuln(
         self, expiry_checker, tmp_path
     ):
         fake_ci = tmp_path / "ci.yml"
         fake_ci.write_text("run: |\n  pip-audit -r x.txt\n", encoding="utf-8")
-        rc = expiry_checker.main([str(fake_ci), "--today", "2026-12-10"])
+        rc = expiry_checker.main([str(fake_ci), "--today", "2027-01-13"])
         assert rc == 0
 
 
 # =============================================================================
-# Checker 4: the CI step actually invokes the date-gate script
+# Checker 4: the CI step invokes the date-gate script and pins exact #194 IDs
 # =============================================================================
 
 
 class TestCiWorkflowWiresExpiryCheck:
-    def test_no_ignore_vuln_flags_remain(self, expiry_checker):
-        # #157 retired the dated exception, so the Web UI audit must carry no
-        # active --ignore-vuln suppressions. ignore_vuln_present strips YAML
-        # comments, so the explanatory prose in the step does not trip this.
+    def test_core_audit_step_carries_zero_ignores(self):
         text = CI_YAML_PATH.read_text(encoding="utf-8")
-        assert expiry_checker.ignore_vuln_present(text) is False
+        core_marker = "- name: Audit core dependencies for vulnerabilities"
+        ui_marker = "- name: Audit Web UI extra for vulnerabilities"
+        core_section = text[text.index(core_marker) : text.index(ui_marker)]
+        assert "--ignore-vuln" not in core_section
 
     def test_ui_audit_step_calls_the_expiry_checker_before_pip_audit(self):
         text = CI_YAML_PATH.read_text(encoding="utf-8")
@@ -404,13 +476,9 @@ class TestCiWorkflowWiresExpiryCheck:
         assert checker_call in text
         assert text.index(checker_call) < text.index(pip_audit_call)
 
-    def test_zero_ignore_vuln_flag_uses(self):
-        # #157 retired the exception: there must be zero actual
-        # "--ignore-vuln <ID>" flag usages in the workflow. This is a drift
-        # tripwire -- if this count ever goes above 0, a dated suppression was
-        # re-added and must be reviewed against the expiry gate (#159). Matches
-        # only real flag usages, not prose (the step's comment deliberately
-        # avoids the literal token so this stays unambiguous).
+    def test_exact_reviewed_orjson_ignore_vuln_flags_only(self):
+        # Only the 4 reviewed transitive orjson<=3.13.0 advisories (#194) may
+        # appear in ci.yml. Adding any unreviewed flag fails immediately.
         text = CI_YAML_PATH.read_text(encoding="utf-8")
-        flag_uses = re.findall(r"--ignore-vuln [A-Za-z0-9-]+", text)
-        assert len(flag_uses) == 0
+        flag_ids = re.findall(r"--ignore-vuln ([A-Za-z0-9-]+)", text)
+        assert flag_ids == REVIEWED_ORJSON_ADVISORIES

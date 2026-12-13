@@ -330,6 +330,18 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Maximum number of results to return (default 5; 1-10 valid).",
     )
     p_search.add_argument(
+        "--category", default=None,
+        help="Optional category filter (e.g., audio, file, ai, creative, search).",
+    )
+    p_search.add_argument(
+        "--server", default=None,
+        help="Optional server filter (e.g., jam, voice, intern).",
+    )
+    p_search.add_argument(
+        "--include-schemas", action="store_true",
+        help="Include full JSON input schemas inline on matched tools.",
+    )
+    p_search.add_argument(
         "--json", action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
@@ -499,11 +511,36 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument(
         "--client",
-        choices=("claude-desktop", "cursor", "vscode", "claude-code", "all"),
+        choices=("claude-desktop", "cursor", "vscode", "claude-code", "antigravity", "all"),
         default="all",
         help=(
             "MCP client snippet to print: claude-desktop, cursor, vscode, "
-            "claude-code, or all (default all in text mode)."
+            "claude-code, antigravity, or all (default all in text mode)."
+        ),
+    )
+    p_init.add_argument(
+        "--preset",
+        choices=("jam-studio", "creative-worlds", "dev-bench", "full-studio", "minimal"),
+        default=None,
+        help=(
+            "Scaffold a curated multi-server preset (jam-studio, creative-worlds, "
+            "dev-bench, full-studio, or minimal) with server descriptions, keywords, "
+            "and tool timeouts."
+        ),
+    )
+    p_init.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="List available multi-server presets and exit without writing config.",
+    )
+    p_init.add_argument(
+        "--embedder",
+        choices=("ollama", "npu", "openai-compatible", "hash"),
+        default=None,
+        help=(
+            "Configure embedding backend: ollama (default localhost:11434), "
+            "npu (Intel AI Boost npu-serve at 127.0.0.1:11491), "
+            "openai-compatible (/v1/embeddings), or hash (offline zero-daemon)."
         ),
     )
 
@@ -578,6 +615,40 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_categories.add_argument(
         "--json", action="store_true",
+        help="JSON output suitable for jq/script pipelines.",
+    )
+
+    # servers — find and inspect MCP servers by intent, keyword, or category.
+    p_servers = sub.add_parser(
+        "servers",
+        help="Find or list MCP servers by intent, keyword, or category",
+        epilog=(
+            "Examples:\n"
+            "  tool-compass servers                           # list all servers\n"
+            "  tool-compass servers 'music midi piano'        # find servers by intent/keyword\n"
+            "  tool-compass servers 'voice tts' --json | jq '.servers[0]'"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p_servers.add_argument(
+        "query",
+        nargs="?",
+        default=None,
+        help="Optional natural-language intent, keyword, or server name.",
+    )
+    p_servers.add_argument(
+        "--category",
+        default=None,
+        help="Optional category filter (e.g., audio, creative, analysis, search).",
+    )
+    p_servers.add_argument(
+        "--no-samples",
+        action="store_true",
+        help="Omit sample tools per server.",
+    )
+    p_servers.add_argument(
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -732,13 +803,21 @@ def _cmd_search(args: argparse.Namespace) -> int:
     # through to main()'s catch-all (wrong exit code 2, no actionable hint, and
     # no fallback despite the help promising one).
     degraded = False
+    cat_filter = getattr(args, "category", None)
+    srv_filter = getattr(args, "server", None)
+    include_schemas = bool(getattr(args, "include_schemas", False))
     try:
-        results = asyncio.run(index.search(args.intent, top_k=args.top))
+        search_kw: Dict[str, Any] = {"top_k": args.top}
+        if cat_filter is not None:
+            search_kw["category_filter"] = cat_filter
+        if srv_filter is not None:
+            search_kw["server_filter"] = srv_filter
+        results = asyncio.run(index.search(args.intent, **search_kw))
     except Exception as e:  # noqa: BLE001 — degrade broadly, like gateway/ui
         from gateway import _lexical_search_fallback
 
         matches = _lexical_search_fallback(
-            index, args.intent, args.top, None, None
+            index, args.intent, args.top, cat_filter, srv_filter
         )
         # Reshape the lexical dicts into the SearchResult-like duck shape the
         # renderer below expects (.rank / .score / .tool.{name,description,
@@ -768,8 +847,11 @@ def _cmd_search(args: argparse.Namespace) -> int:
         )
 
     if args.json:
-        payload = [
-            {
+        from gateway import _load_raw_schema
+
+        payload = []
+        for r in results:
+            item = {
                 "rank": r.rank,
                 "tool": r.tool.name,
                 "score": round(r.score, 4),
@@ -780,8 +862,14 @@ def _cmd_search(args: argparse.Namespace) -> int:
                 # a degraded response from a semantic one (mirrors ui.py's JSON).
                 "degraded": degraded,
             }
-            for r in results
-        ]
+            if include_schemas:
+                item["parameters"] = getattr(r.tool, "parameters", None) or {}
+                raw_s = getattr(r.tool, "raw_schema", None) or _load_raw_schema(
+                    index, r.tool.name
+                )
+                if raw_s is not None:
+                    item["schema"] = raw_s
+            payload.append(item)
         # SD-CLI-002: --json output goes to stdout with zero decoration so
         # `tool-compass search ... --json | jq` works without `2>/dev/null`.
         print(json.dumps(payload, indent=2))
@@ -1258,19 +1346,292 @@ _MCP_SERVER_KEY = "tool-compass"
 _NPX_PACKAGE = "@mcptoolshop/tool-compass"
 # F-76113125: paste-ready clients. argv is identical; only the wrapper
 # object changes (mcpServers vs mcp.servers).
-_MCP_CLIENT_IDS = ("claude-desktop", "cursor", "vscode", "claude-code")
+_MCP_CLIENT_IDS = (
+    "claude-desktop",
+    "cursor",
+    "vscode",
+    "claude-code",
+    "antigravity",
+)
 _MCP_CLIENT_LABELS = {
     "claude-desktop": "Claude Desktop",
     "cursor": "Cursor",
     "vscode": "VS Code Copilot Chat",
     "claude-code": "Claude Code",
+    "antigravity": "Antigravity",
 }
 _MCP_CLIENT_PASTE_HINTS = {
     "claude-desktop": "paste into claude_desktop_config.json",
     "cursor": "paste into ~/.cursor/mcp.json or .cursor/mcp.json",
     "vscode": "paste into settings.json (mcp.servers) or .vscode/mcp.json",
     "claude-code": "paste into .mcp.json (project) or Claude Code MCP settings",
+    "antigravity": "paste into mcp_config.json",
 }
+
+# Curated multi-server @mcptoolshop presets with rich server-level intent
+# descriptions, domain keywords, categories, and per-tool timeouts.
+_STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
+    "jam": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "-p", "@mcptoolshop/ai-jam-sessions", "ai-jam-sessions-mcp"],
+        "env": {},
+        "category": "audio",
+        "description": (
+            "AI Jam Sessions music practice, song library, MIDI/VMPK playback, "
+            "piano/guitar/vocal-tract synthesis, harmony verification, BWS compose "
+            "panels, and piano-roll/tab/spectrogram visual rendering."
+        ),
+        "keywords": [
+            "music",
+            "jam",
+            "songs",
+            "midi",
+            "piano",
+            "guitar",
+            "vocals",
+            "singing",
+            "chords",
+            "harmony",
+            "spectrogram",
+            "tablature",
+        ],
+        "default_timeout": 45.0,
+        "tool_timeouts": {
+            "run_compose_panel": 180.0,
+            "auto_reharmonize": 120.0,
+            "view_spectrogram": 60.0,
+        },
+    },
+    "voice": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mcptoolshop/voice-soundboard-mcp"],
+        "env": {},
+        "category": "audio",
+        "description": (
+            "Local neural TTS voice soundboard (Kokoro & Piper ONNX), comedic "
+            "prosody directives, SSML-lite micro-timing, -18 LUFS stem mastering, "
+            "and procedural sound effects."
+        ),
+        "keywords": [
+            "voice",
+            "tts",
+            "speech",
+            "kokoro",
+            "piper",
+            "prosody",
+            "soundboard",
+            "sfx",
+            "audio",
+            "lufs",
+        ],
+        "default_timeout": 60.0,
+        "tool_timeouts": {
+            "voice_speak": 90.0,
+            "voice_dialogue": 120.0,
+        },
+    },
+    "humor": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mcptoolshop/sensor-humor"],
+        "env": {},
+        "category": "creative",
+        "description": (
+            "Character-first comedy sidekick director with 6 distinct personas, "
+            "session rapport, rhetorical improv reactions, and adaptive voice cues."
+        ),
+        "keywords": [
+            "humor",
+            "comedy",
+            "sidekick",
+            "roast",
+            "improv",
+            "character",
+            "mood",
+            "jokes",
+        ],
+        "default_timeout": 45.0,
+    },
+    "storyboard": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@storyboard-os/mcp"],
+        "env": {},
+        "category": "creative",
+        "description": (
+            "Zero-egress screenplay, Fountain/.fdx compilation, beat & shot "
+            "planning, and contrastive patch proposals."
+        ),
+        "keywords": [
+            "storyboard",
+            "screenplay",
+            "fountain",
+            "fdx",
+            "shots",
+            "film",
+            "narrative",
+            "scenes",
+        ],
+        "default_timeout": 45.0,
+    },
+    "world": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mcptoolshop/world-forge"],
+        "env": {},
+        "category": "creative",
+        "description": (
+            "RPG world authoring, districts, factions, spatial kits, and quest graphs."
+        ),
+        "keywords": [
+            "world",
+            "rpg",
+            "districts",
+            "quests",
+            "factions",
+            "town",
+            "map",
+            "level",
+        ],
+        "default_timeout": 45.0,
+    },
+    "intern": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "ollama-intern-mcp"],
+        "env": {},
+        "category": "analysis",
+        "description": (
+            "28-tool local-LLM bulk analysis server: incident packs, change packs, "
+            "repo packs, and large log/diff triage."
+        ),
+        "keywords": [
+            "intern",
+            "ollama",
+            "incident",
+            "diff",
+            "logs",
+            "summarize",
+            "triage",
+            "bulk-analysis",
+        ],
+        "default_timeout": 120.0,
+    },
+    "knowledge": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mcptoolshop/repo-knowledge"],
+        "env": {},
+        "category": "search",
+        "description": (
+            "FTS5 relational repository knowledge system, architecture notes, "
+            "audit evidence, and dogfood intelligence."
+        ),
+        "keywords": [
+            "repo",
+            "knowledge",
+            "fts5",
+            "audit",
+            "architecture",
+            "docs",
+            "inventory",
+        ],
+        "default_timeout": 30.0,
+    },
+    "polyglot": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mcptoolshop/polyglot-mcp"],
+        "env": {},
+        "category": "translation",
+        "description": (
+            "Local TranslateGemma multi-language README and Markdown translation."
+        ),
+        "keywords": [
+            "translate",
+            "translation",
+            "readme",
+            "i18n",
+            "polyglot",
+            "languages",
+            "markdown",
+        ],
+        "default_timeout": 180.0,
+    },
+}
+
+_STUDIO_PRESETS: Dict[str, Dict[str, Any]] = {
+    "jam-studio": {
+        "summary": "Music, neural TTS voice & comedic sidekick desk (~79 tools -> 13 gateway tools)",
+        "servers": ("jam", "voice", "humor"),
+    },
+    "creative-worlds": {
+        "summary": "Screenplay storyboarding, RPG worldbuilding, voice & sidekick desk",
+        "servers": ("storyboard", "world", "voice", "humor"),
+    },
+    "dev-bench": {
+        "summary": "Local-LLM bulk analysis intern, FTS5 repo knowledge & Markdown translation",
+        "servers": ("intern", "knowledge", "polyglot"),
+    },
+    "full-studio": {
+        "summary": "All 8 @mcptoolshop creative + engineering servers unified (~145+ tools)",
+        "servers": (
+            "jam",
+            "voice",
+            "humor",
+            "storyboard",
+            "world",
+            "intern",
+            "knowledge",
+            "polyglot",
+        ),
+    },
+    "minimal": {
+        "summary": "Empty backends skeleton with default hybrid-search settings",
+        "servers": (),
+    },
+}
+
+
+def _apply_embedder_profile(cfg_dict: Dict[str, Any], embedder_choice: Optional[str]) -> None:
+    """Apply --embedder profile onto a config dict in place."""
+    if not embedder_choice:
+        return
+    if embedder_choice == "ollama":
+        cfg_dict["embedding_provider"] = "ollama"
+        cfg_dict["ollama_url"] = "http://localhost:11434"
+        cfg_dict["embedding_model"] = "nomic-embed-text"
+    elif embedder_choice == "npu":
+        # Intel AI Boost NPU via npu-serve (Ollama-compatible /api/embed on 11491).
+        cfg_dict["embedding_provider"] = "ollama"
+        cfg_dict["ollama_url"] = "http://127.0.0.1:11491"
+        cfg_dict["embedding_model"] = "bge-base-en-v1.5"
+        cfg_dict["embedding_query_prefix"] = ""
+        cfg_dict["embedding_document_prefix"] = ""
+    elif embedder_choice == "openai-compatible":
+        cfg_dict["embedding_provider"] = "openai-compatible"
+        cfg_dict["embedding_base_url"] = "http://127.0.0.1:1234"
+        cfg_dict["embedding_model"] = "text-embedding-3-small"
+    elif embedder_choice == "hash":
+        cfg_dict["embedding_provider"] = "hash"
+
+
+def _build_preset_config_json(
+    preset_name: str, embedder_choice: Optional[str] = None
+) -> str:
+    """Build a validated compass_config.json string for a named studio preset."""
+    from config import get_default_config
+
+    cfg_dict = get_default_config().to_dict()
+    spec = _STUDIO_PRESETS[preset_name]
+    cfg_dict["backends"] = {
+        srv: json.loads(json.dumps(_STUDIO_SERVER_CATALOG[srv]))
+        for srv in spec["servers"]
+    }
+    _apply_embedder_profile(cfg_dict, embedder_choice)
+    return json.dumps(cfg_dict, indent=2)
 
 
 def _mcp_server_entry() -> dict:
@@ -1369,6 +1730,27 @@ def _cmd_init(args: argparse.Namespace) -> int:
     out_console = _make_console(no_color_flag=_no_color(args))
     json_mode = bool(getattr(args, "json", False))
     force = bool(getattr(args, "force", False))
+    preset = getattr(args, "preset", None)
+    embedder_choice = getattr(args, "embedder", None)
+    list_presets = bool(getattr(args, "list_presets", False))
+
+    if list_presets:
+        presets_payload = {
+            name: {
+                "summary": spec["summary"],
+                "servers": list(spec["servers"]),
+            }
+            for name, spec in _STUDIO_PRESETS.items()
+        }
+        if json_mode:
+            print(json.dumps({"presets": presets_payload}, indent=2))
+            return 0
+        out_console.print("[bold]Available Tool Compass presets[/bold]")
+        for name, spec in _STUDIO_PRESETS.items():
+            srvs = ", ".join(spec["servers"]) if spec["servers"] else "(empty)"
+            out_console.print(f"  [{_C_SUCCESS}]{name:<17}[/{_C_SUCCESS}] {spec['summary']}")
+            out_console.print(f"                    [{_C_DIM}]servers: {srvs}[/{_C_DIM}]")
+        return 0
 
     from config import get_config_path
 
@@ -1385,15 +1767,31 @@ def _cmd_init(args: argparse.Namespace) -> int:
             exit_code=1,
         )
 
-    # Resolve the content: prefer copying the example (so a field a sibling
-    # agent adds to the example is picked up for free), else a minimal config.
-    example = _locate_example_config()
+    # Resolve the content: preset if requested, else example file (preserving
+    # verbatim copy when no --embedder override is given), else minimal config.
+    example = _locate_example_config() if preset is None else None
     try:
-        if example is not None:
-            content = example.read_text(encoding="utf-8")
+        if preset is not None:
+            content = _build_preset_config_json(preset, embedder_choice)
+            source = f"preset:{preset}"
+        elif example is not None:
+            raw_example = example.read_text(encoding="utf-8")
+            if embedder_choice:
+                parsed_ex = json.loads(raw_example)
+                _apply_embedder_profile(parsed_ex, embedder_choice)
+                content = json.dumps(parsed_ex, indent=2)
+            else:
+                content = raw_example
             source = str(example)
         else:
-            content = _minimal_config_json()
+            if embedder_choice:
+                from config import get_default_config
+
+                d = get_default_config().to_dict()
+                _apply_embedder_profile(d, embedder_choice)
+                content = json.dumps(d, indent=2)
+            else:
+                content = _minimal_config_json()
             source = "built-in defaults"
         config_path.parent.mkdir(parents=True, exist_ok=True)
         config_path.write_text(content, encoding="utf-8")
@@ -1419,6 +1817,8 @@ def _cmd_init(args: argparse.Namespace) -> int:
         payload = {
             "created": str(config_path),
             "source": source,
+            "preset": preset,
+            "embedder": embedder_choice,
             "force": force,
             "overwrote": existed,
             "client": selected,
@@ -1928,6 +2328,74 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_servers(args: argparse.Namespace) -> int:
+    """Find or list MCP servers by intent, keyword, or category (calls gateway.compass_servers)."""
+    err_console = _make_console(stderr=True, no_color_flag=_no_color(args))
+    out_console = _make_console(no_color_flag=_no_color(args))
+    json_mode = bool(getattr(args, "json", False))
+
+    try:
+        from gateway import compass_servers
+    except Exception as e:
+        return _print_error(
+            err_console,
+            f"Could not import gateway: {type(e).__name__}: {e}",
+            exit_code=2,
+        )
+
+    try:
+        payload = asyncio.run(
+            compass_servers(
+                query=getattr(args, "query", None),
+                category=getattr(args, "category", None),
+                include_sample_tools=not bool(getattr(args, "no_samples", False)),
+            )
+        )
+    except Exception as e:
+        return _print_error(
+            err_console,
+            f"compass_servers failed: {type(e).__name__}: {e}",
+            exit_code=1,
+        )
+
+    if json_mode:
+        return _dump_json(payload)
+
+    if _is_error_envelope(payload):
+        return _print_envelope_error(err_console, payload)
+
+    servers = payload.get("servers") or []
+    q = getattr(args, "query", None)
+    title = f"[bold]MCP Servers[/bold] ({len(servers)} matched)" if q else f"[bold]MCP Servers[/bold] ({len(servers)} total)"
+    out_console.print(title)
+    out_console.print(f"[{_C_DIM}]{'-' * 72}[/{_C_DIM}]")
+    if not servers:
+        out_console.print(f"  [{_C_DIM}](no matching servers)[/{_C_DIM}]")
+        _maybe_suggest_sync(err_console)
+        return 0
+
+    for srv in servers:
+        name = srv.get("server", "?")
+        score = srv.get("score", 0.0)
+        t_count = srv.get("tool_count", 0)
+        m_count = srv.get("matched_tool_count", t_count)
+        desc = srv.get("description", "")
+        kws = srv.get("keywords") or []
+        out_console.print(
+            f"  [{_C_SUCCESS}]{name:<16}[/{_C_SUCCESS}] "
+            f"[{_C_DIM}]score={score:.2f}  tools={m_count}/{t_count}[/{_C_DIM}]"
+        )
+        if desc:
+            out_console.print(f"    {desc}")
+        if kws:
+            out_console.print(f"    [{_C_DIM}]keywords: {', '.join(kws[:8])}[/{_C_DIM}]")
+        samples = srv.get("sample_tools") or []
+        if samples:
+            sample_names = ", ".join(s.get("tool", "?") for s in samples[:4])
+            out_console.print(f"    [{_C_DIM}]entry tools: {sample_names}[/{_C_DIM}]")
+    return 0
+
+
 def _cmd_categories(args: argparse.Namespace) -> int:
     """List categories + counts (calls gateway.compass_categories)."""
     err_console = _make_console(stderr=True, no_color_flag=_no_color(args))
@@ -2300,6 +2768,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _cmd_status(args)
         if args.command == "categories":
             return _cmd_categories(args)
+        if args.command == "servers":
+            return _cmd_servers(args)
         if args.command == "audit":
             return _cmd_audit(args)
         if args.command == "analytics":

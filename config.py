@@ -56,6 +56,10 @@ class StdioBackend:
     allow_tools: List[str] = field(default_factory=list)
     # FEAT-06: glob denylist; deny takes precedence over allow.
     deny_tools: List[str] = field(default_factory=list)
+    # DISC-03: server-level intent & keyword metadata for server discovery.
+    description: str = ""
+    keywords: List[str] = field(default_factory=list)
+    category: str = ""
 
 
 @dataclass
@@ -77,6 +81,10 @@ class HttpBackend:
     allow_tools: List[str] = field(default_factory=list)
     # FEAT-06: glob denylist; deny takes precedence over allow.
     deny_tools: List[str] = field(default_factory=list)
+    # DISC-03: server-level intent & keyword metadata for server discovery.
+    description: str = ""
+    keywords: List[str] = field(default_factory=list)
+    category: str = ""
 
 
 @dataclass
@@ -90,6 +98,10 @@ class ImportBackend:
     allow_tools: List[str] = field(default_factory=list)
     # FEAT-06: glob denylist; deny takes precedence over allow.
     deny_tools: List[str] = field(default_factory=list)
+    # DISC-03: server-level intent & keyword metadata for server discovery.
+    description: str = ""
+    keywords: List[str] = field(default_factory=list)
+    category: str = ""
 
 
 BackendConfig = StdioBackend | HttpBackend | ImportBackend
@@ -154,6 +166,9 @@ class CompassConfig:
 
     # Progressive disclosure (reduces tokens further)
     progressive_disclosure: bool = True
+    # FAST-01: attach full schemas inline on the top N compass() matches (0 = off,
+    # unless caller passes include_schemas=True on compass()).
+    compass_inline_schemas_top_n: int = 0
 
     # Sync settings
     sync_check_on_startup: bool = True
@@ -324,6 +339,9 @@ class CompassConfig:
                     tool_timeouts=backend_data.get("tool_timeouts", {}),
                     allow_tools=backend_data.get("allow_tools", []),
                     deny_tools=backend_data.get("deny_tools", []),
+                    description=backend_data.get("description", ""),
+                    keywords=backend_data.get("keywords", []),
+                    category=backend_data.get("category", ""),
                 )
             elif backend_type == "http":
                 config.backends[name] = HttpBackend(
@@ -335,6 +353,9 @@ class CompassConfig:
                     tool_timeouts=backend_data.get("tool_timeouts", {}),
                     allow_tools=backend_data.get("allow_tools", []),
                     deny_tools=backend_data.get("deny_tools", []),
+                    description=backend_data.get("description", ""),
+                    keywords=backend_data.get("keywords", []),
+                    category=backend_data.get("category", ""),
                 )
             elif backend_type == "import":
                 config.backends[name] = ImportBackend(
@@ -343,6 +364,9 @@ class CompassConfig:
                     # FEAT-06: tool filters (import backends carry no timeout).
                     allow_tools=backend_data.get("allow_tools", []),
                     deny_tools=backend_data.get("deny_tools", []),
+                    description=backend_data.get("description", ""),
+                    keywords=backend_data.get("keywords", []),
+                    category=backend_data.get("category", ""),
                 )
             else:
                 # F-22079b2a: unknown type (typo 'htttp', 'sse', …) used to
@@ -380,6 +404,9 @@ class CompassConfig:
         config.min_confidence = data.get("min_confidence", config.min_confidence)
         config.progressive_disclosure = data.get(
             "progressive_disclosure", config.progressive_disclosure
+        )
+        config.compass_inline_schemas_top_n = data.get(
+            "compass_inline_schemas_top_n", config.compass_inline_schemas_top_n
         )
 
         # Hybrid search + exact-name boost (DISC-01/DISC-02) + analytics
@@ -492,6 +519,7 @@ class CompassConfig:
             # the range checks below.
             ("exact_match_confidence", float),
             ("analytics_retention_days", int),
+            ("compass_inline_schemas_top_n", int),
         ):
             value = getattr(self, fname)
             try:
@@ -645,6 +673,15 @@ class CompassConfig:
             )
             self.analytics_retention_days = clamped
 
+        if not 0 <= self.compass_inline_schemas_top_n <= 10:
+            original = self.compass_inline_schemas_top_n
+            clamped = max(0, min(10, int(self.compass_inline_schemas_top_n)))
+            logger.warning(
+                f"Config value compass_inline_schemas_top_n clamped from "
+                f"{original} to {clamped}"
+            )
+            self.compass_inline_schemas_top_n = clamped
+
         # OPS-1: empty or whitespace-only gateway_auth_token counts as unset
         # (None). Non-string hand-edited JSON values also reset to None without
         # logging the value itself.
@@ -775,6 +812,49 @@ class CompassConfig:
                         )
                         setattr(backend, attr, [])
 
+            # DISC-03: normalize server description, keywords, and category.
+            if hasattr(backend, "description"):
+                desc = getattr(backend, "description")
+                if not isinstance(desc, str):
+                    logger.warning(
+                        f"Backend {name!r} description is not a string; resetting to ''"
+                    )
+                    backend.description = ""
+                else:
+                    backend.description = desc.strip()[:500]
+
+            if hasattr(backend, "category"):
+                cat = getattr(backend, "category")
+                if not isinstance(cat, str):
+                    logger.warning(
+                        f"Backend {name!r} category is not a string; resetting to ''"
+                    )
+                    backend.category = ""
+                else:
+                    backend.category = cat.strip().lower()[:64]
+
+            if hasattr(backend, "keywords"):
+                kws = getattr(backend, "keywords")
+                if not isinstance(kws, list):
+                    logger.warning(
+                        f"Backend {name!r} keywords is not a list; resetting to []"
+                    )
+                    backend.keywords = []
+                else:
+                    deduped: List[str] = []
+                    seen_kw = set()
+                    for raw_kw in kws:
+                        s_kw = str(raw_kw).strip()
+                        if not s_kw:
+                            continue
+                        low = s_kw.lower()
+                        if low not in seen_kw:
+                            seen_kw.add(low)
+                            deduped.append(s_kw[:64])
+                        if len(deduped) >= 32:
+                            break
+                    backend.keywords = deduped
+
     def resolved_embedding_base_url(self) -> str:
         """Return the base URL the embedder should POST to (BE-FT-PE-001).
 
@@ -812,6 +892,9 @@ class CompassConfig:
                     "tool_timeouts": backend.tool_timeouts,
                     "allow_tools": backend.allow_tools,
                     "deny_tools": backend.deny_tools,
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
                 }
             elif isinstance(backend, HttpBackend):
                 backends[name] = {
@@ -823,6 +906,9 @@ class CompassConfig:
                     "tool_timeouts": backend.tool_timeouts,
                     "allow_tools": backend.allow_tools,
                     "deny_tools": backend.deny_tools,
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
                 }
             elif isinstance(backend, ImportBackend):
                 backends[name] = {
@@ -831,6 +917,9 @@ class CompassConfig:
                     "server_var": backend.server_var,
                     "allow_tools": backend.allow_tools,
                     "deny_tools": backend.deny_tools,
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
                 }
 
         return {
@@ -852,6 +941,7 @@ class CompassConfig:
             "analytics_retention_days": self.analytics_retention_days,
             "gateway_auth_token": self.gateway_auth_token,
             "progressive_disclosure": self.progressive_disclosure,
+            "compass_inline_schemas_top_n": self.compass_inline_schemas_top_n,
             "sync_check_on_startup": self.sync_check_on_startup,
             "sync_polling_interval": self.sync_polling_interval,
             "analytics_enabled": self.analytics_enabled,

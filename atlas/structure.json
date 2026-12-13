@@ -29,11 +29,11 @@
           "path": ".github/workflows/publish.yml"
         },
         {
-          "hash": "cf4ef3a8d4f52c2cfdfbf0cf92a3e108bd93d0476a8cf95432d5ce10be59607d",
+          "hash": "a8efed41478ba19883a7e774ddb9af05a3b5c55fc666c9531c0fb287979af3e3",
           "path": ".github/workflows/release-binaries.yml"
         },
         {
-          "hash": "10125147046d0419bb1a67a007fd5ac93d95401c6a2a44e2f1730ef66c54b1fb",
+          "hash": "ad5e640f97ef24ba26d3f1babd2829ab83c2da06ec78670bf5dc579e0873f762",
           "path": ".github/workflows/release.yml"
         },
         {
@@ -159,7 +159,7 @@
               "line": 94
             }
           ],
-          "hash": "cfcde6d7880526a9aaece2367ff8e7a422eff5dd1157db07ca976797cc0cdb84",
+          "hash": "7f30e2fa7bab1cdc0568b89d1cedc9c74b8620926731371d3f6c6775e91c8837",
           "importNames": [
             {
               "form": "require",
@@ -188,11 +188,11 @@
           "path": "npm/logo-lockup.png"
         },
         {
-          "hash": "d9f07e838662e8c608d3bc3280e739067da8f4f58ecff8a8fb141b13a422fc76",
+          "hash": "356faddd0adec9f36aa1775c0d6999a6034c8c9fe44f8a54bd7701e457603fd9",
           "path": "npm/package-lock.json"
         },
         {
-          "hash": "01a680edbd6317cf9c8edf5dd177669145edbd3d84da15f398f8a0246484d5f5",
+          "hash": "55ddfe884f8daf5ec98a49577a839cd0f0c7f9fed3e27e31b36169129d072236",
           "path": "npm/package.json"
         },
         {
@@ -313,7 +313,7 @@
           "path": ".pre-commit-config.yaml"
         },
         {
-          "hash": "8c4dd30974dc092d12c9c5527e186f33bbc673c851736a3cc5457b2c55bd8b6d",
+          "hash": "6d2175c0c2df62b1f00691c1dc89eaef785b8034f984be53567f5940b84c723a",
           "path": "CHANGELOG.md"
         },
         {
@@ -357,7 +357,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "89954737396aa5659005ea0b99220692cfffc2c7b7ceb925eeab7fdb184ad425",
+          "hash": "68fb367c9cfd7cd1cd7c335ad854294afd8779f31526a34000b0d13b83e7b1e8",
           "path": "README.md"
         },
         {
@@ -917,57 +917,27 @@
             {
               "in": "call_tool",
               "kind": "except",
-              "line": 1557
+              "line": 1593
             },
             {
               "in": "call_tool",
               "kind": "raise",
-              "line": 1564
+              "line": 1600
             },
             {
               "in": "call_tool",
               "kind": "except",
-              "line": 1565
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
-              "line": 1570
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 1571
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
-              "line": 1579
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 1580
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
-              "line": 1587
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 1590
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
               "line": 1601
             },
             {
               "in": "call_tool",
+              "kind": "raise",
+              "line": 1606
+            },
+            {
+              "in": "call_tool",
               "kind": "except",
-              "line": 1602
+              "line": 1607
             },
             {
               "in": "call_tool",
@@ -975,184 +945,184 @@
               "line": 1615
             },
             {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 1616
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 1623
+            },
+            {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 1626
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 1637
+            },
+            {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 1638
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 1651
+            },
+            {
               "in": "list_resources",
-              "kind": "raise",
-              "line": 1620
-            },
-            {
-              "in": "read_resource",
-              "kind": "raise",
-              "line": 1627
-            },
-            {
-              "in": "list_prompts",
-              "kind": "raise",
-              "line": 1647
-            },
-            {
-              "in": "get_prompt",
               "kind": "raise",
               "line": 1656
             },
             {
-              "in": "active_probe",
-              "kind": "except",
-              "line": 1707
+              "in": "read_resource",
+              "kind": "raise",
+              "line": 1663
+            },
+            {
+              "in": "list_prompts",
+              "kind": "raise",
+              "line": 1683
+            },
+            {
+              "in": "get_prompt",
+              "kind": "raise",
+              "line": 1692
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 1714
+              "line": 1743
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 1720
+              "line": 1750
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 1726
+              "line": 1756
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 1732
+              "line": 1762
+            },
+            {
+              "in": "active_probe",
+              "kind": "except",
+              "line": 1768
             },
             {
               "in": "_http_message_handler",
               "kind": "except",
-              "line": 1850
+              "line": 1886
             },
             {
               "in": "_refresh_http_tools",
               "kind": "except",
-              "line": 1863
+              "line": 1899
             },
             {
               "in": "_refresh_http_prompts",
               "kind": "except",
-              "line": 1871
+              "line": 1907
             },
             {
               "in": "_refresh_http_resources",
               "kind": "except",
-              "line": 1879
+              "line": 1915
             },
             {
               "in": "_keepalive_loop",
               "kind": "except",
-              "line": 1966
+              "line": 2002
             },
             {
               "in": "_keepalive_loop",
               "kind": "except",
-              "line": 1971
+              "line": 2007
             },
             {
               "in": "_keepalive_loop",
               "kind": "except",
-              "line": 1975
+              "line": 2011
             },
             {
               "in": "_keepalive_loop",
               "kind": "raise",
-              "line": 1976
+              "line": 2012
             },
             {
               "in": "_start_keepalive",
               "kind": "except",
-              "line": 1985
+              "line": 2021
             },
             {
               "in": "_stop_keepalive",
               "kind": "except",
-              "line": 1996
+              "line": 2032
             },
             {
               "in": "_stop_keepalive",
               "kind": "except",
-              "line": 1998
+              "line": 2034
             },
             {
               "in": "connect",
-              "kind": "except",
-              "line": 2106
-            },
-            {
-              "in": "connect",
-              "kind": "except",
-              "line": 2112
-            },
-            {
-              "in": "connect",
-              "kind": "except",
-              "line": 2116
-            },
-            {
-              "in": "connect",
-              "kind": "except",
-              "line": 2122
-            },
-            {
-              "in": "connect",
-              "kind": "raise",
-              "line": 2126
-            },
-            {
-              "in": "disconnect",
               "kind": "except",
               "line": 2142
             },
             {
-              "in": "call_tool",
+              "in": "connect",
+              "kind": "except",
+              "line": 2148
+            },
+            {
+              "in": "connect",
+              "kind": "except",
+              "line": 2152
+            },
+            {
+              "in": "connect",
+              "kind": "except",
+              "line": 2158
+            },
+            {
+              "in": "connect",
               "kind": "raise",
-              "line": 2186
+              "line": 2162
             },
             {
-              "in": "call_tool",
+              "in": "disconnect",
               "kind": "except",
-              "line": 2199
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 2236
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 2253
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
-              "line": 2258
-            },
-            {
-              "in": "call_tool",
-              "kind": "except",
-              "line": 2261
+              "line": 2178
             },
             {
               "in": "call_tool",
               "kind": "raise",
-              "line": 2279
+              "line": 2222
             },
             {
               "in": "call_tool",
               "kind": "except",
-              "line": 2280
-            },
-            {
-              "in": "call_tool",
-              "kind": "raise",
-              "line": 2285
+              "line": 2235
             },
             {
               "in": "call_tool",
               "kind": "except",
-              "line": 2286
+              "line": 2272
+            },
+            {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 2289
             },
             {
               "in": "call_tool",
@@ -1160,124 +1130,134 @@
               "line": 2294
             },
             {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 2297
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 2315
+            },
+            {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 2316
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 2321
+            },
+            {
+              "in": "call_tool",
+              "kind": "except",
+              "line": 2322
+            },
+            {
+              "in": "call_tool",
+              "kind": "raise",
+              "line": 2330
+            },
+            {
               "in": "list_resources",
               "kind": "raise",
-              "line": 2301
+              "line": 2337
             },
             {
               "in": "read_resource",
               "kind": "raise",
-              "line": 2308
+              "line": 2344
             },
             {
               "in": "read_resource",
               "kind": "except",
-              "line": 2312
+              "line": 2348
             },
             {
               "in": "list_prompts",
               "kind": "raise",
-              "line": 2342
+              "line": 2378
             },
             {
               "in": "get_prompt",
               "kind": "raise",
-              "line": 2351
+              "line": 2387
             },
             {
               "in": "get_prompt",
               "kind": "except",
-              "line": 2357
+              "line": 2393
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 2399
+              "line": 2435
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 2406
+              "line": 2442
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 2412
+              "line": 2448
             },
             {
               "in": "active_probe",
               "kind": "except",
-              "line": 2422
+              "line": 2458
+            },
+            {
+              "in": "_dump_content",
+              "kind": "except",
+              "line": 2504
             },
             {
               "in": "connect_backend",
               "kind": "except",
-              "line": 2628
+              "line": 2667
             },
             {
               "in": "connect_backend",
-              "kind": "except",
-              "line": 2691
-            },
-            {
-              "in": "connect_backend",
-              "kind": "raise",
-              "line": 2693
-            },
-            {
-              "in": "connect_backend",
-              "kind": "except",
-              "line": 2699
-            },
-            {
-              "in": "connect_all",
               "kind": "except",
               "line": 2730
             },
             {
-              "in": "disconnect_all",
+              "in": "connect_backend",
+              "kind": "raise",
+              "line": 2732
+            },
+            {
+              "in": "connect_backend",
               "kind": "except",
-              "line": 2780
+              "line": 2738
+            },
+            {
+              "in": "connect_all",
+              "kind": "except",
+              "line": 2769
             },
             {
               "in": "disconnect_all",
               "kind": "except",
-              "line": 2791
+              "line": 2819
+            },
+            {
+              "in": "disconnect_all",
+              "kind": "except",
+              "line": 2830
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 2979
+              "line": 3018
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 2990
-            },
-            {
-              "in": "execute_tool",
-              "kind": "except",
-              "line": 3003
-            },
-            {
-              "in": "execute_tool",
-              "kind": "except",
-              "line": 3011
-            },
-            {
-              "in": "execute_tool",
-              "kind": "except",
-              "line": 3019
-            },
-            {
-              "in": "execute_tool",
-              "kind": "except",
-              "line": 3026
-            },
-            {
-              "in": "execute_tool",
-              "kind": "except",
-              "line": 3033
+              "line": 3029
             },
             {
               "in": "execute_tool",
@@ -1287,65 +1267,90 @@
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 3086
+              "line": 3050
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 3096
+              "line": 3058
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 3102
+              "line": 3065
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 3113
+              "line": 3072
             },
             {
               "in": "execute_tool",
               "kind": "except",
-              "line": 3129
+              "line": 3081
+            },
+            {
+              "in": "execute_tool",
+              "kind": "except",
+              "line": 3125
+            },
+            {
+              "in": "execute_tool",
+              "kind": "except",
+              "line": 3135
+            },
+            {
+              "in": "execute_tool",
+              "kind": "except",
+              "line": 3141
+            },
+            {
+              "in": "execute_tool",
+              "kind": "except",
+              "line": 3152
+            },
+            {
+              "in": "execute_tool",
+              "kind": "except",
+              "line": 3168
             },
             {
               "in": "get_stats",
               "kind": "except",
-              "line": 3161
+              "line": 3200
             },
             {
               "in": "get_stats",
               "kind": "except",
-              "line": 3176
+              "line": 3215
             },
             {
               "in": "health_check",
               "kind": "except",
-              "line": 3260
+              "line": 3299
             },
             {
               "in": "list_resources",
               "kind": "except",
-              "line": 3342
+              "line": 3381
             },
             {
               "in": "read_resource",
               "kind": "except",
-              "line": 3373
+              "line": 3412
             },
             {
               "in": "list_prompts",
               "kind": "except",
-              "line": 3401
+              "line": 3440
             },
             {
               "in": "get_prompt",
               "kind": "except",
-              "line": 3436
+              "line": 3475
             }
           ],
-          "hash": "404ce3de5d3b008ff9420c53905a9da5b58ba0291e3c2f8860034dd2a8ef6154",
+          "hash": "c10cbcb6b11c5fcc65d9989b5dabf953d0fb54e6650b9a90a778485a3ef62984",
           "importOrder": [
             "config.py",
             "_version.py"
@@ -1568,165 +1573,175 @@
             {
               "in": "_cmd_search",
               "kind": "except",
-              "line": 737
+              "line": 816
             },
             {
               "in": "_cmd_describe",
               "kind": "except",
-              "line": 893
+              "line": 981
             },
             {
               "in": "_cmd_describe",
               "kind": "except",
-              "line": 927
+              "line": 1015
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1026
+              "line": 1114
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1049
+              "line": 1137
             },
             {
               "in": "_run",
               "kind": "except",
-              "line": 1069
+              "line": 1157
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1074
+              "line": 1162
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1202
+              "line": 1290
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1231
+              "line": 1319
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1238
+              "line": 1326
             },
             {
               "in": "_locate_example_config",
               "kind": "except",
-              "line": 1343
+              "line": 1704
             },
             {
               "in": "_cmd_init",
               "kind": "except",
-              "line": 1400
+              "line": 1798
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 1519
+              "line": 1919
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 1527
+              "line": 1927
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 1536
+              "line": 1936
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 1546
+              "line": 1946
             },
             {
               "in": "_check_index_initialized",
               "kind": "except",
-              "line": 1663
+              "line": 2063
             },
             {
               "in": "_configured_embedding_provider",
               "kind": "except",
-              "line": 1768
+              "line": 2168
             },
             {
               "in": "_cmd_ui",
               "kind": "except",
-              "line": 1792
+              "line": 2192
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 1844
+              "line": 2244
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 1853
+              "line": 2253
+            },
+            {
+              "in": "_cmd_servers",
+              "kind": "except",
+              "line": 2339
+            },
+            {
+              "in": "_cmd_servers",
+              "kind": "except",
+              "line": 2354
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 1939
+              "line": 2407
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 1948
+              "line": 2416
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 1983
+              "line": 2451
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 1997
+              "line": 2465
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2068
+              "line": 2536
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2083
+              "line": 2551
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2143
+              "line": 2611
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2152
+              "line": 2620
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2251
+              "line": 2719
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2309
+              "line": 2779
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2315
+              "line": 2785
             }
           ],
-          "hash": "001c54f31d8fdb562de99b42f35db1d3b64626c0edbf194ea8878a24d92ec293",
+          "hash": "880019db179053f29572c083258e9bf4a7bea3d7475b0426dbd82e87c509f777",
           "importsFiles": [
             "_version.py",
             "backend_client_simple.py",
@@ -1793,14 +1808,14 @@
             {
               "calls": [
                 {
-                  "line": 666,
+                  "line": 737,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
                   }
                 },
                 {
-                  "line": 667,
+                  "line": 738,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -1823,7 +1838,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 666,
+                  "line": 737,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1831,7 +1846,7 @@
                   "via": "_load_index"
                 },
                 {
-                  "line": 667,
+                  "line": 738,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -1840,7 +1855,7 @@
                   "via": "_load_index"
                 },
                 {
-                  "line": 740,
+                  "line": 819,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -1851,6 +1866,20 @@
                   "name": "print",
                   "target": null,
                   "via": "_print_dim"
+                },
+                {
+                  "branch": "args.json",
+                  "line": 867,
+                  "name": "_load_raw_schema",
+                  "target": {
+                    "file": "gateway.py"
+                  }
+                },
+                {
+                  "line": 177,
+                  "name": "print",
+                  "target": null,
+                  "via": "_print_warn"
                 }
               ],
               "exported": false,
@@ -1861,7 +1890,7 @@
             {
               "calls": [
                 {
-                  "line": 847,
+                  "line": 935,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -1876,7 +1905,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 879,
+                  "line": 967,
                   "name": "_escape_like",
                   "target": {
                     "file": "gateway.py"
@@ -1897,7 +1926,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1059,
+                  "line": 1147,
                   "name": "get_backends",
                   "target": {
                     "file": "gateway.py"
@@ -1912,7 +1941,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -1936,7 +1965,7 @@
               "calls": [
                 {
                   "branch": "json_mode",
-                  "line": 1144,
+                  "line": 1232,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -1952,7 +1981,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1157,
+                  "line": 1245,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -1961,7 +1990,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1158,
+                  "line": 1246,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1970,7 +1999,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1160,
+                  "line": 1248,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -1980,7 +2009,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1162,
+                  "line": 1250,
                   "name": "SyncManager",
                   "target": {
                     "file": "sync_manager.py"
@@ -1989,7 +2018,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1164,
+                  "line": 1252,
                   "name": "full_sync",
                   "receiver": "SyncManager",
                   "target": {
@@ -1999,7 +2028,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1166,
+                  "line": 1254,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -2022,7 +2051,22 @@
             {
               "calls": [
                 {
-                  "line": 1326,
+                  "line": 1627,
+                  "name": "get_default_config",
+                  "target": {
+                    "file": "config.py"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_build_preset_config_json"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1687,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2037,7 +2081,7 @@
             {
               "calls": [
                 {
-                  "line": 1342,
+                  "line": 1703,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2052,7 +2096,7 @@
             {
               "calls": [
                 {
-                  "line": 1375,
+                  "line": 1757,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2066,7 +2110,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1342,
+                  "line": 1703,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2074,12 +2118,12 @@
                   "via": "_locate_example_config"
                 },
                 {
-                  "line": 1326,
+                  "line": 1627,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
                   },
-                  "via": "_minimal_config_json"
+                  "via": "_build_preset_config_json"
                 },
                 {
                   "line": 184,
@@ -2096,7 +2140,7 @@
             {
               "calls": [
                 {
-                  "line": 1517,
+                  "line": 1917,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2124,7 +2168,7 @@
             {
               "calls": [
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2140,7 +2184,7 @@
             {
               "calls": [
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2178,7 +2222,7 @@
             {
               "calls": [
                 {
-                  "line": 1765,
+                  "line": 2165,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2199,7 +2243,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1826,
+                  "line": 2226,
                   "name": "main",
                   "target": {
                     "file": "ui.py"
@@ -2220,7 +2264,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1852,
+                  "line": 2252,
                   "name": "compass_status",
                   "target": {
                     "file": "gateway.py"
@@ -2233,7 +2277,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 1765,
+                  "line": 2165,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2241,7 +2285,7 @@
                   "via": "_configured_embedding_provider"
                 },
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2270,7 +2314,45 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1947,
+                  "line": 2348,
+                  "name": "compass_servers",
+                  "target": {
+                    "file": "gateway.py"
+                  }
+                },
+                {
+                  "branch": "not servers",
+                  "line": 2062,
+                  "name": "SQLITE_DB_PATH",
+                  "passed": true,
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "_check_index_initialized"
+                },
+                {
+                  "branch": "not servers",
+                  "line": 189,
+                  "name": "print",
+                  "target": null,
+                  "via": "_print_dim"
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_cmd_servers"
+            },
+            {
+              "calls": [
+                {
+                  "line": 169,
+                  "name": "print",
+                  "target": null,
+                  "via": "_print_error"
+                },
+                {
+                  "line": 2415,
                   "name": "compass_categories",
                   "target": {
                     "file": "gateway.py"
@@ -2278,7 +2360,7 @@
                 },
                 {
                   "branch": "not cats",
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2308,7 +2390,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1992,
+                  "line": 2460,
                   "name": "compass_audit",
                   "target": {
                     "file": "gateway.py"
@@ -2321,7 +2403,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2350,7 +2432,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2078,
+                  "line": 2546,
                   "name": "compass_analytics",
                   "target": {
                     "file": "gateway.py"
@@ -2363,7 +2445,7 @@
                   "via": "_print_dim"
                 },
                 {
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2386,7 +2468,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2151,
+                  "line": 2619,
                   "name": "compass_chains",
                   "target": {
                     "file": "gateway.py"
@@ -2394,7 +2476,7 @@
                 },
                 {
                   "branch": "not chains",
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2426,7 +2508,7 @@
                 {
                   "inner": [
                     {
-                      "line": 3627,
+                      "line": 4414,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -2434,7 +2516,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 3634,
+                      "line": 4421,
                       "name": "exists",
                       "target": {
                         "file": "config.py"
@@ -2442,7 +2524,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 443,
+                      "line": 484,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -2451,7 +2533,7 @@
                     },
                     {
                       "branch": "isinstance(explicit, str) and explicit.strip()",
-                      "line": 483,
+                      "line": 524,
                       "name": "redact_url_credentials",
                       "target": {
                         "file": "config.py"
@@ -2460,7 +2542,7 @@
                     },
                     {
                       "branch": "_is_ollama_embedding_provider(cfg)",
-                      "line": 485,
+                      "line": 526,
                       "name": "redact_url_credentials",
                       "target": {
                         "file": "config.py"
@@ -2468,7 +2550,7 @@
                       "via": "_embedding_endpoint_display"
                     },
                     {
-                      "line": 3647,
+                      "line": 4434,
                       "name": "redact_url_credentials",
                       "target": {
                         "file": "config.py"
@@ -2476,7 +2558,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 3660,
+                      "line": 4447,
                       "name": "_redact_structural",
                       "target": {
                         "file": "config.py"
@@ -2484,7 +2566,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 3386,
+                      "line": 4173,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -2492,7 +2574,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 3391,
+                      "line": 4178,
                       "name": "SimpleBackendManager",
                       "target": {
                         "file": "backend_client_simple.py"
@@ -2500,7 +2582,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 3393,
+                      "line": 4180,
                       "name": "connect_all",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -2509,7 +2591,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 3410,
+                      "line": 4197,
                       "name": "get_all_tools",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -2519,7 +2601,7 @@
                     },
                     {
                       "branch": "not tools",
-                      "line": 3415,
+                      "line": 4202,
                       "name": "disconnect_all",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -2529,7 +2611,7 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 2282,
+                  "line": 2750,
                   "name": "main",
                   "target": {
                     "file": "gateway.py"
@@ -2537,7 +2619,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1375,
+                  "line": 1757,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2546,7 +2628,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1342,
+                  "line": 1703,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2557,18 +2639,18 @@
                   "branch": "args.command == \"init\"",
                   "inner": [
                     {
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 1326,
+                  "line": 1627,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
                   },
-                  "via": "_minimal_config_json"
+                  "via": "_build_preset_config_json"
                 },
                 {
                   "branch": "args.command == \"init\"",
@@ -2581,7 +2663,7 @@
                   "branch": "args.command == \"doctor\"",
                   "inner": [
                     {
-                      "line": 1299,
+                      "line": 1389,
                       "name": "get_all_tools",
                       "target": {
                         "file": "tool_manifest.py"
@@ -2589,19 +2671,19 @@
                     },
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     },
                     {
-                      "line": 1243,
+                      "line": 1333,
                       "name": "rstrip",
                       "target": null,
                       "via": "_ollama_reachable"
                     }
                   ],
-                  "line": 1517,
+                  "line": 1917,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2617,7 +2699,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 666,
+                  "line": 737,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2626,7 +2708,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 667,
+                  "line": 738,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -2636,7 +2718,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 740,
+                  "line": 819,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -2651,8 +2733,17 @@
                   "via": "_print_dim"
                 },
                 {
+                  "branch": "args.command == \"search\"",
+                  "line": 867,
+                  "name": "_load_raw_schema",
+                  "target": {
+                    "file": "gateway.py"
+                  },
+                  "via": "_cmd_search"
+                },
+                {
                   "branch": "args.command == \"describe\"",
-                  "line": 847,
+                  "line": 935,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2662,7 +2753,7 @@
                 },
                 {
                   "branch": "args.command == \"describe\"",
-                  "line": 879,
+                  "line": 967,
                   "name": "_escape_like",
                   "target": {
                     "file": "gateway.py"
@@ -2673,7 +2764,7 @@
                   "branch": "args.command == \"execute\"",
                   "inner": [
                     {
-                      "line": 443,
+                      "line": 484,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -2681,14 +2772,14 @@
                       "via": "get_config"
                     },
                     {
-                      "line": 669,
+                      "line": 710,
                       "name": "SimpleBackendManager",
                       "target": {
                         "file": "backend_client_simple.py"
                       }
                     }
                   ],
-                  "line": 1059,
+                  "line": 1147,
                   "name": "get_backends",
                   "target": {
                     "file": "gateway.py"
@@ -2697,7 +2788,7 @@
                 },
                 {
                   "branch": "args.command == \"execute\"",
-                  "line": 1662,
+                  "line": 2062,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2710,13 +2801,13 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 1144,
+                  "line": 1232,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2725,7 +2816,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1157,
+                  "line": 1245,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -2734,7 +2825,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1158,
+                  "line": 1246,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2743,7 +2834,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1160,
+                  "line": 1248,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -2753,7 +2844,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1162,
+                  "line": 1250,
                   "name": "SyncManager",
                   "target": {
                     "file": "sync_manager.py"
@@ -2762,7 +2853,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1164,
+                  "line": 1252,
                   "name": "full_sync",
                   "receiver": "SyncManager",
                   "target": {
@@ -2772,97 +2863,13 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1166,
+                  "line": 1254,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
                   },
                   "via": "_run"
-                },
-                {
-                  "branch": "args.command == \"ui\"",
-                  "inner": [
-                    {
-                      "line": 1143,
-                      "name": "_tool_denied_by_policy",
-                      "passed": true,
-                      "target": {
-                        "file": "gateway.py"
-                      },
-                      "via": "_execute_playground_visible"
-                    },
-                    {
-                      "line": 235,
-                      "name": "load_config",
-                      "target": {
-                        "file": "config.py"
-                      },
-                      "via": "_check_ollama_banner"
-                    },
-                    {
-                      "line": 237,
-                      "name": "Embedder",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "_check_ollama_banner"
-                    },
-                    {
-                      "line": 241,
-                      "name": "health_check",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "_check_ollama_banner"
-                    },
-                    {
-                      "line": 243,
-                      "name": "close",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "_check_ollama_banner"
-                    },
-                    {
-                      "line": 163,
-                      "name": "load_config",
-                      "target": {
-                        "file": "config.py"
-                      },
-                      "via": "get_chain_indexer_instance"
-                    },
-                    {
-                      "line": 1728,
-                      "name": "Embedder",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "get_system_status"
-                    },
-                    {
-                      "line": 1735,
-                      "name": "health_check",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "get_system_status"
-                    },
-                    {
-                      "line": 1741,
-                      "name": "close",
-                      "target": {
-                        "file": "embedder.py"
-                      },
-                      "via": "get_system_status"
-                    }
-                  ],
-                  "line": 1826,
-                  "name": "main",
-                  "target": {
-                    "file": "ui.py"
-                  },
-                  "via": "_cmd_ui"
                 }
               ],
               "exported": true,
@@ -2878,7 +2885,7 @@
           "path": "codecov.yml"
         },
         {
-          "hash": "07e3fb971b34afdc7016291ea8e8e8c6eb8c12e099741e6a621d5666e8e70215",
+          "hash": "fa10dd7424861e7bf0db185da6b56f47e38e7a51f38247a17fb839a6250b7a30",
           "path": "compass_config.example.json"
         },
         {
@@ -2900,120 +2907,120 @@
             {
               "in": "from_file",
               "kind": "except",
-              "line": 205
+              "line": 220
             },
             {
               "in": "from_file",
               "kind": "except",
-              "line": 224
+              "line": 239
             },
             {
               "in": "from_file",
               "kind": "except",
-              "line": 228
+              "line": 243
             },
             {
               "in": "from_file",
               "kind": "except",
-              "line": 230
+              "line": 245
             },
             {
               "in": "from_file",
               "kind": "raise",
-              "line": 241
+              "line": 256
             },
             {
               "in": "from_file",
               "kind": "except",
-              "line": 285
+              "line": 300
             },
             {
               "in": "from_dict",
               "kind": "raise",
-              "line": 310
+              "line": 325
             },
             {
               "in": "from_dict",
               "kind": "raise",
-              "line": 351
+              "line": 375
             },
             {
               "in": "from_dict",
               "kind": "except",
-              "line": 441
+              "line": 468
             },
             {
               "in": "validate_and_clamp",
               "kind": "except",
-              "line": 500
+              "line": 528
             },
             {
               "in": "validate_and_clamp",
               "kind": "except",
-              "line": 672
+              "line": 709
             },
             {
               "in": "_validate_and_clamp_backends",
               "kind": "except",
-              "line": 717
+              "line": 754
             },
             {
               "in": "_validate_and_clamp_backends",
               "kind": "except",
-              "line": 748
+              "line": 785
             },
             {
               "in": "apply_env_overrides",
               "kind": "except",
-              "line": 970
+              "line": 1060
             },
             {
               "in": "_safe_home",
               "kind": "except",
-              "line": 1098
+              "line": 1188
             },
             {
               "in": "redact_url_credentials",
               "kind": "except",
-              "line": 1192
+              "line": 1282
             },
             {
               "in": "_ollama_reachable",
               "kind": "except",
-              "line": 1239
+              "line": 1329
             },
             {
               "in": "_ollama_reachable",
               "kind": "except",
-              "line": 1245
+              "line": 1335
             },
             {
               "in": "_http_reachable",
               "kind": "except",
-              "line": 1261
+              "line": 1351
             },
             {
               "in": "_http_reachable",
-              "kind": "except",
-              "line": 1267
-            },
-            {
-              "in": "doctor",
-              "kind": "except",
-              "line": 1301
-            },
-            {
-              "in": "doctor",
-              "kind": "except",
-              "line": 1339
-            },
-            {
-              "in": "doctor",
               "kind": "except",
               "line": 1357
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1391
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1429
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1447
             }
           ],
-          "hash": "f28c6807b1b3d1e859b3e5db84b3a389fc44fb404015002c3fc0249f8e5ca3e9",
+          "hash": "fd5c10f538a24a9b2a6eb51d33400b3f371bef187156634f40c38206dd5f387c",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -3025,7 +3032,7 @@
             {
               "calls": [
                 {
-                  "line": 997,
+                  "line": 1087,
                   "name": "validate_and_clamp",
                   "target": null
                 }
@@ -3038,7 +3045,7 @@
             {
               "calls": [
                 {
-                  "line": 997,
+                  "line": 1087,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
@@ -3053,7 +3060,7 @@
               "calls": [
                 {
                   "branch": "config_path.exists()",
-                  "line": 997,
+                  "line": 1087,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
@@ -3067,7 +3074,7 @@
             {
               "calls": [
                 {
-                  "line": 1243,
+                  "line": 1333,
                   "name": "rstrip",
                   "target": null
                 }
@@ -3080,7 +3087,7 @@
             {
               "calls": [
                 {
-                  "line": 1265,
+                  "line": 1355,
                   "name": "rstrip",
                   "target": null
                 }
@@ -3093,7 +3100,7 @@
             {
               "calls": [
                 {
-                  "line": 1299,
+                  "line": 1389,
                   "name": "get_all_tools",
                   "target": {
                     "file": "tool_manifest.py"
@@ -3101,13 +3108,13 @@
                 },
                 {
                   "branch": "config_path.exists()",
-                  "line": 997,
+                  "line": 1087,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
                 },
                 {
-                  "line": 1243,
+                  "line": 1333,
                   "name": "rstrip",
                   "target": null,
                   "via": "_ollama_reachable"
@@ -3355,6 +3362,7 @@
             "compass_chains",
             "compass_prompts",
             "compass_resources",
+            "compass_servers",
             "compass_status",
             "compass_sync",
             "describe",
@@ -3375,463 +3383,508 @@
           "failurePaths": [
             {
               "kind": "except",
-              "line": 61
+              "line": 62
             },
             {
               "kind": "except",
-              "line": 64
+              "line": 65
             },
             {
               "kind": "raise",
-              "line": 74
+              "line": 75
             },
             {
               "in": "_invalidate_ready_cache",
               "kind": "except",
-              "line": 154
+              "line": 195
             },
             {
               "in": "_error_envelope",
               "kind": "except",
-              "line": 288
+              "line": 329
             },
             {
               "in": "_cold_start_envelope",
               "kind": "except",
-              "line": 363
+              "line": 404
             },
             {
               "in": "_embedding_provider_name",
               "kind": "except",
-              "line": 458
+              "line": 499
             },
             {
               "in": "_embedding_endpoint_display",
               "kind": "except",
-              "line": 479
+              "line": 520
             },
             {
               "in": "_embedding_recovery_suggestions",
               "kind": "except",
-              "line": 499
+              "line": 540
             },
             {
               "in": "get_index",
               "kind": "except",
-              "line": 631
+              "line": 672
             },
             {
               "in": "get_index",
               "kind": "raise",
-              "line": 633
+              "line": 674
             },
             {
               "in": "get_index",
               "kind": "raise",
-              "line": 639
+              "line": 680
             },
             {
               "in": "get_sync_manager_instance",
               "kind": "except",
-              "line": 732
+              "line": 773
             },
             {
               "in": "get_chain_indexer_instance",
               "kind": "except",
-              "line": 765
+              "line": 806
             },
             {
               "in": "get_chain_indexer_instance",
               "kind": "except",
-              "line": 770
+              "line": 811
             },
             {
               "in": "maybe_startup_sync",
               "kind": "except",
-              "line": 821
+              "line": 862
             },
             {
               "in": "maybe_startup_sync",
-              "kind": "except",
-              "line": 831
-            },
-            {
-              "in": "_maybe_start_background_polling",
               "kind": "except",
               "line": 872
             },
             {
-              "in": "_maybe_prune_analytics_once",
+              "in": "_maybe_start_background_polling",
               "kind": "except",
-              "line": 899
+              "line": 913
             },
             {
               "in": "_maybe_prune_analytics_once",
               "kind": "except",
-              "line": 918
+              "line": 940
+            },
+            {
+              "in": "_maybe_prune_analytics_once",
+              "kind": "except",
+              "line": 959
             },
             {
               "in": "_retry_startup_sidecars",
               "kind": "except",
-              "line": 934
+              "line": 975
+            },
+            {
+              "in": "_lexical_search_fallback",
+              "kind": "except",
+              "line": 1192
+            },
+            {
+              "in": "_rank_servers_for_query",
+              "kind": "except",
+              "line": 1297
+            },
+            {
+              "in": "_rank_servers_for_query",
+              "kind": "except",
+              "line": 1313
+            },
+            {
+              "in": "_rank_servers_for_query",
+              "kind": "except",
+              "line": 1396
             },
             {
               "in": "_exact_name_boost_lookup",
               "kind": "except",
-              "line": 1170
+              "line": 1592
             },
             {
               "in": "_load_raw_schema",
               "kind": "except",
-              "line": 1273
+              "line": 1695
             },
             {
               "in": "_load_raw_schema",
               "kind": "except",
-              "line": 1281
+              "line": 1703
             },
             {
               "in": "_load_raw_schema",
               "kind": "except",
-              "line": 1295
+              "line": 1717
             },
             {
               "in": "_report_progress",
               "kind": "except",
-              "line": 1369
+              "line": 1791
             },
             {
               "in": "_lookup_tool_schema",
               "kind": "except",
-              "line": 1461
+              "line": 1883
             },
             {
               "in": "_lookup_tool_schema",
               "kind": "except",
-              "line": 1466
+              "line": 1888
             },
             {
               "in": "_lookup_tool_schema",
               "kind": "except",
-              "line": 1475
+              "line": 1897
             },
             {
               "in": "_resolve_json_pointer",
               "kind": "except",
-              "line": 1501
+              "line": 1923
             },
             {
               "in": "_resolve_chain_ref",
               "kind": "except",
-              "line": 1527
+              "line": 1949
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1678
+              "line": 2102
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1697
+              "line": 2122
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1741
+              "line": 2166
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1800
+              "line": 2241
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1848
+              "line": 2314
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 1854
+              "line": 2338
+            },
+            {
+              "in": "compass",
+              "kind": "except",
+              "line": 2352
+            },
+            {
+              "in": "compass",
+              "kind": "except",
+              "line": 2358
+            },
+            {
+              "in": "_describe_single_tool",
+              "kind": "except",
+              "line": 2455
+            },
+            {
+              "in": "_describe_single_tool",
+              "kind": "except",
+              "line": 2469
             },
             {
               "in": "describe",
               "kind": "except",
-              "line": 1958
-            },
-            {
-              "in": "describe",
-              "kind": "except",
-              "line": 1972
-            },
-            {
-              "in": "describe",
-              "kind": "except",
-              "line": 1990
+              "line": 2581
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2126
+              "line": 2680
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2152
+              "line": 2706
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2167
+              "line": 2721
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2200
+              "line": 2754
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2222
+              "line": 2776
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2272
+              "line": 2826
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2282
+              "line": 2836
             },
             {
               "in": "_forward_progress",
               "kind": "except",
-              "line": 2316
+              "line": 2870
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2327
+              "line": 2881
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2341
+              "line": 2895
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 2384
+              "line": 2938
+            },
+            {
+              "in": "_build_multimodal_call_tool_result",
+              "kind": "except",
+              "line": 3047
+            },
+            {
+              "in": "_build_multimodal_call_tool_result",
+              "kind": "except",
+              "line": 3072
             },
             {
               "in": "compass_categories",
               "kind": "except",
-              "line": 2425
+              "line": 3116
+            },
+            {
+              "in": "compass_servers",
+              "kind": "except",
+              "line": 3174
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2485
+              "line": 3272
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2504
+              "line": 3291
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2512
+              "line": 3299
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2556
+              "line": 3343
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2571
+              "line": 3358
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 2585
+              "line": 3372
             },
             {
               "in": "compass_analytics",
               "kind": "except",
-              "line": 2633
+              "line": 3420
             },
             {
               "in": "compass_analytics",
               "kind": "except",
-              "line": 2655
+              "line": 3442
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2726
+              "line": 3513
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2790
+              "line": 3577
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2820
+              "line": 3607
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2843
+              "line": 3630
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2924
+              "line": 3711
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 2957
+              "line": 3744
             },
             {
               "in": "compass_sync",
               "kind": "except",
-              "line": 3025
+              "line": 3812
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3235
+              "line": 4022
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3244
+              "line": 4031
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3285
+              "line": 4072
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3308
+              "line": 4095
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3319
+              "line": 4106
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 3344
+              "line": 4131
             },
             {
               "in": "run_tests",
               "kind": "except",
-              "line": 3544
+              "line": 4331
             },
             {
               "in": "run_tests",
               "kind": "except",
-              "line": 3549
+              "line": 4336
             },
             {
               "in": "ready",
               "kind": "except",
-              "line": 3754
+              "line": 4541
             },
             {
               "in": "ready",
               "kind": "except",
-              "line": 3767
+              "line": 4554
             },
             {
               "in": "ready",
               "kind": "except",
-              "line": 3787
+              "line": 4574
             },
             {
               "in": "_int_fmt",
               "kind": "except",
-              "line": 3836
+              "line": 4623
             },
             {
               "in": "_float_fmt",
               "kind": "except",
-              "line": 3842
+              "line": 4629
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 3862
+              "line": 4649
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 3875
+              "line": 4662
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 3920
+              "line": 4707
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 3927
+              "line": 4714
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 3936
+              "line": 4723
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 4005
+              "line": 4792
             },
             {
               "in": "metrics",
               "kind": "except",
-              "line": 4083
+              "line": 4870
             },
             {
               "in": "build_http_app",
               "kind": "except",
-              "line": 4138
+              "line": 4925
             },
             {
               "in": "_extract_bearer_token",
               "kind": "except",
-              "line": 4197
+              "line": 4984
             },
             {
               "in": "_make_bearer_auth_middleware",
               "kind": "raise",
-              "line": 4216
+              "line": 5003
             },
             {
               "in": "_run_http",
               "kind": "except",
-              "line": 4359
+              "line": 5146
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 4464
+              "line": 5251
             }
           ],
-          "hash": "2c551845c064c0759bfe3adc3263c38a3f9159c51ac4fd0e52b09eb13d2115d1",
+          "hash": "538f17ff8d121ebe4639d0b0c0280454c2a5ac9a5e458166bf3787606f2dcd64",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -3848,7 +3901,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3857,7 +3910,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3866,7 +3919,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3882,7 +3935,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3897,7 +3950,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3913,7 +3966,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3929,7 +3982,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3938,7 +3991,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3946,7 +3999,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3961,7 +4014,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -3970,7 +4023,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3979,7 +4032,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -3995,7 +4048,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4004,7 +4057,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4013,7 +4066,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4029,7 +4082,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4038,7 +4091,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4047,7 +4100,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4063,12 +4116,12 @@
             {
               "calls": [
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4083,7 +4136,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4091,13 +4144,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4105,14 +4158,14 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
                   }
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4121,7 +4174,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4130,7 +4183,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4138,7 +4191,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4154,7 +4207,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4162,7 +4215,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4177,7 +4230,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4185,7 +4238,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4200,7 +4253,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4208,13 +4261,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4222,7 +4275,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4230,7 +4283,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4240,7 +4293,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4249,7 +4302,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4257,7 +4310,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4266,7 +4319,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4274,7 +4327,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -4289,7 +4342,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4297,13 +4350,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4311,7 +4364,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4319,7 +4372,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4329,7 +4382,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4338,7 +4391,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4346,7 +4399,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4355,7 +4408,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4363,7 +4416,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 775,
+                  "line": 816,
                   "name": "get_chain_indexer",
                   "target": {
                     "file": "chain_indexer.py"
@@ -4378,7 +4431,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4387,14 +4440,14 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4403,7 +4456,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4412,7 +4465,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4422,7 +4475,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4431,7 +4484,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4441,7 +4494,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4450,7 +4503,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -4459,14 +4512,14 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 871,
+                  "line": 912,
                   "name": "start_background_polling",
                   "target": null,
                   "via": "_maybe_start_background_polling"
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4482,7 +4535,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4490,7 +4543,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 871,
+                  "line": 912,
                   "name": "start_background_polling",
                   "target": null
                 }
@@ -4503,7 +4556,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4511,7 +4564,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4527,7 +4580,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4535,13 +4588,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4549,7 +4602,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4557,7 +4610,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4567,7 +4620,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4576,7 +4629,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4584,7 +4637,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4593,7 +4646,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4601,7 +4654,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -4609,13 +4662,13 @@
                   "via": "get_sync_manager_instance"
                 },
                 {
-                  "line": 871,
+                  "line": 912,
                   "name": "start_background_polling",
                   "target": null,
                   "via": "_maybe_start_background_polling"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4631,7 +4684,20 @@
             {
               "calls": [
                 {
-                  "line": 1474,
+                  "line": 1395,
+                  "name": "is_backend_connected",
+                  "target": null
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_rank_servers_for_query"
+            },
+            {
+              "calls": [
+                {
+                  "line": 1896,
                   "name": "get_tool_schema",
                   "target": null
                 }
@@ -4644,7 +4710,7 @@
             {
               "calls": [
                 {
-                  "line": 1491,
+                  "line": 1913,
                   "name": "lstrip",
                   "target": null
                 }
@@ -4658,7 +4724,7 @@
               "calls": [
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 1491,
+                  "line": 1913,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
@@ -4673,7 +4739,7 @@
               "calls": [
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 1491,
+                  "line": 1913,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
@@ -4687,7 +4753,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4696,14 +4762,14 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4712,7 +4778,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4721,7 +4787,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4731,7 +4797,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4740,7 +4806,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4750,7 +4816,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4759,7 +4825,7 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -4768,14 +4834,14 @@
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 871,
+                  "line": 912,
                   "name": "start_background_polling",
                   "target": null,
                   "via": "_maybe_start_background_polling"
                 },
                 {
                   "branch": "_startup_sync_done",
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4783,12 +4849,18 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 775,
+                  "line": 816,
                   "name": "get_chain_indexer",
                   "target": {
                     "file": "chain_indexer.py"
                   },
                   "via": "get_chain_indexer_instance"
+                },
+                {
+                  "line": 1395,
+                  "name": "is_backend_connected",
+                  "target": null,
+                  "via": "_rank_servers_for_query"
                 }
               ],
               "exported": true,
@@ -4799,7 +4871,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4807,13 +4879,37 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 710,
+                  "name": "SimpleBackendManager",
+                  "target": {
+                    "file": "backend_client_simple.py"
+                  },
+                  "via": "get_backends"
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "_describe_single_tool"
+            },
+            {
+              "calls": [
+                {
+                  "line": 484,
+                  "name": "load_config",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "get_config"
+                },
+                {
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4821,7 +4917,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4829,7 +4925,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4839,7 +4935,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4848,7 +4944,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4856,7 +4952,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4865,7 +4961,8 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "branch": "not requested",
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4881,7 +4978,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4889,7 +4986,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -4897,7 +4994,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -4905,7 +5002,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 1474,
+                  "line": 1896,
                   "name": "get_tool_schema",
                   "target": null,
                   "via": "_lookup_tool_schema"
@@ -4919,7 +5016,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -4927,13 +5024,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -4941,7 +5038,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -4949,7 +5046,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4959,7 +5056,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4968,7 +5065,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -4976,7 +5073,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -4993,7 +5090,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5001,13 +5098,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5015,7 +5112,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5023,7 +5120,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5033,7 +5130,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5042,7 +5139,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5050,7 +5147,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5059,7 +5156,87 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "line": 1395,
+                  "name": "is_backend_connected",
+                  "target": null,
+                  "via": "_rank_servers_for_query"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "compass_servers"
+            },
+            {
+              "calls": [
+                {
+                  "line": 484,
+                  "name": "load_config",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "get_config"
+                },
+                {
+                  "line": 612,
+                  "name": "resolved_embedding_base_url",
+                  "target": null,
+                  "via": "_embedder_from_config"
+                },
+                {
+                  "line": 611,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  },
+                  "via": "_embedder_from_config"
+                },
+                {
+                  "line": 655,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "get_index"
+                },
+                {
+                  "line": 663,
+                  "name": "load_index",
+                  "receiver": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "get_index"
+                },
+                {
+                  "branch": "isinstance(explicit, str) and explicit.strip()",
+                  "line": 524,
+                  "name": "redact_url_credentials",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_embedding_endpoint_display"
+                },
+                {
+                  "branch": "_is_ollama_embedding_provider(cfg)",
+                  "line": 526,
+                  "name": "redact_url_credentials",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_embedding_endpoint_display"
+                },
+                {
+                  "line": 687,
+                  "name": "build_index",
+                  "receiver": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "get_index"
+                },
+                {
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5067,7 +5244,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -5075,7 +5252,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -5083,7 +5260,7 @@
                   "via": "get_sync_manager_instance"
                 },
                 {
-                  "line": 775,
+                  "line": 816,
                   "name": "get_chain_indexer",
                   "target": {
                     "file": "chain_indexer.py"
@@ -5099,7 +5276,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5107,7 +5284,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -5123,7 +5300,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5131,13 +5308,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5145,7 +5322,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5153,7 +5330,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5163,7 +5340,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5172,7 +5349,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5180,7 +5357,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5189,7 +5366,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -5197,7 +5374,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 775,
+                  "line": 816,
                   "name": "get_chain_indexer",
                   "target": {
                     "file": "chain_indexer.py"
@@ -5206,13 +5383,13 @@
                 },
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 1491,
+                  "line": 1913,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5220,7 +5397,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 1474,
+                  "line": 1896,
                   "name": "get_tool_schema",
                   "target": null,
                   "via": "_lookup_tool_schema"
@@ -5234,7 +5411,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5242,13 +5419,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5256,7 +5433,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5264,7 +5441,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5274,7 +5451,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5283,7 +5460,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5291,7 +5468,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5300,7 +5477,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5308,7 +5485,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -5324,7 +5501,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5332,7 +5509,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5348,7 +5525,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5356,7 +5533,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5372,7 +5549,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5380,7 +5557,7 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5396,7 +5573,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5404,13 +5581,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5418,7 +5595,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5426,7 +5603,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5436,7 +5613,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5445,7 +5622,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5453,7 +5630,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5462,7 +5639,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 669,
+                  "line": 710,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5470,7 +5647,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 698,
+                  "line": 739,
                   "name": "get_analytics",
                   "target": {
                     "file": "analytics.py"
@@ -5478,7 +5655,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 775,
+                  "line": 816,
                   "name": "get_chain_indexer",
                   "target": {
                     "file": "chain_indexer.py"
@@ -5486,7 +5663,7 @@
                   "via": "get_chain_indexer_instance"
                 },
                 {
-                  "line": 736,
+                  "line": 777,
                   "name": "get_sync_manager",
                   "target": {
                     "file": "sync_manager.py"
@@ -5502,21 +5679,21 @@
             {
               "calls": [
                 {
-                  "line": 3386,
+                  "line": 4173,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 3391,
+                  "line": 4178,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
                   }
                 },
                 {
-                  "line": 3393,
+                  "line": 4180,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5524,7 +5701,7 @@
                   }
                 },
                 {
-                  "line": 3410,
+                  "line": 4197,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5533,7 +5710,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 3415,
+                  "line": 4202,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5541,20 +5718,20 @@
                   }
                 },
                 {
-                  "line": 3439,
+                  "line": 4226,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
                   }
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5562,14 +5739,14 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 3454,
+                  "line": 4241,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
                   }
                 },
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5578,7 +5755,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5587,7 +5764,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5596,7 +5773,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 3480,
+                  "line": 4267,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5604,7 +5781,7 @@
                   }
                 },
                 {
-                  "line": 3485,
+                  "line": 4272,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5612,7 +5789,7 @@
                   }
                 },
                 {
-                  "line": 3488,
+                  "line": 4275,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5620,7 +5797,7 @@
                   }
                 },
                 {
-                  "line": 3489,
+                  "line": 4276,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5636,7 +5813,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5644,13 +5821,13 @@
                   "via": "get_config"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5658,7 +5835,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5666,7 +5843,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5676,7 +5853,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5685,7 +5862,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5693,7 +5870,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5710,21 +5887,21 @@
             {
               "calls": [
                 {
-                  "line": 3627,
+                  "line": 4414,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 3634,
+                  "line": 4421,
                   "name": "exists",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5733,7 +5910,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5742,7 +5919,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5750,14 +5927,14 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 3647,
+                  "line": 4434,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 3660,
+                  "line": 4447,
                   "name": "_redact_structural",
                   "target": {
                     "file": "config.py"
@@ -5772,7 +5949,7 @@
             {
               "calls": [
                 {
-                  "line": 3386,
+                  "line": 4173,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5780,7 +5957,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3391,
+                  "line": 4178,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -5788,7 +5965,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3393,
+                  "line": 4180,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5797,7 +5974,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3410,
+                  "line": 4197,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5807,7 +5984,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 3415,
+                  "line": 4202,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5816,7 +5993,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3439,
+                  "line": 4226,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
@@ -5824,13 +6001,13 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -5838,7 +6015,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 3454,
+                  "line": 4241,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5846,7 +6023,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5855,7 +6032,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5864,7 +6041,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -5873,7 +6050,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 3480,
+                  "line": 4267,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5882,7 +6059,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3485,
+                  "line": 4272,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5891,7 +6068,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3488,
+                  "line": 4275,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5900,7 +6077,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3489,
+                  "line": 4276,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -5909,7 +6086,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -5917,7 +6094,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5926,7 +6103,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -5943,7 +6120,7 @@
             {
               "calls": [
                 {
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5962,13 +6139,13 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 3627,
+                  "line": 4414,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -5976,7 +6153,7 @@
                   "via": "show_config"
                 },
                 {
-                  "line": 3634,
+                  "line": 4421,
                   "name": "exists",
                   "target": {
                     "file": "config.py"
@@ -5987,13 +6164,13 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 443,
+                  "line": 484,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -6002,7 +6179,7 @@
                 },
                 {
                   "branch": "isinstance(explicit, str) and explicit.strip()",
-                  "line": 483,
+                  "line": 524,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -6011,7 +6188,7 @@
                 },
                 {
                   "branch": "_is_ollama_embedding_provider(cfg)",
-                  "line": 485,
+                  "line": 526,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -6019,7 +6196,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 3647,
+                  "line": 4434,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -6027,7 +6204,7 @@
                   "via": "show_config"
                 },
                 {
-                  "line": 3660,
+                  "line": 4447,
                   "name": "_redact_structural",
                   "target": {
                     "file": "config.py"
@@ -6038,13 +6215,13 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 3386,
+                  "line": 4173,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -6052,7 +6229,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3391,
+                  "line": 4178,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -6060,7 +6237,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3393,
+                  "line": 4180,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6069,7 +6246,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3410,
+                  "line": 4197,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6079,7 +6256,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 3415,
+                  "line": 4202,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6088,7 +6265,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3439,
+                  "line": 4226,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
@@ -6096,13 +6273,13 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 571,
+                  "line": 612,
                   "name": "resolved_embedding_base_url",
                   "target": null,
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 570,
+                  "line": 611,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -6110,7 +6287,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 3454,
+                  "line": 4241,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -6119,7 +6296,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 3480,
+                  "line": 4267,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6128,7 +6305,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3485,
+                  "line": 4272,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6137,7 +6314,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3488,
+                  "line": 4275,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6146,7 +6323,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 3489,
+                  "line": 4276,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6155,7 +6332,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 614,
+                  "line": 655,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -6163,7 +6340,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 622,
+                  "line": 663,
                   "name": "load_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6172,7 +6349,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 646,
+                  "line": 687,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6502,7 +6679,7 @@
           "sequences": []
         },
         {
-          "hash": "3cb9c68334b52e2e04b01092ff264fc53f1a9d7396f0f617a2f3c6377ad75b40",
+          "hash": "887bc74d85cb3df607aadcf3849a664088bcfdda78248741459da934aaf88cd1",
           "path": "llms.txt"
         },
         {
@@ -6510,7 +6687,7 @@
           "path": "logo.png"
         },
         {
-          "hash": "820d395ff6b84089f3b6608866627d3a01f8f0ebe07eec8e7c639c0396b42628",
+          "hash": "52cd0c813879e47400d917e939c8e5e8a3badc4e85972b206ea953b81a7c7b00",
           "path": "pyproject.toml"
         },
         {
@@ -6549,100 +6726,100 @@
             {
               "in": "_compute_tool_hash",
               "kind": "except",
-              "line": 239
+              "line": 273
             },
             {
               "in": "_compute_tool_hash",
               "kind": "except",
-              "line": 248
+              "line": 282
             },
             {
               "in": "sync_if_needed",
               "kind": "except",
-              "line": 321
+              "line": 355
             },
             {
               "in": "sync_if_needed",
               "kind": "except",
-              "line": 338
+              "line": 372
             },
             {
               "in": "_get_backend_tool_names",
               "kind": "except",
-              "line": 384
+              "line": 418
             },
             {
               "in": "_tool_infos_to_definitions",
               "kind": "except",
-              "line": 518
+              "line": 557
             },
             {
               "in": "_row_get",
               "kind": "except",
-              "line": 533
+              "line": 572
             },
             {
               "in": "_parse_json_field",
               "kind": "except",
-              "line": 544
+              "line": 583
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 570
+              "line": 609
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 578
+              "line": 617
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 622
+              "line": 661
             },
             {
               "in": "_collect_all_connected_tools",
               "kind": "except",
-              "line": 677
+              "line": 716
             },
             {
               "in": "_rebuild_for_backends",
               "kind": "except",
-              "line": 716
+              "line": 755
             },
             {
               "in": "full_sync",
               "kind": "except",
-              "line": 920
+              "line": 1022
             },
             {
               "in": "full_sync",
               "kind": "except",
-              "line": 957
+              "line": 1059
             },
             {
               "in": "poll_loop",
               "kind": "except",
-              "line": 1129
+              "line": 1231
             },
             {
               "in": "poll_loop",
               "kind": "raise",
-              "line": 1131
+              "line": 1233
             },
             {
               "in": "poll_loop",
               "kind": "except",
-              "line": 1132
+              "line": 1234
             },
             {
               "in": "stop_background_polling",
               "kind": "except",
-              "line": 1144
+              "line": 1246
             }
           ],
-          "hash": "162cce91b4fea27372c2fe38863b80c8c665ba7890c4fcd6ce792b44f181a580",
+          "hash": "2a3935ab3f1395c4a5e32040d51d9e06297c2e5dbfaf708031e12197b8fde9ce",
           "importOrder": [
             "config.py",
             "indexer.py",
@@ -6671,7 +6848,7 @@
             "get_tools_by_server",
             "is_deprecated"
           ],
-          "hash": "036ee14a71833540f0bab5c67f039ff359d8e02161bcdaa49b1686c0689819e0",
+          "hash": "ae314107da3b2a7fcd6378b361015c2dd3de629285ae05b071bcbd748b191574",
           "path": "tool_manifest.py",
           "sequences": []
         },
@@ -7236,7 +7413,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -7277,7 +7454,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 997,
+                      "line": 1087,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -7334,20 +7511,28 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 35,
+          "reads": 36,
           "where": [
             "caller"
           ],
           "writes": 5
+        },
+        {
+          "reads": 1,
+          "where": [
+            "caller",
+            "cwd"
+          ],
+          "writes": 0
         }
       ],
-      "outsideReads": 35,
+      "outsideReads": 37,
       "outsideWrites": 5,
       "role": "code",
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 29,
+      "testedBy": 30,
       "unresolvedSites": 0
     },
     {
@@ -7603,7 +7788,7 @@
           "path": "site/src/content/docs/handbook/beginners.md"
         },
         {
-          "hash": "d7717d9d46aa3a3b704c1ed0e9ab6a61d06e99a66a1c4ec2ddc5c9708cb4c2cd",
+          "hash": "0185f946b57aa1d46e81112a83409fd6e4f5ee5078b7502ccdc41cc722fbad6a",
           "path": "site/src/content/docs/handbook/configuration.md"
         },
         {
@@ -7619,7 +7804,7 @@
           "path": "site/src/content/docs/handbook/operations.md"
         },
         {
-          "hash": "e6a2a2fda9ac3be7bb5aec7b004cf1d63db23250f03f8f6a979af6df6db69c5e",
+          "hash": "41d2123de541e7f7eb119ea33901b56da2c17fd4773c2bf010acf00a5c03d650",
           "path": "site/src/content/docs/handbook/tools.md"
         },
         {
@@ -7728,7 +7913,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "ef9c3d4022772e0c52938b552773cff4f8f33e74b9d384ab51307112640bbea5",
+          "hash": "3356b73ec1be7acbd80fe46e10a8ca3be1648f9c091f245a2f90c14548d54998",
           "importNames": [
             {
               "form": "import",
@@ -8327,7 +8512,7 @@
             "test_registered_tool_set_is_known",
             "test_tools_list_wire_emits_all_four_camelcase_hints"
           ],
-          "hash": "767e70cf8ab5cc532efe03be17aeeeed2546f1b6e90520a3df1215f2e1c5b07a",
+          "hash": "376260630bc9427e12452385802d1008f5c24d8891856a881dae1c95989de9b5",
           "importsFiles": [
             "gateway.py"
           ],
@@ -8352,6 +8537,35 @@
             "ui.py"
           ],
           "path": "tests/test_ui.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "exports": [
+            "multi_server_env"
+          ],
+          "hash": "26a9e3937cbe5e337ff3e5dd0bf08e6ba374017f5bff4b5fbd9dc7e8e8bcb83e",
+          "importOrder": [
+            "cli.py",
+            "gateway.py",
+            "backend_client_simple.py",
+            "config.py",
+            "embedder.py",
+            "indexer.py",
+            "sync_manager.py",
+            "tool_manifest.py"
+          ],
+          "importsFiles": [
+            "backend_client_simple.py",
+            "cli.py",
+            "config.py",
+            "embedder.py",
+            "gateway.py",
+            "indexer.py",
+            "sync_manager.py",
+            "tool_manifest.py"
+          ],
+          "path": "tests/test_v2_6_0_discovery_and_multimodal.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -8912,7 +9126,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 34
+          "files": 35
         }
       ],
       "readers": [],
@@ -9181,7 +9395,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 34,
+          "files": 35,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -9190,7 +9404,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 34,
+          "files": 35,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -9208,14 +9422,14 @@
         },
         {
           "config": "pyproject.toml",
-          "files": 34,
+          "files": 35,
           "job": "nightly-fuzz",
           "runner": "pytest",
           "step": "Run Hypothesis (nightly profile)"
         },
         {
           "config": "pyproject.toml",
-          "files": 34,
+          "files": 35,
           "job": "integration",
           "runner": "pytest",
           "step": "Run integration tests"
@@ -10040,6 +10254,17 @@
         },
         {
           "dir": "",
+          "job": "seal-release",
+          "programs": [
+            "echo",
+            "gh",
+            "grep",
+            "printf"
+          ],
+          "step": "Verify draft release assets and seal immutable release"
+        },
+        {
+          "dir": "",
           "job": "publish-npm",
           "programs": [
             "echo",
@@ -10185,6 +10410,22 @@
         {
           "basis": "declared",
           "name": "binaries/attach",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        },
+        {
+          "basis": "declared",
+          "name": "seal-release",
           "runsOn": [
             {
               "labels": [
@@ -10553,8 +10794,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "446367480eefde8efc44929ee6ecf0d62d41bf4d",
-    "tracked": 136
+    "commit": "351ce51ae8e428e16de067d73e66349e87ea7318",
+    "tracked": 137
   },
   "landings": [
     {
@@ -11379,7 +11620,7 @@
       "path": "npm/package.json",
       "role": "installed",
       "roleFrom": "door CI, job npm-wrapper, step Install and test npm wrapper: npm ci in npm",
-      "version": "2.5.9"
+      "version": "2.6.0"
     },
     {
       "name": "site",
@@ -11464,12 +11705,12 @@
       "name": "@mcptoolshop/tool-compass",
       "purl": "pkg:npm/%40mcptoolshop/tool-compass",
       "repository": "https://github.com/mcp-tool-shop-org/tool-compass",
-      "version": "2.5.9"
+      "version": "2.6.0"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 36,
+  "testFiles": 37,
   "unassigned": [],
   "unseen": [
     {
