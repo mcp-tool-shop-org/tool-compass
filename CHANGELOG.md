@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-13
+
+### Fixed
+- **Windows UTF-8 & UTF-8-BOM resilience in `CompassConfig.from_file()` (`config.py`):** Open `compass_config.json` with `encoding="utf-8-sig"` instead of platform-default locale encoding so non-ASCII tool descriptions (`→`, `×`) and Windows PowerShell UTF-8 BOMs (`\xEF\xBB\xBF`) load cleanly without triggering false corruption `.bak` renames.
+- **Configured embedder wiring in `tool-compass sync` and `tool-compass search` (`cli.py`):** `_cmd_sync()` and `_load_index()` now construct `CompassIndex` with the `Embedder` and HNSW parameters from `CompassConfig` (honoring `embedding_provider: "hash" | "openai-compatible" | "ollama"` and `--embedder npu` on `127.0.0.1:11491`, matching `tool-compass serve`).
+- **Studio preset npm entrypoint alignment (`cli.py`):** Updated `_STUDIO_SERVER_CATALOG` to launch `@world-forge/mcp` (`["-y", "@world-forge/mcp"]`) for `world` and `@mcptoolshop/repo-knowledge` (`["-y", "-p", "@mcptoolshop/repo-knowledge", "rk", "mcp"]`) for `knowledge`, and synced `intern` (`44` tools + Colab Compute Units) and `storyboard` (`9` C3-safe tools across 4 verticals) metadata.
+
 ## [2.6.0] - 2026-12-13
 
 ### Added

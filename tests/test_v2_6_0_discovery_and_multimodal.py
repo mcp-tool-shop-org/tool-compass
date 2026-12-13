@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,7 +29,7 @@ import cli
 import gateway
 from backend_client_simple import SimpleBackendConnection
 from config import CompassConfig, HttpBackend, ImportBackend, StdioBackend
-from embedder import Embedder
+from embedder import Embedder, HashEmbeddingProvider
 from indexer import CompassIndex
 from sync_manager import SyncManager
 from tool_manifest import ToolDefinition
@@ -125,7 +126,9 @@ class TestManifestAndSyncMetadata:
         assert roundtripped.server_description == enriched.server_description
         assert roundtripped.keywords == ["music", "midi", "piano"]
 
-    def test_sync_manager_propagates_metadata_hash_and_modern_categories(self, tmp_path):
+    def test_sync_manager_propagates_metadata_hash_and_modern_categories(
+        self, tmp_path
+    ):
         cfg = CompassConfig(
             backends={
                 "jam": StdioBackend(
@@ -151,7 +154,10 @@ class TestManifestAndSyncMetadata:
                 qualified_name="jam:render_spectrogram",
                 description="Render audio spectrogram PNG",
                 server="jam",
-                input_schema={"type": "object", "properties": {"song_id": {"type": "string"}}},
+                input_schema={
+                    "type": "object",
+                    "properties": {"song_id": {"type": "string"}},
+                },
             ),
             SimpleNamespace(
                 name="polyglot_readme",
@@ -186,7 +192,10 @@ class TestManifestAndSyncMetadata:
         defs = sm._tool_infos_to_definitions(fake_tools)
         by_name = {d.name: d for d in defs}
         assert by_name["jam:render_spectrogram"].category == "audio"
-        assert by_name["jam:render_spectrogram"].server_description == "Music & MIDI server"
+        assert (
+            by_name["jam:render_spectrogram"].server_description
+            == "Music & MIDI server"
+        )
         assert by_name["jam:render_spectrogram"].keywords == ["midi", "piano"]
         assert by_name["poly:polyglot_readme"].category == "translation"
         assert by_name["story:draft_scene"].category == "creative"
@@ -213,7 +222,15 @@ async def multi_server_env(tmp_path):
             "jam": StdioBackend(
                 command="npx",
                 description="AI Jam Sessions music practice, MIDI playback, piano/guitar/vocal synthesis, and spectrograms",
-                keywords=["music", "jam", "midi", "piano", "guitar", "chords", "spectrogram"],
+                keywords=[
+                    "music",
+                    "jam",
+                    "midi",
+                    "piano",
+                    "guitar",
+                    "chords",
+                    "spectrogram",
+                ],
                 category="audio",
             ),
             "voice": StdioBackend(
@@ -459,14 +476,18 @@ class TestMultimodalPassthrough:
                 "arguments": {"song_id": "autumn-leaves"},
             },
         )
-        blocks = wire_result.content if hasattr(wire_result, "content") else wire_result[0]
+        blocks = (
+            wire_result.content if hasattr(wire_result, "content") else wire_result[0]
+        )
         block_types = [getattr(b, "type", None) for b in blocks]
         assert "text" in block_types
         assert "image" in block_types
         assert "audio" in block_types
 
         text_json = blocks[0].text
-        assert fake_png_b64 not in text_json, "base64 must not be duplicated in JSON text"
+        assert (
+            fake_png_b64 not in text_json
+        ), "base64 must not be duplicated in JSON text"
         parsed_meta = json.loads(text_json)
         assert parsed_meta["content"][1]["forwarded_as_mcp_block"] is True
 
@@ -562,9 +583,7 @@ class TestCliPresetsAndServers:
         assert loaded.embedding_model == "bge-base-en-v1.5"
         assert "music" in [k.lower() for k in loaded.backends["jam"].keywords]
 
-    def test_cli_servers_subcommand_json_and_text(
-        self, multi_server_env, capsys
-    ):
+    def test_cli_servers_subcommand_json_and_text(self, multi_server_env, capsys):
         rc = cli.main(["servers", "midi piano", "--json"])
         assert rc == 0
         payload = json.loads(capsys.readouterr().out)
@@ -574,3 +593,87 @@ class TestCliPresetsAndServers:
         assert rc_txt == 0
         txt_out = capsys.readouterr().out
         assert "voice" in txt_out
+
+    def test_from_file_accepts_utf8_bom_and_non_ascii_descriptions(
+        self, tmp_path: Path
+    ):
+        cfg_path = tmp_path / "compass_config.json"
+        payload = {
+            "embedding_provider": "hash",
+            "backends": {
+                "world": {
+                    "type": "stdio",
+                    "command": "npx",
+                    "args": ["-y", "@world-forge/mcp"],
+                    "description": "World Forge 2D/2.5D → 3× engine exporters",
+                    "keywords": ["world", "godot", "unreal"],
+                }
+            },
+        }
+        # Simulate Windows PowerShell 5.1 `Set-Content -Encoding UTF8` (UTF-8 with BOM)
+        cfg_path.write_bytes(b"\xef\xbb\xbf" + json.dumps(payload).encode("utf-8"))
+
+        loaded = CompassConfig.from_file(cfg_path)
+        assert loaded.embedding_provider == "hash"
+        assert loaded.backends["world"].args == ["-y", "@world-forge/mcp"]
+        assert "→" in loaded.backends["world"].description
+        assert not cfg_path.with_suffix(".json.bak").exists()
+
+    def test_studio_presets_use_verified_npm_entrypoints(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        cfg_path = tmp_path / "full_compass_config.json"
+        monkeypatch.setenv("TOOL_COMPASS_CONFIG", str(cfg_path))
+        rc = cli.main(
+            ["init", "--preset", "full-studio", "--embedder", "hash", "--json"]
+        )
+        assert rc == 0
+        capsys.readouterr()
+
+        loaded = CompassConfig.from_file(cfg_path)
+        assert loaded.backends["world"].args == ["-y", "@world-forge/mcp"]
+        assert loaded.backends["knowledge"].args == [
+            "-y",
+            "-p",
+            "@mcptoolshop/repo-knowledge",
+            "rk",
+            "mcp",
+        ]
+        assert loaded.backends["jam"].args == [
+            "-y",
+            "-p",
+            "@mcptoolshop/ai-jam-sessions",
+            "ai-jam-sessions-mcp",
+        ]
+        assert loaded.backends["storyboard"].args == ["-y", "@storyboard-os/mcp"]
+        assert loaded.backends["voice"].args == [
+            "-y",
+            "@mcptoolshop/voice-soundboard-mcp",
+        ]
+        assert loaded.backends["humor"].args == ["-y", "@mcptoolshop/sensor-humor"]
+        assert loaded.backends["intern"].args == ["-y", "ollama-intern-mcp"]
+        assert loaded.backends["polyglot"].args == ["-y", "@mcptoolshop/polyglot-mcp"]
+
+    def test_cli_build_index_honors_hash_embedder_without_ollama(
+        self, tmp_path: Path, monkeypatch
+    ):
+        cfg_path = tmp_path / "hash_config.json"
+        data_dir = tmp_path / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "embedding_provider": "hash",
+                    "ollama_url": "http://127.0.0.1:1",
+                    "backends": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("TOOL_COMPASS_CONFIG", str(cfg_path))
+        monkeypatch.setenv("TOOL_COMPASS_DATA_DIR", str(data_dir))
+
+        idx = cli._build_cli_index()
+        assert isinstance(idx.embedder._provider, HashEmbeddingProvider)
+        vec = asyncio.run(idx.embedder.embed("scaffold a starter RPG dungeon"))
+        assert len(vec) > 0

@@ -1,16 +1,16 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-13 from commit 351ce51 by Atlas 1.28.0.
+Mapped at 2026-12-13 from commit c1e8a6f by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-07 (4463674)
+## What changed since 2026-12-13 (1b08ac2)
 
-- In cli.py, `main` gained a step, `_load_raw_schema`, before `_escape_like`.
-- In cli.py, `main` lost a step, `main`.
-- 1 file added and 20 changed content, across 5 parts.
+- In cli.py, `main` gained a step, `CompassIndex`, before `Embedder`.
+- In cli.py, `main` lost a step, `full_sync`.
+- 2 files removed and 3 changed content, across 2 parts.
 
 ## What comes in
 
@@ -66,9 +66,12 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-No two source files changed together often enough to name.
+- **cli.py** and **config.py** changed together in 4 of 7 commits, inside the repository root.
+- **backend_client_simple.py** and **gateway.py** changed together in 5 of 10 commits, inside the repository root.
 
-Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do.
+Confidence is low: fewer than 25 source files reach 10 revisions in the window.
+
+Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 
@@ -99,7 +102,7 @@ People write .github/, requirements/ and site/. The data in assets/ and docs/ is
 
 Read those in order to follow one pull request end to end.
 
-Beside the path, cli.py also calls indexer.py, backend_client_simple.py and sync_manager.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
+Beside the path, cli.py also calls indexer.py, embedder.py, backend_client_simple.py and sync_manager.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
 
 ## What this map cannot see
 

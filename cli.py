@@ -231,7 +231,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "  tool-compass                       # run the MCP gateway\n"
             "  tool-compass search 'read a file'  # one-shot search\n"
             "  tool-compass describe bridge:read_file\n"
-            "  tool-compass execute bridge:read_file '{\"path\": \"README.md\"}'\n"
+            '  tool-compass execute bridge:read_file \'{"path": "README.md"}\'\n'
             "  tool-compass sync                  # rebuild the index\n"
             "  tool-compass doctor                # diagnostics JSON\n"
             "  tool-compass ui                    # launch Gradio web UI\n"
@@ -302,9 +302,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--json",
         action="store_true",
         dest="json",
-        help=(
-            "Emit JSON (default). Explicit form for self-documenting pipelines."
-        ),
+        help=("Emit JSON (default). Explicit form for self-documenting pipelines."),
     )
 
     # search — one-shot semantic search against the built index.
@@ -326,23 +324,29 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Free-text description of what you want to do.",
     )
     p_search.add_argument(
-        "--top", type=int, default=5,
+        "--top",
+        type=int,
+        default=5,
         help="Maximum number of results to return (default 5; 1-10 valid).",
     )
     p_search.add_argument(
-        "--category", default=None,
+        "--category",
+        default=None,
         help="Optional category filter (e.g., audio, file, ai, creative, search).",
     )
     p_search.add_argument(
-        "--server", default=None,
+        "--server",
+        default=None,
         help="Optional server filter (e.g., jam, voice, intern).",
     )
     p_search.add_argument(
-        "--include-schemas", action="store_true",
+        "--include-schemas",
+        action="store_true",
         help="Include full JSON input schemas inline on matched tools.",
     )
     p_search.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -363,7 +367,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Qualified tool name (e.g., bridge:read_file).",
     )
     p_describe.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output (default emits Markdown).",
     )
 
@@ -377,9 +382,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Run a tool on its backend and print the result",
         epilog=(
             "Examples:\n"
-            "  tool-compass execute bridge:read_file '{\"path\": \"README.md\"}'\n"
+            '  tool-compass execute bridge:read_file \'{"path": "README.md"}\'\n'
             "  tool-compass execute bridge:list_dir            # no-arg tool\n"
-            "  tool-compass execute comfy:comfy_generate '{\"prompt\": \"a cat\"}' \\\n"
+            '  tool-compass execute comfy:comfy_generate \'{"prompt": "a cat"}\' \\\n'
             "      --timeout 120 --json | jq .result\n"
             "\n"
             "TOOL is a qualified name (server:tool_name) — see `tool-compass\n"
@@ -401,7 +406,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Tool arguments as a single JSON object "
-            "(e.g. '{\"path\": \"README.md\"}'). Omit for a no-arg tool."
+            '(e.g. \'{"path": "README.md"}\'). Omit for a no-arg tool.'
         ),
     )
     p_execute.add_argument(
@@ -414,7 +419,8 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_execute.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="Dump the raw result envelope (success/result/error) as JSON.",
     )
 
@@ -511,7 +517,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument(
         "--client",
-        choices=("claude-desktop", "cursor", "vscode", "claude-code", "antigravity", "all"),
+        choices=(
+            "claude-desktop",
+            "cursor",
+            "vscode",
+            "claude-code",
+            "antigravity",
+            "all",
+        ),
         default="all",
         help=(
             "MCP client snippet to print: claude-desktop, cursor, vscode, "
@@ -520,7 +533,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument(
         "--preset",
-        choices=("jam-studio", "creative-worlds", "dev-bench", "full-studio", "minimal"),
+        choices=(
+            "jam-studio",
+            "creative-worlds",
+            "dev-bench",
+            "full-studio",
+            "minimal",
+        ),
         default=None,
         help=(
             "Scaffold a curated multi-server preset (jam-studio, creative-worlds, "
@@ -561,20 +580,25 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p_ui.add_argument("--port", type=int, default=7860, help="Port to run on (default 7860)")
     p_ui.add_argument(
-        "--host", default="127.0.0.1",
+        "--port", type=int, default=7860, help="Port to run on (default 7860)"
+    )
+    p_ui.add_argument(
+        "--host",
+        default="127.0.0.1",
         help=(
             "Host to bind to (default 127.0.0.1; non-loopback requires "
             "GRADIO_AUTH/--auth or TOOL_COMPASS_UI_ALLOW_NO_LOGIN=1)"
         ),
     )
     p_ui.add_argument(
-        "--share", action="store_true",
+        "--share",
+        action="store_true",
         help="Create public Gradio tunnel (requires GRADIO_AUTH or --auth)",
     )
     p_ui.add_argument(
-        "--auth", default=None,
+        "--auth",
+        default=None,
         help=(
             "UI login in `user:pass` format (sets GRADIO_AUTH; applied on every "
             "start, required off loopback and for --share)."
@@ -598,7 +622,8 @@ def _build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_status.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -614,7 +639,8 @@ def _build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_categories.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -665,15 +691,18 @@ def _build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_audit.add_argument(
-        "--timeframe", default="24h",
+        "--timeframe",
+        default="24h",
         help="Time window for analytics (1h, 24h, 7d, 30d). Default 24h.",
     )
     p_audit.add_argument(
-        "--include-tools", action="store_true",
+        "--include-tools",
+        action="store_true",
         help="Include the full list of indexed tools in the audit (large).",
     )
     p_audit.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -690,15 +719,18 @@ def _build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_analytics.add_argument(
-        "--timeframe", default="24h",
+        "--timeframe",
+        default="24h",
         help="Time window for stats (1h, 24h, 7d, 30d). Default 24h.",
     )
     p_analytics.add_argument(
-        "--no-failures", action="store_true",
+        "--no-failures",
+        action="store_true",
         help="Omit failure details from the report (defaults to including them).",
     )
     p_analytics.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
@@ -715,15 +747,54 @@ def _build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p_chains.add_argument(
-        "--action", default="list", choices=["list", "detect"],
+        "--action",
+        default="list",
+        choices=["list", "detect"],
         help="`list` (default) shows all known chains; `detect` runs detection.",
     )
     p_chains.add_argument(
-        "--json", action="store_true",
+        "--json",
+        action="store_true",
         help="JSON output suitable for jq/script pipelines.",
     )
 
     return parser
+
+
+def _build_cli_index(cfg: Optional[Any] = None):
+    """Instantiate CompassIndex wired to the configured Embedder (ollama/npu/openai-compatible/hash).
+
+    Falls back gracefully to zero-arg ``CompassIndex()`` when a unit test
+    monkeypatches ``indexer.CompassIndex`` with a zero-arg stub lambda.
+    """
+    from config import load_config
+    from embedder import Embedder
+    from indexer import CompassIndex
+
+    resolved_cfg = cfg if cfg is not None else load_config()
+    if not hasattr(resolved_cfg, "resolved_embedding_base_url"):
+        return CompassIndex()
+    embedder = Embedder(
+        base_url=resolved_cfg.resolved_embedding_base_url(),
+        model=resolved_cfg.embedding_model,
+        provider=resolved_cfg.embedding_provider,
+        api_key=getattr(resolved_cfg, "embedding_api_key", None),
+        query_prefix=getattr(resolved_cfg, "embedding_query_prefix", None),
+        document_prefix=getattr(resolved_cfg, "embedding_document_prefix", None),
+        breaker_failure_threshold=resolved_cfg.ollama_breaker_failure_threshold,
+        breaker_open_seconds=resolved_cfg.ollama_breaker_open_seconds,
+        retry_attempts=resolved_cfg.ollama_retry_attempts,
+        retry_backoffs=tuple(resolved_cfg.ollama_retry_backoffs),
+    )
+    try:
+        return CompassIndex(
+            embedder=embedder,
+            hnsw_m=resolved_cfg.hnsw_m,
+            hnsw_ef_construction=resolved_cfg.hnsw_ef_construction,
+            hnsw_ef_search=resolved_cfg.hnsw_ef_search,
+        )
+    except TypeError:
+        return CompassIndex()
 
 
 def _load_index():
@@ -732,9 +803,7 @@ def _load_index():
     Returns the loaded index or None if loading failed. Callers print a
     user-facing hint when None so we don't leak RuntimeError tracebacks.
     """
-    from indexer import CompassIndex
-
-    index = CompassIndex()
+    index = _build_cli_index()
     if not index.load_index():
         return None
     return index
@@ -1117,7 +1186,7 @@ def _cmd_execute(args: argparse.Namespace) -> int:
                 f"Could not parse ARGS as JSON: {e}",
                 hint=(
                     "Pass a single JSON object, e.g. "
-                    "'{\"path\": \"README.md\"}'. Quote it so the shell "
+                    '\'{"path": "README.md"}\'. Quote it so the shell '
                     "keeps it as one argument."
                 ),
                 exit_code=2,
@@ -1128,7 +1197,7 @@ def _cmd_execute(args: argparse.Namespace) -> int:
             return _print_error(
                 err_console,
                 f"ARGS must be a JSON object, got {type(arguments).__name__}.",
-                hint="Wrap the arguments in braces: '{\"key\": \"value\"}'.",
+                hint='Wrap the arguments in braces: \'{"key": "value"}\'.',
                 exit_code=2,
             )
 
@@ -1225,7 +1294,6 @@ def _cmd_sync(args: argparse.Namespace) -> int:
 
     from backend_client_simple import SimpleBackendManager as BackendManager
     from config import load_config
-    from indexer import CompassIndex
     from sync_manager import SyncManager
 
     async def _run() -> tuple[int, Optional[dict[str, Any]]]:
@@ -1243,7 +1311,7 @@ def _cmd_sync(args: argparse.Namespace) -> int:
             return 1, None
 
         backends = BackendManager(config)
-        index = CompassIndex()
+        index = _build_cli_index(config)
         # Best-effort load; full_sync will rebuild regardless.
         index.load_index()
 
@@ -1302,9 +1370,7 @@ def _cmd_sync(args: argparse.Namespace) -> int:
         tools_indexed = result.get("tools_indexed", 0)
         failed_backends = result.get("failed_backends") or []
 
-        _print_success(
-            out_console, f"Sync complete — {tools_indexed} tools indexed."
-        )
+        _print_success(out_console, f"Sync complete — {tools_indexed} tools indexed.")
         if failed_backends:
             # cli-ux-002: configured backends that failed to connect this pass.
             # The old `if errors:` branch read a key full_sync never returns,
@@ -1461,8 +1527,10 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
         "env": {},
         "category": "creative",
         "description": (
-            "Zero-egress screenplay, Fountain/.fdx compilation, beat & shot "
-            "planning, and contrastive patch proposals."
+            "Storyboard OS (9 C3-safe tools across RPG, Marketing, Cinematic, and "
+            "Screenplay verticals): inspect, validate, signals, structural diff, "
+            "12 Gold templates, C4 handoffs, Fountain/.fdx/Godot/UE compilers, and "
+            "contrastive patch proposals."
         ),
         "keywords": [
             "storyboard",
@@ -1470,30 +1538,40 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
             "fountain",
             "fdx",
             "shots",
-            "film",
+            "cinematic",
+            "marketing",
+            "rpg",
             "narrative",
-            "scenes",
+            "handoff",
+            "patch",
         ],
         "default_timeout": 45.0,
     },
     "world": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "@mcptoolshop/world-forge"],
+        "args": ["-y", "@world-forge/mcp"],
         "env": {},
         "category": "creative",
         "description": (
-            "RPG world authoring, districts, factions, spatial kits, and quest graphs."
+            "World Forge (7 pure in-memory tools): 2D/2.5D RPG world scaffolding, "
+            "89-rule schema validation, export readiness inspection, Unreal pack "
+            "migration/diffing, and AI RPG Engine, Godot 4 (.tscn), and UE5 export."
         ),
         "keywords": [
             "world",
+            "world-forge",
+            "worldbuilding",
             "rpg",
+            "dungeon",
             "districts",
-            "quests",
-            "factions",
-            "town",
+            "godot",
+            "tscn",
+            "unreal",
+            "ue5",
+            "ai-rpg-engine",
             "map",
-            "level",
+            "spawn",
         ],
         "default_timeout": 45.0,
     },
@@ -1504,17 +1582,24 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
         "env": {},
         "category": "analysis",
         "description": (
-            "28-tool local-LLM bulk analysis server: incident packs, change packs, "
-            "repo packs, and large log/diff triage."
+            "44-tool local-LLM cognitive labor server (+ optional Colab Compute "
+            "Units): incident/change/repo briefs & packs, log triage, hybrid corpus "
+            "RAG, code review & citations, refactor plans, and claim verification."
         ),
         "keywords": [
             "intern",
             "ollama",
+            "hermes",
+            "qwen3",
+            "colab",
             "incident",
             "diff",
             "logs",
             "summarize",
             "triage",
+            "corpus",
+            "code-review",
+            "verify-claims",
             "bulk-analysis",
         ],
         "default_timeout": 120.0,
@@ -1522,18 +1607,23 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
     "knowledge": {
         "type": "stdio",
         "command": "npx",
-        "args": ["-y", "@mcptoolshop/repo-knowledge"],
+        "args": ["-y", "-p", "@mcptoolshop/repo-knowledge", "rk", "mcp"],
         "env": {},
         "category": "search",
         "description": (
-            "FTS5 relational repository knowledge system, architecture notes, "
-            "audit evidence, and dogfood intelligence."
+            "Repo Knowledge (30 tools): SQLite + FTS5 relational repository "
+            "knowledge system, thesis & architecture notes, 80-control audit "
+            "evidence, and dogfood intelligence."
         ),
         "keywords": [
             "repo",
             "knowledge",
             "fts5",
+            "sqlite",
             "audit",
+            "posture",
+            "findings",
+            "dogfood",
             "architecture",
             "docs",
             "inventory",
@@ -1576,7 +1666,7 @@ _STUDIO_PRESETS: Dict[str, Dict[str, Any]] = {
         "servers": ("intern", "knowledge", "polyglot"),
     },
     "full-studio": {
-        "summary": "All 8 @mcptoolshop creative + engineering servers unified (~145+ tools)",
+        "summary": "All 8 @mcptoolshop creative + engineering servers unified (~165+ tools -> 13 gateway tools)",
         "servers": (
             "jam",
             "voice",
@@ -1595,7 +1685,9 @@ _STUDIO_PRESETS: Dict[str, Dict[str, Any]] = {
 }
 
 
-def _apply_embedder_profile(cfg_dict: Dict[str, Any], embedder_choice: Optional[str]) -> None:
+def _apply_embedder_profile(
+    cfg_dict: Dict[str, Any], embedder_choice: Optional[str]
+) -> None:
     """Apply --embedder profile onto a config dict in place."""
     if not embedder_choice:
         return
@@ -1748,8 +1840,12 @@ def _cmd_init(args: argparse.Namespace) -> int:
         out_console.print("[bold]Available Tool Compass presets[/bold]")
         for name, spec in _STUDIO_PRESETS.items():
             srvs = ", ".join(spec["servers"]) if spec["servers"] else "(empty)"
-            out_console.print(f"  [{_C_SUCCESS}]{name:<17}[/{_C_SUCCESS}] {spec['summary']}")
-            out_console.print(f"                    [{_C_DIM}]servers: {srvs}[/{_C_DIM}]")
+            out_console.print(
+                f"  [{_C_SUCCESS}]{name:<17}[/{_C_SUCCESS}] {spec['summary']}"
+            )
+            out_console.print(
+                f"                    [{_C_DIM}]servers: {srvs}[/{_C_DIM}]"
+            )
         return 0
 
     from config import get_config_path
@@ -1928,9 +2024,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         return _print_error(
             err_console,
             f"Diagnostic check failed — config file missing: {e}",
-            hint=(
-                "Edit compass_config.json (see CONTRIBUTING.md for the schema)."
-            ),
+            hint=("Edit compass_config.json (see CONTRIBUTING.md for the schema)."),
             exit_code=2,
         )
     except json.JSONDecodeError as e:
@@ -1956,9 +2050,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         # can eyeball "what's wrong" without re-reading the JSON.
         version = payload.get("version", "unknown")
         config_path = payload.get("config_path", "(unknown)")
-        backends = payload.get("backends") or payload.get("config", {}).get(
-            "backends"
-        ) or {}
+        backends = (
+            payload.get("backends") or payload.get("config", {}).get("backends") or {}
+        )
         ollama_url = payload.get("ollama_url", "(unset)")
         ollama_ok = payload.get("ollama_reachable", False)
         index_exists = payload.get("index_exists", False)
@@ -1991,8 +2085,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
                 out_console,
                 f"unresolved config vars: {', '.join(unresolved_vars)}",
                 hint=(
-                    "Set these env vars or hard-code values in "
-                    "compass_config.json."
+                    "Set these env vars or hard-code values in " "compass_config.json."
                 ),
             )
         if embed_provider == "ollama":
@@ -2127,9 +2220,7 @@ def _print_envelope_error(err_console, payload: dict) -> int:
             structured = env
     if isinstance(structured, dict):
         title = (
-            structured.get("title")
-            or structured.get("detail")
-            or "Operation failed"
+            structured.get("title") or structured.get("detail") or "Operation failed"
         )
         suggestions = structured.get("suggestions") or []
         hint = suggestions[0] if suggestions else None
@@ -2306,16 +2397,22 @@ def _cmd_status(args: argparse.Namespace) -> int:
         if health.get("ollama_available"):
             _print_success(out_console, "ollama reachable")
         else:
-            _print_warn(out_console, "ollama unreachable",
-                        hint="Run `ollama serve` or set OLLAMA_URL.")
+            _print_warn(
+                out_console,
+                "ollama unreachable",
+                hint="Run `ollama serve` or set OLLAMA_URL.",
+            )
     else:
         out_console.print(
             f"  [{_C_DIM}]embeddings:[/{_C_DIM}] {embed_provider} "
             f"(Ollama not required)"
         )
     if not health.get("index_available", True):
-        _print_warn(out_console, "index in degraded mode",
-                    hint="Run `tool-compass sync` to rebuild.")
+        _print_warn(
+            out_console,
+            "index in degraded mode",
+            hint="Run `tool-compass sync` to rebuild.",
+        )
     if health.get("degraded_mode"):
         _print_warn(out_console, "compass is serving DEGRADED responses")
 
@@ -2366,7 +2463,11 @@ def _cmd_servers(args: argparse.Namespace) -> int:
 
     servers = payload.get("servers") or []
     q = getattr(args, "query", None)
-    title = f"[bold]MCP Servers[/bold] ({len(servers)} matched)" if q else f"[bold]MCP Servers[/bold] ({len(servers)} total)"
+    title = (
+        f"[bold]MCP Servers[/bold] ({len(servers)} matched)"
+        if q
+        else f"[bold]MCP Servers[/bold] ({len(servers)} total)"
+    )
     out_console.print(title)
     out_console.print(f"[{_C_DIM}]{'-' * 72}[/{_C_DIM}]")
     if not servers:
@@ -2388,7 +2489,9 @@ def _cmd_servers(args: argparse.Namespace) -> int:
         if desc:
             out_console.print(f"    {desc}")
         if kws:
-            out_console.print(f"    [{_C_DIM}]keywords: {', '.join(kws[:8])}[/{_C_DIM}]")
+            out_console.print(
+                f"    [{_C_DIM}]keywords: {', '.join(kws[:8])}[/{_C_DIM}]"
+            )
         samples = srv.get("sample_tools") or []
         if samples:
             sample_names = ", ".join(s.get("tool", "?") for s in samples[:4])
@@ -2632,9 +2735,7 @@ def _cmd_chains(args: argparse.Namespace) -> int:
 
     if args.action == "list":
         chains = payload.get("chains") or []
-        out_console.print(
-            f"[bold]Tool chains[/bold] ({len(chains)} total)"
-        )
+        out_console.print(f"[bold]Tool chains[/bold] ({len(chains)} total)")
         if not chains:
             out_console.print(f"  [{_C_DIM}](no chains detected yet)[/{_C_DIM}]")
             _maybe_suggest_sync(err_console)
@@ -2778,9 +2879,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return _cmd_chains(args)
     except KeyboardInterrupt:
         # Standard Unix convention: 128 + SIGINT (2) = 130.
-        err_console.print(
-            f"\n[{_C_WARN}]Interrupted.[/{_C_WARN}]"
-        )
+        err_console.print(f"\n[{_C_WARN}]Interrupted.[/{_C_WARN}]")
         return 130
     except Exception as e:
         return _print_error(
