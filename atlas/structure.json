@@ -1573,180 +1573,180 @@
             {
               "in": "_build_cli_index",
               "kind": "except",
-              "line": 794
+              "line": 796
             },
             {
               "in": "_cmd_search",
               "kind": "except",
-              "line": 883
+              "line": 885
             },
             {
               "in": "_cmd_describe",
               "kind": "except",
-              "line": 1048
+              "line": 1050
             },
             {
               "in": "_cmd_describe",
               "kind": "except",
-              "line": 1082
+              "line": 1084
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1181
+              "line": 1183
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1204
+              "line": 1206
             },
             {
               "in": "_run",
               "kind": "except",
-              "line": 1224
+              "line": 1226
             },
             {
               "in": "_cmd_execute",
               "kind": "except",
-              "line": 1229
+              "line": 1231
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1357
+              "line": 1358
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1384
+              "line": 1385
             },
             {
               "in": "_cmd_sync",
               "kind": "except",
-              "line": 1391
+              "line": 1392
             },
             {
               "in": "_locate_example_config",
               "kind": "except",
-              "line": 1795
+              "line": 1796
             },
             {
               "in": "_cmd_init",
               "kind": "except",
-              "line": 1893
+              "line": 1894
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2014
+              "line": 2015
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2022
+              "line": 2023
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2029
+              "line": 2030
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2039
+              "line": 2040
             },
             {
               "in": "_check_index_initialized",
               "kind": "except",
-              "line": 2155
+              "line": 2156
             },
             {
               "in": "_configured_embedding_provider",
               "kind": "except",
-              "line": 2258
+              "line": 2259
             },
             {
               "in": "_cmd_ui",
               "kind": "except",
-              "line": 2282
+              "line": 2283
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 2334
+              "line": 2335
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 2343
+              "line": 2344
             },
             {
               "in": "_cmd_servers",
               "kind": "except",
-              "line": 2435
+              "line": 2436
             },
             {
               "in": "_cmd_servers",
               "kind": "except",
-              "line": 2450
+              "line": 2451
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 2509
+              "line": 2510
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 2518
+              "line": 2519
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 2553
+              "line": 2554
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 2567
+              "line": 2568
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2638
+              "line": 2639
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2653
+              "line": 2654
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2713
+              "line": 2714
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2722
+              "line": 2723
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2819
+              "line": 2820
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2879
+              "line": 2880
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2883
+              "line": 2884
             }
           ],
-          "hash": "8ff5b4fa32a2072412f848a0f1c3b6eaebf097146acadd1cec3822baaad31c0c",
+          "hash": "b53597b807ac4cfbc803aec4d5208b42027ef78548df0f01e5730947cb831e18",
           "importsFiles": [
             "_version.py",
             "backend_client_simple.py",
@@ -1821,21 +1821,29 @@
                   }
                 },
                 {
-                  "line": 775,
-                  "name": "Embedder",
-                  "target": {
-                    "file": "embedder.py"
-                  }
-                },
-                {
-                  "line": 788,
+                  "branch": "not hasattr(resolved_cfg, \"resolved_embedding_base_url\")",
+                  "line": 776,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
                   }
                 },
                 {
-                  "line": 789,
+                  "line": 777,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  }
+                },
+                {
+                  "line": 790,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  }
+                },
+                {
+                  "line": 791,
                   "name": "embedder",
                   "passed": true,
                   "target": {
@@ -1843,7 +1851,7 @@
                   }
                 },
                 {
-                  "line": 795,
+                  "line": 797,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1866,15 +1874,8 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 775,
-                  "name": "Embedder",
-                  "target": {
-                    "file": "embedder.py"
-                  },
-                  "via": "_build_cli_index"
-                },
-                {
-                  "line": 788,
+                  "branch": "not hasattr(resolved_cfg, \"resolved_embedding_base_url\")",
+                  "line": 776,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1882,7 +1883,23 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 789,
+                  "line": 777,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "line": 790,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "line": 791,
                   "name": "embedder",
                   "passed": true,
                   "target": {
@@ -1891,7 +1908,7 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 795,
+                  "line": 797,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1922,15 +1939,8 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 775,
-                  "name": "Embedder",
-                  "target": {
-                    "file": "embedder.py"
-                  },
-                  "via": "_build_cli_index"
-                },
-                {
-                  "line": 788,
+                  "branch": "not hasattr(resolved_cfg, \"resolved_embedding_base_url\")",
+                  "line": 776,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1938,7 +1948,23 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 789,
+                  "line": 777,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "line": 790,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "line": 791,
                   "name": "embedder",
                   "passed": true,
                   "target": {
@@ -1947,7 +1973,7 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 795,
+                  "line": 797,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -1955,7 +1981,7 @@
                   "via": "_build_cli_index"
                 },
                 {
-                  "line": 886,
+                  "line": 888,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -1969,7 +1995,7 @@
                 },
                 {
                   "branch": "args.json",
-                  "line": 934,
+                  "line": 936,
                   "name": "_load_raw_schema",
                   "target": {
                     "file": "gateway.py"
@@ -1990,7 +2016,7 @@
             {
               "calls": [
                 {
-                  "line": 1002,
+                  "line": 1004,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2005,7 +2031,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1034,
+                  "line": 1036,
                   "name": "_escape_like",
                   "target": {
                     "file": "gateway.py"
@@ -2026,7 +2052,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1214,
+                  "line": 1216,
                   "name": "get_backends",
                   "target": {
                     "file": "gateway.py"
@@ -2041,7 +2067,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2065,7 +2091,7 @@
               "calls": [
                 {
                   "branch": "json_mode",
-                  "line": 1299,
+                  "line": 1300,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2081,7 +2107,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1312,
+                  "line": 1313,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -2099,16 +2125,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 775,
-                  "name": "Embedder",
-                  "target": {
-                    "file": "embedder.py"
-                  },
-                  "via": "_build_cli_index"
-                },
-                {
-                  "branch": "json_mode",
-                  "line": 788,
+                  "line": 776,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2117,7 +2134,25 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 789,
+                  "line": 777,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "branch": "json_mode",
+                  "line": 790,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "branch": "json_mode",
+                  "line": 791,
                   "name": "embedder",
                   "passed": true,
                   "target": {
@@ -2127,7 +2162,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 795,
+                  "line": 797,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2136,7 +2171,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1317,
+                  "line": 1318,
                   "name": "SyncManager",
                   "target": {
                     "file": "sync_manager.py"
@@ -2145,7 +2180,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1319,
+                  "line": 1320,
                   "name": "full_sync",
                   "receiver": "SyncManager",
                   "target": {
@@ -2155,7 +2190,7 @@
                 },
                 {
                   "branch": "json_mode",
-                  "line": 1321,
+                  "line": 1322,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -2178,7 +2213,7 @@
             {
               "calls": [
                 {
-                  "line": 1718,
+                  "line": 1719,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2193,7 +2228,7 @@
             {
               "calls": [
                 {
-                  "line": 1778,
+                  "line": 1779,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2208,7 +2243,7 @@
             {
               "calls": [
                 {
-                  "line": 1794,
+                  "line": 1795,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2223,7 +2258,7 @@
             {
               "calls": [
                 {
-                  "line": 1852,
+                  "line": 1853,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2237,7 +2272,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1794,
+                  "line": 1795,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2245,7 +2280,7 @@
                   "via": "_locate_example_config"
                 },
                 {
-                  "line": 1718,
+                  "line": 1719,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2267,7 +2302,7 @@
             {
               "calls": [
                 {
-                  "line": 2012,
+                  "line": 2013,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2295,7 +2330,7 @@
             {
               "calls": [
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2311,7 +2346,7 @@
             {
               "calls": [
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2349,7 +2384,7 @@
             {
               "calls": [
                 {
-                  "line": 2255,
+                  "line": 2256,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2370,7 +2405,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2316,
+                  "line": 2317,
                   "name": "main",
                   "target": {
                     "file": "ui.py"
@@ -2391,7 +2426,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2342,
+                  "line": 2343,
                   "name": "compass_status",
                   "target": {
                     "file": "gateway.py"
@@ -2404,7 +2439,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2255,
+                  "line": 2256,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2412,7 +2447,7 @@
                   "via": "_configured_embedding_provider"
                 },
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2441,7 +2476,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2444,
+                  "line": 2445,
                   "name": "compass_servers",
                   "target": {
                     "file": "gateway.py"
@@ -2449,7 +2484,7 @@
                 },
                 {
                   "branch": "not servers",
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2479,7 +2514,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2517,
+                  "line": 2518,
                   "name": "compass_categories",
                   "target": {
                     "file": "gateway.py"
@@ -2487,7 +2522,7 @@
                 },
                 {
                   "branch": "not cats",
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2517,7 +2552,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2562,
+                  "line": 2563,
                   "name": "compass_audit",
                   "target": {
                     "file": "gateway.py"
@@ -2530,7 +2565,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2559,7 +2594,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2648,
+                  "line": 2649,
                   "name": "compass_analytics",
                   "target": {
                     "file": "gateway.py"
@@ -2572,7 +2607,7 @@
                   "via": "_print_dim"
                 },
                 {
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2595,7 +2630,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2721,
+                  "line": 2722,
                   "name": "compass_chains",
                   "target": {
                     "file": "gateway.py"
@@ -2603,7 +2638,7 @@
                 },
                 {
                   "branch": "not chains",
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2738,7 +2773,7 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 2850,
+                  "line": 2851,
                   "name": "main",
                   "target": {
                     "file": "gateway.py"
@@ -2746,7 +2781,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1852,
+                  "line": 1853,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2755,7 +2790,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1794,
+                  "line": 1795,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2772,7 +2807,7 @@
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 1718,
+                  "line": 1719,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2810,7 +2845,7 @@
                       "via": "_ollama_reachable"
                     }
                   ],
-                  "line": 2012,
+                  "line": 2013,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2844,16 +2879,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 775,
-                  "name": "Embedder",
-                  "target": {
-                    "file": "embedder.py"
-                  },
-                  "via": "_build_cli_index"
-                },
-                {
-                  "branch": "args.command == \"search\"",
-                  "line": 788,
+                  "line": 776,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2862,7 +2888,25 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 789,
+                  "line": 777,
+                  "name": "Embedder",
+                  "target": {
+                    "file": "embedder.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "branch": "args.command == \"search\"",
+                  "line": 790,
+                  "name": "CompassIndex",
+                  "target": {
+                    "file": "indexer.py"
+                  },
+                  "via": "_build_cli_index"
+                },
+                {
+                  "branch": "args.command == \"search\"",
+                  "line": 791,
                   "name": "embedder",
                   "passed": true,
                   "target": {
@@ -2872,7 +2916,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 795,
+                  "line": 797,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -2881,7 +2925,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 886,
+                  "line": 888,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -2897,7 +2941,7 @@
                 },
                 {
                   "branch": "args.command == \"search\"",
-                  "line": 934,
+                  "line": 936,
                   "name": "_load_raw_schema",
                   "target": {
                     "file": "gateway.py"
@@ -2906,7 +2950,7 @@
                 },
                 {
                   "branch": "args.command == \"describe\"",
-                  "line": 1002,
+                  "line": 1004,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2916,7 +2960,7 @@
                 },
                 {
                   "branch": "args.command == \"describe\"",
-                  "line": 1034,
+                  "line": 1036,
                   "name": "_escape_like",
                   "target": {
                     "file": "gateway.py"
@@ -2942,7 +2986,7 @@
                       }
                     }
                   ],
-                  "line": 1214,
+                  "line": 1216,
                   "name": "get_backends",
                   "target": {
                     "file": "gateway.py"
@@ -2951,7 +2995,7 @@
                 },
                 {
                   "branch": "args.command == \"execute\"",
-                  "line": 2154,
+                  "line": 2155,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2970,7 +3014,7 @@
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 1299,
+                  "line": 1300,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2979,7 +3023,7 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1312,
+                  "line": 1313,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -2988,18 +3032,8 @@
                 },
                 {
                   "branch": "args.command == \"sync\"",
-                  "line": 1317,
+                  "line": 1318,
                   "name": "SyncManager",
-                  "target": {
-                    "file": "sync_manager.py"
-                  },
-                  "via": "_run"
-                },
-                {
-                  "branch": "args.command == \"sync\"",
-                  "line": 1319,
-                  "name": "full_sync",
-                  "receiver": "SyncManager",
                   "target": {
                     "file": "sync_manager.py"
                   },
@@ -3154,7 +3188,7 @@
               "line": 1450
             }
           ],
-          "hash": "261bd1d8923a9b04c5862afb68c9c5706dd73c191b550ad3d3faec8d4503f2cb",
+          "hash": "ac0a7527c40bfb20640a47ffbc1eb6643cb2bbb9ecfa827d148177f3bb812363",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -8679,7 +8713,7 @@
           "exports": [
             "multi_server_env"
           ],
-          "hash": "d18f4d565885aeddead8ec93a381c855c41fad6876fbea2bbceca30e2b4adfe7",
+          "hash": "7a499c32aecffaad7f311a50a21e43dc27409bf74855f115912ecf6927c8a140",
           "importOrder": [
             "cli.py",
             "gateway.py",
@@ -9617,10 +9651,6 @@
           "step": "Smoke run"
         }
       ],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
-      ],
       "uses": [
         "actions/checkout",
         "actions/configure-pages",
@@ -10054,10 +10084,6 @@
           "event": "workflow_dispatch"
         }
       ],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
-      ],
       "uses": [
         "actions/attest-build-provenance",
         "actions/checkout",
@@ -10272,10 +10298,6 @@
         {
           "event": "workflow_dispatch"
         }
-      ],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
       ],
       "uses": [
         "actions/attest-build-provenance",
@@ -10718,10 +10740,6 @@
           "event": "workflow_dispatch"
         }
       ],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
-      ],
       "uses": [
         "actions/attest-build-provenance",
         "actions/checkout",
@@ -10883,10 +10901,6 @@
       },
       "stages": [],
       "triggers": [],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
-      ],
       "uses": [],
       "usesWorkflowToken": false
     },
@@ -10929,10 +10943,6 @@
       },
       "stages": [],
       "triggers": [],
-      "untrackedLandings": [
-        "db/chains.hnsw",
-        "db/compass_analytics.db"
-      ],
       "uses": [],
       "usesWorkflowToken": false
     }
@@ -10953,8 +10963,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "1b08ac2d68df7fe4dc895c1f10a75d4e8f1a6802",
-    "tracked": 139
+    "commit": "c1e8a6f4d523b4489af6eb7d56d68f8894c227e1",
+    "tracked": 137
   },
   "landings": [
     {
@@ -11328,50 +11338,6 @@
       ],
       "target": "config.py",
       "writers": []
-    },
-    {
-      "readers": [
-        {
-          "by": "pyproject.toml",
-          "call": "configuration",
-          "confidence": "config"
-        }
-      ],
-      "target": "db",
-      "writers": []
-    },
-    {
-      "readers": [],
-      "target": "db/chains.hnsw",
-      "tracked": false,
-      "writers": [
-        {
-          "by": "chain_indexer.py",
-          "confidence": "ast"
-        }
-      ]
-    },
-    {
-      "readers": [],
-      "target": "db/compass_analytics.db",
-      "tracked": false,
-      "writers": [
-        {
-          "by": "chain_indexer.py",
-          "confidence": "ast"
-        },
-        {
-          "by": "config.py",
-          "confidence": "ast",
-          "unless": [
-            "main"
-          ]
-        },
-        {
-          "by": "sync_manager.py",
-          "confidence": "ast"
-        }
-      ]
     },
     {
       "readers": [
@@ -11914,16 +11880,7 @@
   "submodules": [],
   "symlinks": [],
   "testFiles": 37,
-  "unassigned": [
-    {
-      "hash": "b2cf49b0dace1a6aa4853f3acd90c394a590842345bd77e103d9b09d912dc356",
-      "path": "db/chains.backend"
-    },
-    {
-      "hash": "f7b856c054de7ccced087ad4f9413380ec494e40abc818b840aaad990ca3c5bc",
-      "path": "db/chains.dim"
-    }
-  ],
+  "unassigned": [],
   "unseen": [
     {
       "files": [

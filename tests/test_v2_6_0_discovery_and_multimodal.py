@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -28,7 +29,7 @@ import cli
 import gateway
 from backend_client_simple import SimpleBackendConnection
 from config import CompassConfig, HttpBackend, ImportBackend, StdioBackend
-from embedder import Embedder
+from embedder import Embedder, HashEmbeddingProvider
 from indexer import CompassIndex
 from sync_manager import SyncManager
 from tool_manifest import ToolDefinition
@@ -673,6 +674,6 @@ class TestCliPresetsAndServers:
         monkeypatch.setenv("TOOL_COMPASS_DATA_DIR", str(data_dir))
 
         idx = cli._build_cli_index()
-        assert idx.embedder.provider == "hash"
+        assert isinstance(idx.embedder._provider, HashEmbeddingProvider)
         vec = asyncio.run(idx.embedder.embed("scaffold a starter RPG dungeon"))
         assert len(vec) > 0

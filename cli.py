@@ -772,6 +772,8 @@ def _build_cli_index(cfg: Optional[Any] = None):
     from indexer import CompassIndex
 
     resolved_cfg = cfg if cfg is not None else load_config()
+    if not hasattr(resolved_cfg, "resolved_embedding_base_url"):
+        return CompassIndex()
     embedder = Embedder(
         base_url=resolved_cfg.resolved_embedding_base_url(),
         model=resolved_cfg.embedding_model,
@@ -1292,7 +1294,6 @@ def _cmd_sync(args: argparse.Namespace) -> int:
 
     from backend_client_simple import SimpleBackendManager as BackendManager
     from config import load_config
-    from indexer import CompassIndex
     from sync_manager import SyncManager
 
     async def _run() -> tuple[int, Optional[dict[str, Any]]]:

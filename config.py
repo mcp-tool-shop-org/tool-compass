@@ -870,7 +870,7 @@ class CompassConfig:
         """
         if self.embedding_base_url:
             return self.embedding_base_url
-        if self.embedding_provider != "ollama":
+        if self.embedding_provider not in ("ollama", "hash"):
             logger.warning(
                 "embedding_provider=%r but embedding_base_url is unset; "
                 "falling back to ollama_url=%r. Set embedding_base_url to the "
