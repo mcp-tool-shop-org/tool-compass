@@ -189,9 +189,7 @@ class CompassConfig:
     ollama_breaker_failure_threshold: int = 3
     ollama_breaker_open_seconds: float = 30.0
     ollama_retry_attempts: int = 3
-    ollama_retry_backoffs: List[float] = field(
-        default_factory=lambda: [0.5, 1.0, 2.0]
-    )
+    ollama_retry_backoffs: List[float] = field(default_factory=lambda: [0.5, 1.0, 2.0])
 
     # HNSW parameters (BE-B-008). Promoted from module-level constants in
     # indexer.py so operators can re-tune at scale without forking.
@@ -215,9 +213,18 @@ class CompassConfig:
         process refuses to start until the file is fixed or deleted.
         """
         try:
-            with open(path) as f:
+            # UTF-8-SIG handles both standard UTF-8 (with non-ASCII chars on
+            # Windows instead of cp1252) and Windows PowerShell UTF-8 BOMs
+            # (\xEF\xBB\xBF) without falsely moving valid configs to .bak.
+            with open(path, encoding="utf-8-sig") as f:
                 data = json.load(f)
-        except (json.JSONDecodeError, OSError, UnicodeDecodeError, ValueError, TypeError) as e:
+        except (
+            json.JSONDecodeError,
+            OSError,
+            UnicodeDecodeError,
+            ValueError,
+            TypeError,
+        ) as e:
             # BE-A-006: use a deterministic sentinel name (single .bak suffix)
             # so the backup count stays at 1 regardless of restart count. We
             # only stamp a timestamp if the .bak slot is already taken (to
@@ -412,9 +419,7 @@ class CompassConfig:
         # Hybrid search + exact-name boost (DISC-01/DISC-02) + analytics
         # retention (FEAT-04) + gateway auth token (OPS-1).
         config.hybrid_search = data.get("hybrid_search", config.hybrid_search)
-        config.exact_name_boost = data.get(
-            "exact_name_boost", config.exact_name_boost
-        )
+        config.exact_name_boost = data.get("exact_name_boost", config.exact_name_boost)
         config.exact_match_confidence = data.get(
             "exact_match_confidence", config.exact_match_confidence
         )
@@ -695,7 +700,9 @@ class CompassConfig:
                 self.gateway_auth_token = None
             else:
                 stripped_gw_token = self.gateway_auth_token.strip()
-                self.gateway_auth_token = stripped_gw_token if stripped_gw_token else None
+                self.gateway_auth_token = (
+                    stripped_gw_token if stripped_gw_token else None
+                )
 
         # INT-02 / FEAT-06: normalize per-backend timeout + tool-filter fields.
         self._validate_and_clamp_backends()
@@ -758,9 +765,7 @@ class CompassConfig:
                         )
                         dt = None
                     else:
-                        clamped = max(
-                            self._TIMEOUT_MIN, min(self._TIMEOUT_MAX, dt)
-                        )
+                        clamped = max(self._TIMEOUT_MIN, min(self._TIMEOUT_MAX, dt))
                         if clamped != dt:
                             logger.warning(
                                 f"Backend {name!r} default_timeout clamped from "
@@ -788,9 +793,7 @@ class CompassConfig:
                                 f"{value!r} is not numeric; dropping entry"
                             )
                             continue
-                        clamped = max(
-                            self._TIMEOUT_MIN, min(self._TIMEOUT_MAX, fval)
-                        )
+                        clamped = max(self._TIMEOUT_MIN, min(self._TIMEOUT_MAX, fval))
                         if clamped != fval:
                             logger.warning(
                                 f"Backend {name!r} tool_timeouts[{tool_name!r}] "

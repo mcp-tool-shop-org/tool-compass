@@ -46,47 +46,116 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 1,
+      "added": 2,
       "assigned": 0,
-      "changed": 20,
+      "changed": 12,
       "moved": 0,
-      "parts": 5,
+      "parts": 6,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "landing",
+        "sentence": "db/chains.hnsw is now written by chain_indexer.py.",
+        "subjects": [
+          "db/chains.hnsw",
+          "chain_indexer.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "db/compass_analytics.db is now written by chain_indexer.py, config.py and sync_manager.py.",
+        "subjects": [
+          "db/compass_analytics.db",
+          "chain_indexer.py",
+          "config.py",
+          "sync_manager.py"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "db/ is now read by pyproject.toml.",
+        "subjects": [
+          "db/",
+          "pyproject.toml"
+        ]
+      },
+      {
         "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `_load_raw_schema`, before `_escape_like`.",
+        "sentence": "In cli.py, `main` gained a step, `load_config`, before `Embedder`.",
         "subjects": [
           "cli.py"
         ]
       },
       {
         "kind": "sequence",
-        "sentence": "In cli.py, `main` lost a step, `main`.",
+        "sentence": "In cli.py, `main` gained a step, `Embedder`, before `CompassIndex`.",
         "subjects": [
           "cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In cli.py, `main` gained a step, `CompassIndex`, before `_lexical_search_fallback`.",
+        "subjects": [
+          "cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "And 4 more changes to the order of work.",
+        "subjects": []
+      },
+      {
+        "kind": "unassigned",
+        "sentence": "db/chains.backend is new and belongs to no part, so atlas check fails on it against the previous map.",
+        "subjects": [
+          "db/chains.backend"
+        ]
+      },
+      {
+        "kind": "unassigned",
+        "sentence": "db/chains.dim is new and belongs to no part, so atlas check fails on it against the previous map.",
+        "subjects": [
+          "db/chains.dim"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "1 file added and 20 changed content, across 5 parts.",
+        "sentence": "2 files added and 12 changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "446367480eefde8efc44929ee6ecf0d62d41bf4d",
-      "generatedAt": "2026-12-07T18:16:25.783Z"
+      "commit": "351ce51ae8e428e16de067d73e66349e87ea7318",
+      "generatedAt": "2026-12-13T16:46:09.984Z"
     },
     "unchanged": false
   },
-  "changesTogether": [],
+  "changesTogether": [
+    {
+      "a": "backend_client_simple.py",
+      "b": "gateway.py",
+      "either": 10,
+      "partLabels": [
+        "the repository root",
+        "the repository root"
+      ],
+      "parts": [
+        "root",
+        "root"
+      ],
+      "relation": "inside",
+      "shared": 5
+    }
+  ],
   "changesTogetherNote": [
-    "Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do."
+    "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
+    "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "351ce51ae8e428e16de067d73e66349e87ea7318",
+  "commit": "1b08ac2d68df7fe4dc895c1f10a75d4e8f1a6802",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
@@ -191,7 +260,8 @@
         "on a push to main touching 17 paths",
         "on a schedule (`0 9 * * 1`), Monday at 09:00 UTC",
         "or by hand"
-      ]
+      ],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     },
     {
       "checks": [],
@@ -251,7 +321,8 @@
         "when a tag matching `v*` is pushed",
         "when a release is published",
         "or by hand"
-      ]
+      ],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     },
     {
       "checks": [],
@@ -283,7 +354,8 @@
       "triggers": [
         "when a tag matching `v*` is pushed",
         "or by hand"
-      ]
+      ],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     },
     {
       "builds": [
@@ -318,7 +390,8 @@
         "when a release is published",
         "on a `workflow_call` event",
         "or by hand"
-      ]
+      ],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     },
     {
       "checks": [],
@@ -393,7 +466,8 @@
       "runsMore": 0,
       "sends": [],
       "stages": [],
-      "triggers": []
+      "triggers": [],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     },
     {
       "checks": [],
@@ -419,7 +493,8 @@
       "runsMore": 0,
       "sends": [],
       "stages": [],
-      "triggers": []
+      "triggers": [],
+      "untracked": "db/chains.hnsw and db/compass_analytics.db, which are not tracked"
     }
   ],
   "duplicates": [],
@@ -443,12 +518,14 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-13T16:46:09.984Z",
+  "generatedAt": "2026-12-13T21:29:59.833Z",
   "limits": [
     "11 writes and 4 reads use paths built at run time and are not named here.",
+    "4 writes go to places this repository does not track, so they are not listed as generated.",
     "5 writes and 37 reads go to a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in or a path its caller passes, not to this repository.",
     "There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.",
+    "2 files belong to no part: db/chains.backend and db/chains.dim.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -612,6 +689,7 @@
   "startBeside": [
     {
       "files": [
+        "embedder.py",
         "indexer.py",
         "backend_client_simple.py",
         "sync_manager.py"

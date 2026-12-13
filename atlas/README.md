@@ -1,16 +1,23 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-13 from commit 351ce51 by Atlas 1.28.0.
+Mapped at 2026-12-13 from commit 1b08ac2 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-07 (4463674)
+## What changed since 2026-12-13 (351ce51)
 
-- In cli.py, `main` gained a step, `_load_raw_schema`, before `_escape_like`.
-- In cli.py, `main` lost a step, `main`.
-- 1 file added and 20 changed content, across 5 parts.
+- db/chains.hnsw is now written by chain_indexer.py.
+- db/compass_analytics.db is now written by chain_indexer.py, config.py and sync_manager.py.
+- db/ is now read by pyproject.toml.
+- In cli.py, `main` gained a step, `load_config`, before `Embedder`.
+- In cli.py, `main` gained a step, `Embedder`, before `CompassIndex`.
+- In cli.py, `main` gained a step, `CompassIndex`, before `_lexical_search_fallback`.
+- And 4 more changes to the order of work.
+- db/chains.backend is new and belongs to no part, so atlas check fails on it against the previous map.
+- db/chains.dim is new and belongs to no part, so atlas check fails on it against the previous map.
+- 2 files added and 12 changed content, across 6 parts.
 
 ## What comes in
 
@@ -33,29 +40,30 @@ Mapped at 2026-12-13 from commit 351ce51 by Atlas 1.28.0.
    5. `main` returns early 1 more way.
    6. Inside ui.py, `main` does, in order: `load_config`, `embedder.py` (3 steps), `load_config` and `embedder.py` (3 steps).
 2. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
-3. It uploads coverage to Codecov.
-4. It runs the pre-commit hooks.
-5. It deploys the site on a push to main.
+3. It writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked.
+4. It uploads coverage to Codecov.
+5. It runs the pre-commit hooks.
+6. It deploys the site on a push to main.
 
 ## Who reads the results
 
-CI writes nothing this map can see.
+CI writes only to db/chains.hnsw and db/compass_analytics.db, which are not tracked.
 
 ## The other doors
 
-**Publish** runs cli.py, docker-entrypoint.sh, gateway.py and 1 more, packs LICENSE, README.md, _version.py and 16 more into an image, and publishes to PyPI and a container image.
+**Publish** runs cli.py, docker-entrypoint.sh, gateway.py and 1 more, packs LICENSE, README.md, _version.py and 16 more into an image, writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked, and publishes to PyPI and a container image.
 
-**Release** runs ui.py, publishes @mcptoolshop/tool-compass to npm, creates a GitHub release, and uploads artifacts/* to the release.
+**Release** runs ui.py, writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked, publishes @mcptoolshop/tool-compass to npm, creates a GitHub release, and uploads artifacts/* to the release.
 
-**Release Binaries** runs ui.py, creates a GitHub release, and builds cli.py into binaries for darwin-arm64, linux-x64 and win-x64 and uploads them to the release.
+**Release Binaries** runs ui.py, writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked, creates a GitHub release, and builds cli.py into binaries for darwin-arm64, linux-x64 and win-x64 and uploads them to the release.
 
 **OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
 **tool-compass** (a command people run, from npm/package.json) runs npm/bin/tool-compass.js.
 
-**tool-compass** (a command people run, from pyproject.toml) runs cli.py.
+**tool-compass** (a command people run, from pyproject.toml) runs cli.py and writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked.
 
-**tool-compass-ui** (a command people run) runs ui.py.
+**tool-compass-ui** (a command people run) runs ui.py and writes to db/chains.hnsw and db/compass_analytics.db, which are not tracked.
 
 ## What breaks what
 
@@ -66,9 +74,11 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-No two source files changed together often enough to name.
+- **backend_client_simple.py** and **gateway.py** changed together in 5 of 10 commits, inside the repository root.
 
-Window: 180 days; a pair counts from 3 shared commits, since 1 source file reaches 10 revisions; the floor rises to 10 when 25 do.
+Confidence is low: fewer than 25 source files reach 10 revisions in the window.
+
+Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do.
 
 ## What no test touches
 
@@ -99,14 +109,16 @@ People write .github/, requirements/ and site/. The data in assets/ and docs/ is
 
 Read those in order to follow one pull request end to end.
 
-Beside the path, cli.py also calls indexer.py, backend_client_simple.py and sync_manager.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
+Beside the path, cli.py also calls embedder.py, indexer.py, backend_client_simple.py and sync_manager.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
 
 ## What this map cannot see
 
 - 11 writes and 4 reads use paths built at run time and are not named here.
+- 4 writes go to places this repository does not track, so they are not listed as generated.
 - 5 writes and 37 reads go to a path their caller passes, not to this repository.
 - 1 read goes to the directory the command is run in or a path its caller passes, not to this repository.
 - There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.
+- 2 files belong to no part: db/chains.backend and db/chains.dim.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.
