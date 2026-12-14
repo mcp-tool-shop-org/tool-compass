@@ -22,7 +22,7 @@ Default config directories by platform:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Literal
+from typing import Any, Dict, List, Optional, Literal, Union
 from pathlib import Path
 import json
 import logging
@@ -107,6 +107,92 @@ class ImportBackend:
 BackendConfig = StdioBackend | HttpBackend | ImportBackend
 
 
+class CompassConfigError(ValueError):
+    """Shipcheck Tier-1 structured error contract (code, message, hint, retryable)."""
+
+    def __init__(
+        self, code: str, message: str, hint: str, retryable: bool = False
+    ) -> None:
+        super().__init__(f"[{code}] {message} (Hint: {hint})")
+        self.code = code
+        self.message = message
+        self.hint = hint
+        self.retryable = retryable
+
+
+def decode_config_bytes(
+    raw: bytes, source_label: str = "compass_config.json"
+) -> Dict[str, Any]:
+    """Decode config JSON across UTF-8, UTF-8 BOM, and Windows PowerShell UTF-16 LE/BE."""
+    if not raw or not raw.strip():
+        raise CompassConfigError(
+            "CONFIG_EMPTY",
+            f"Configuration source '{source_label}' is empty.",
+            "Regenerate with 'tool-compass init --preset full-studio' or verify your stdout pipe.",
+        )
+
+    try:
+        if raw.startswith(b"\xff\xfe"):
+            text = raw[2:].decode("utf-16-le")
+        elif raw.startswith(b"\xfe\xff"):
+            text = raw[2:].decode("utf-16-be")
+        elif raw.startswith(b"\xef\xbb\xbf"):
+            text = raw[3:].decode("utf-8")
+        elif b"\x00" in raw[:64]:
+            text = raw.decode("utf-16")
+        else:
+            text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CompassConfigError(
+            "CONFIG_INVALID_ENCODING",
+            f"Could not decode '{source_label}' ({exc.encoding}): {exc.reason}.",
+            "Save as UTF-8 or pipe through 'tool-compass init --from -'.",
+        ) from exc
+
+    text = text.replace("\x00", "").strip()
+    if not text:
+        raise CompassConfigError(
+            "CONFIG_EMPTY",
+            f"Configuration source '{source_label}' is empty.",
+            "Regenerate with 'tool-compass init --preset full-studio' or verify your stdout pipe.",
+        )
+
+    first_brace = text.find("{")
+    first_bracket = text.find("[")
+    if first_brace > 0 and (first_bracket == -1 or first_brace < first_bracket):
+        prefix_noise = text[:first_brace].strip()
+        raise CompassConfigError(
+            "CONFIG_NON_JSON_PREFIX",
+            f"Found non-JSON text before '{{' in '{source_label}': {prefix_noise[:80]!r}",
+            "Keep stderr separate from stdout (avoid '2>&1 >') or pipe directly to 'tool-compass init --from -'.",
+        )
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise CompassConfigError(
+            "CONFIG_INVALID_JSON",
+            f"Malformed JSON in '{source_label}' at line {exc.lineno}, col {exc.colno}: {exc.msg}",
+            "Run 'tool-compass doctor' or regenerate via 'tool-compass init --preset full-studio'.",
+        ) from exc
+
+    if not isinstance(data, dict):
+        raise CompassConfigError(
+            "CONFIG_ROOT_TYPE",
+            f"Expected JSON object at root of '{source_label}', got {type(data).__name__}.",
+            "Ensure top-level JSON defines 'backends'.",
+        )
+    return data
+
+
+def load_config_source(path_or_dash: Union[str, Path]) -> Dict[str, Any]:
+    """Load and decode a config dict from a filesystem path or '-' (stdin)."""
+    if str(path_or_dash) == "-":
+        return decode_config_bytes(sys.stdin.buffer.read(), source_label="<stdin>")
+    p = Path(path_or_dash).expanduser()
+    return decode_config_bytes(p.read_bytes(), source_label=str(p))
+
+
 @dataclass
 class CompassConfig:
     """Full Tool Compass configuration."""
@@ -173,6 +259,7 @@ class CompassConfig:
     # Sync settings
     sync_check_on_startup: bool = True
     sync_polling_interval: int = 300  # seconds, 0 = disabled
+    sync_concurrency: int = 4  # bounded parallel stdio backend connects (1..16)
 
     # Analytics settings
     analytics_enabled: bool = True
@@ -213,11 +300,10 @@ class CompassConfig:
         process refuses to start until the file is fixed or deleted.
         """
         try:
-            # UTF-8-SIG handles both standard UTF-8 (with non-ASCII chars on
-            # Windows instead of cp1252) and Windows PowerShell UTF-8 BOMs
-            # (\xEF\xBB\xBF) without falsely moving valid configs to .bak.
-            with open(path, encoding="utf-8-sig") as f:
-                data = json.load(f)
+            # Handles UTF-8, UTF-8 BOM (\xef\xbb\xbf), and Windows PowerShell 5.1
+            # UTF-16 LE/BE BOMs (\xff\xfe / \xfe\xff) without falsely moving valid
+            # redirected configs to .bak, while rejecting non-JSON stderr noise.
+            data = decode_config_bytes(path.read_bytes(), source_label=str(path))
         except (
             json.JSONDecodeError,
             OSError,
@@ -437,6 +523,7 @@ class CompassConfig:
         config.sync_polling_interval = data.get(
             "sync_polling_interval", config.sync_polling_interval
         )
+        config.sync_concurrency = data.get("sync_concurrency", config.sync_concurrency)
 
         # Analytics settings
         config.analytics_enabled = data.get(
@@ -525,6 +612,7 @@ class CompassConfig:
             ("exact_match_confidence", float),
             ("analytics_retention_days", int),
             ("compass_inline_schemas_top_n", int),
+            ("sync_concurrency", int),
         ):
             value = getattr(self, fname)
             try:
@@ -677,6 +765,14 @@ class CompassConfig:
                 f"{original} to {clamped}"
             )
             self.analytics_retention_days = clamped
+
+        if not 1 <= self.sync_concurrency <= 16:
+            original = self.sync_concurrency
+            clamped = max(1, min(16, int(self.sync_concurrency)))
+            logger.warning(
+                f"Config value sync_concurrency clamped from {original} to {clamped}"
+            )
+            self.sync_concurrency = clamped
 
         if not 0 <= self.compass_inline_schemas_top_n <= 10:
             original = self.compass_inline_schemas_top_n
@@ -947,6 +1043,7 @@ class CompassConfig:
             "compass_inline_schemas_top_n": self.compass_inline_schemas_top_n,
             "sync_check_on_startup": self.sync_check_on_startup,
             "sync_polling_interval": self.sync_polling_interval,
+            "sync_concurrency": self.sync_concurrency,
             "analytics_enabled": self.analytics_enabled,
             "hot_cache_size": self.hot_cache_size,
             "chain_indexing_enabled": self.chain_indexing_enabled,
@@ -955,6 +1052,96 @@ class CompassConfig:
             "ollama_breaker_failure_threshold": self.ollama_breaker_failure_threshold,
             "ollama_breaker_open_seconds": self.ollama_breaker_open_seconds,
             "ollama_retry_attempts": self.ollama_retry_attempts,
+            "ollama_retry_backoffs": list(self.ollama_retry_backoffs),
+            "hnsw_m": self.hnsw_m,
+            "hnsw_ef_construction": self.hnsw_ef_construction,
+            "hnsw_ef_search": self.hnsw_ef_search,
+        }
+
+    def to_public_dict(self) -> dict:
+        """Serialize configuration for `tool-compass init` scaffolding without
+        reading or persisting `embedding_api_key` or `gateway_auth_token`
+        (which operators supply via TOOL_COMPASS_EMBEDDING_API_KEY /
+        TOOL_COMPASS_GATEWAY_AUTH_TOKEN environment variables).
+        """
+        backends = {}
+        for name, backend in self.backends.items():
+            if isinstance(backend, StdioBackend):
+                backends[name] = {
+                    "type": "stdio",
+                    "command": backend.command,
+                    "args": list(backend.args),
+                    "env": dict(backend.env),
+                    "cwd": backend.cwd,
+                    "default_timeout": backend.default_timeout,
+                    "tool_timeouts": dict(backend.tool_timeouts),
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+            elif isinstance(backend, HttpBackend):
+                backends[name] = {
+                    "type": "http",
+                    "url": redact_url_credentials(backend.url),
+                    "headers": {},
+                    "timeout": backend.timeout,
+                    "default_timeout": backend.default_timeout,
+                    "tool_timeouts": dict(backend.tool_timeouts),
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+            elif isinstance(backend, ImportBackend):
+                backends[name] = {
+                    "type": "import",
+                    "module": backend.module,
+                    "server_var": backend.server_var,
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+
+        return {
+            "backends": backends,
+            "embedding_model": self.embedding_model,
+            "ollama_url": redact_url_credentials(self.ollama_url),
+            "embedding_provider": self.embedding_provider,
+            "embedding_base_url": (
+                redact_url_credentials(self.embedding_base_url)
+                if self.embedding_base_url
+                else None
+            ),
+            "embedding_api_key": None,
+            "embedding_query_prefix": self.embedding_query_prefix,
+            "embedding_document_prefix": self.embedding_document_prefix,
+            "index_dir": self.index_dir,
+            "auto_sync": self.auto_sync,
+            "default_top_k": self.default_top_k,
+            "min_confidence": self.min_confidence,
+            "hybrid_search": self.hybrid_search,
+            "exact_name_boost": self.exact_name_boost,
+            "exact_match_confidence": self.exact_match_confidence,
+            "analytics_retention_days": self.analytics_retention_days,
+            "gateway_auth_token": None,
+            "progressive_disclosure": self.progressive_disclosure,
+            "compass_inline_schemas_top_n": self.compass_inline_schemas_top_n,
+            "sync_check_on_startup": self.sync_check_on_startup,
+            "sync_polling_interval": self.sync_polling_interval,
+            "sync_concurrency": self.sync_concurrency,
+            "analytics_enabled": self.analytics_enabled,
+            "hot_cache_size": self.hot_cache_size,
+            "chain_indexing_enabled": self.chain_indexing_enabled,
+            "chain_detection_min_occurrences": self.chain_detection_min_occurrences,
+            "top_chains_cache_size": self.top_chains_cache_size,
+            "ollama_breaker_failure_threshold": self.ollama_breaker_failure_threshold,
+            "ollama_retry_attempts": self.ollama_retry_attempts,
+            "ollama_breaker_open_seconds": self.ollama_breaker_open_seconds,
             "ollama_retry_backoffs": list(self.ollama_retry_backoffs),
             "hnsw_m": self.hnsw_m,
             "hnsw_ef_construction": self.hnsw_ef_construction,

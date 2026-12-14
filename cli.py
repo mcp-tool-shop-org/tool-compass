@@ -519,6 +519,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--client",
         choices=(
             "claude-desktop",
+            "claude",
             "cursor",
             "vscode",
             "claude-code",
@@ -527,12 +528,14 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         default="all",
         help=(
-            "MCP client snippet to print: claude-desktop, cursor, vscode, "
+            "MCP client snippet to print: claude-desktop (or claude), cursor, vscode, "
             "claude-code, antigravity, or all (default all in text mode)."
         ),
     )
     p_init.add_argument(
         "--preset",
+        "--mode",
+        dest="preset",
         choices=(
             "jam-studio",
             "audiobook-studio",
@@ -543,10 +546,29 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         default=None,
         help=(
-            "Scaffold a curated multi-server preset (jam-studio, audiobook-studio, "
-            "creative-worlds, dev-bench, full-studio, or minimal) with server "
-            "descriptions, keywords, and tool timeouts."
+            "Scaffold a curated multi-server preset (--mode aliased for npm CLI parity: "
+            "jam-studio, audiobook-studio, creative-worlds, dev-bench, full-studio, or minimal)."
         ),
+    )
+    p_init.add_argument(
+        "--from",
+        dest="from_source",
+        default=None,
+        metavar="PATH_OR_DASH",
+        help="Import config JSON from a file or '-' (stdin pipe from upstream 'compass' CLIs).",
+    )
+    p_init.add_argument(
+        "--out",
+        "-o",
+        dest="out_path",
+        default=None,
+        metavar="FILE",
+        help="Write config JSON to FILE ('-' writes to stdout; omit for TOOL_COMPASS_CONFIG).",
+    )
+    p_init.add_argument(
+        "--stdout",
+        action="store_true",
+        help="Emit generated config JSON strictly to stdout without writing disk files.",
     )
     p_init.add_argument(
         "--list-presets",
@@ -555,12 +577,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_init.add_argument(
         "--embedder",
-        choices=("ollama", "npu", "openai-compatible", "hash"),
+        choices=("ollama", "npu", "openai-compatible", "openai", "hash"),
         default=None,
         help=(
             "Configure embedding backend: ollama (default localhost:11434), "
             "npu (Intel AI Boost npu-serve at 127.0.0.1:11491), "
-            "openai-compatible (/v1/embeddings), or hash (offline zero-daemon)."
+            "openai-compatible / openai (/v1/embeddings), or hash (offline zero-daemon)."
         ),
     )
 
@@ -1733,12 +1755,15 @@ def _apply_embedder_profile(
         cfg_dict["embedding_model"] = "nomic-embed-text"
     elif embedder_choice == "npu":
         # Intel AI Boost NPU via npu-serve (Ollama-compatible /api/embed on 11491).
+        # BGE v1.5 is asymmetric: prefix queries only, leave tool documents unprefixed.
         cfg_dict["embedding_provider"] = "ollama"
         cfg_dict["ollama_url"] = "http://127.0.0.1:11491"
         cfg_dict["embedding_model"] = "bge-base-en-v1.5"
-        cfg_dict["embedding_query_prefix"] = ""
+        cfg_dict["embedding_query_prefix"] = (
+            "Represent this sentence for searching relevant passages: "
+        )
         cfg_dict["embedding_document_prefix"] = ""
-    elif embedder_choice == "openai-compatible":
+    elif embedder_choice in ("openai-compatible", "openai"):
         cfg_dict["embedding_provider"] = "openai-compatible"
         cfg_dict["embedding_base_url"] = "http://127.0.0.1:1234"
         cfg_dict["embedding_model"] = "text-embedding-3-small"
@@ -1746,13 +1771,45 @@ def _apply_embedder_profile(
         cfg_dict["embedding_provider"] = "hash"
 
 
+def write_json_atomic_utf8(target: Path, serialized_json: str) -> None:
+    """Write clean UTF-8 (no BOM), using atomic temp+replace when overwriting."""
+    import tempfile
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    text = (
+        serialized_json if serialized_json.endswith("\n") else (serialized_json + "\n")
+    )
+    if not target.exists():
+        target.write_text(text, encoding="utf-8", newline="\n")
+        return
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(target.parent), prefix=".compass_", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(tmp_name, target)
+    except Exception:
+        if os.path.exists(tmp_name):
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+        raise
+
+
 def _build_preset_config_json(
     preset_name: str, embedder_choice: Optional[str] = None
 ) -> str:
     """Build a validated compass_config.json string for a named studio preset."""
-    from config import get_default_config
+    from config import CompassConfig
 
-    cfg_dict = get_default_config().to_dict()
+    cfg_dict = CompassConfig(
+        backends={},
+        ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+        auto_sync=True,
+        progressive_disclosure=True,
+    ).to_public_dict()
     spec = _STUDIO_PRESETS[preset_name]
     cfg_dict["backends"] = {
         srv: json.loads(json.dumps(_STUDIO_SERVER_CATALOG[srv]))
@@ -1801,18 +1858,16 @@ def _claude_desktop_snippet() -> str:
 
 
 def _minimal_config_json() -> str:
-    """Serialize a minimal-but-valid compass_config.json.
+    """Serialize a minimal-but-valid compass_config.json without env secrets."""
+    from config import CompassConfig
 
-    Fallback used only when the repo's ``compass_config.example.json`` cannot
-    be located (e.g. a wheel install that doesn't ship the example). Rather
-    than duplicate the full schema, we round-trip the in-code defaults through
-    ``CompassConfig.to_dict()`` so the written file always tracks the live
-    schema (including any new fields a sibling agent adds to the dataclass).
-    The empty ``backends: {}`` skeleton signals the user to fill it in.
-    """
-    from config import get_default_config
-
-    return json.dumps(get_default_config().to_dict(), indent=2)
+    cfg = CompassConfig(
+        backends={},
+        ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+        auto_sync=True,
+        progressive_disclosure=True,
+    )
+    return json.dumps(cfg.to_public_dict(), indent=2)
 
 
 def _locate_example_config() -> Optional[Path]:
@@ -1884,13 +1939,24 @@ def _cmd_init(args: argparse.Namespace) -> int:
             )
         return 0
 
-    from config import get_config_path
+    from config import (
+        CompassConfig,
+        CompassConfigError,
+        get_config_path,
+        load_config_source,
+    )
 
-    config_path = get_config_path()
+    from_source = getattr(args, "from_source", None)
+    out_arg = getattr(args, "out_path", None)
+    emit_stdout = bool(getattr(args, "stdout", False)) or (out_arg == "-")
 
-    # Refuse to clobber an existing config unless --force. Exit 1 (expected
-    # failure) with an actionable hint — never a silent overwrite.
-    existed = config_path.exists()
+    if out_arg and out_arg != "-":
+        config_path = Path(out_arg).expanduser()
+    else:
+        config_path = get_config_path()
+
+    # Refuse to clobber an existing disk config unless --force (not applicable for --stdout).
+    existed = False if emit_stdout else config_path.exists()
     if existed and not force:
         return _print_error(
             err_console,
@@ -1899,11 +1965,19 @@ def _cmd_init(args: argparse.Namespace) -> int:
             exit_code=1,
         )
 
-    # Resolve the content: preset if requested, else example file (preserving
-    # verbatim copy when no --embedder override is given), else minimal config.
-    example = _locate_example_config() if preset is None else None
+    # Resolve the content: --from (stdin/file), preset, example file, or minimal config.
+    example = (
+        _locate_example_config() if (preset is None and from_source is None) else None
+    )
     try:
-        if preset is not None:
+        if from_source is not None:
+            imported_raw = load_config_source(from_source)
+            validated_dict = CompassConfig.from_dict(imported_raw).to_public_dict()
+            if embedder_choice:
+                _apply_embedder_profile(validated_dict, embedder_choice)
+            content = json.dumps(validated_dict, indent=2, ensure_ascii=False)
+            source = "<stdin>" if str(from_source) == "-" else str(from_source)
+        elif preset is not None:
             content = _build_preset_config_json(preset, embedder_choice)
             source = f"preset:{preset}"
         elif example is not None:
@@ -1917,16 +1991,30 @@ def _cmd_init(args: argparse.Namespace) -> int:
             source = str(example)
         else:
             if embedder_choice:
-                from config import get_default_config
-
-                d = get_default_config().to_dict()
+                d = CompassConfig(
+                    backends={},
+                    ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+                    auto_sync=True,
+                    progressive_disclosure=True,
+                ).to_public_dict()
                 _apply_embedder_profile(d, embedder_choice)
                 content = json.dumps(d, indent=2)
             else:
                 content = _minimal_config_json()
             source = "built-in defaults"
-        config_path.parent.mkdir(parents=True, exist_ok=True)
-        config_path.write_text(content, encoding="utf-8")
+
+        if emit_stdout:
+            print(content)
+            return 0
+
+        write_json_atomic_utf8(config_path, content)
+    except CompassConfigError as e:
+        return _print_error(
+            err_console,
+            f"[{e.code}] {e.message}",
+            hint=e.hint,
+            exit_code=1,
+        )
     except OSError as e:
         return _print_error(
             err_console,
@@ -1936,7 +2024,8 @@ def _cmd_init(args: argparse.Namespace) -> int:
         )
 
     clients = _all_client_snippet_objs()
-    selected = getattr(args, "client", "all") or "all"
+    raw_selected = getattr(args, "client", "all") or "all"
+    selected = "claude-desktop" if raw_selected == "claude" else raw_selected
     if selected == "all":
         selected_ids = list(_MCP_CLIENT_IDS)
     else:

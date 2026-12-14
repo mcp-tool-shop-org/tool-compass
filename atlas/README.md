@@ -1,18 +1,20 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-14 from commit 22da525 by Atlas 1.28.0.
+Mapped at 2026-12-14 from commit 3198b63 by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
+9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-13 (c1e8a6f)
+## What changed since 2026-12-14 (e3e2e12)
 
-Nothing structural changed since 2026-12-13; 10 files changed content.
+- In cli.py, `main` gained a step, `CompassConfig`, before `get_default_config`.
+- In cli.py, `main` lost a step, `get_backends`.
+- 4 files changed content, across 2 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request to main; on a push to main touching 17 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 41 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 15 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
+1. **CI.** On a pull request to main; on a push to main touching 17 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 42 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 15 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
 2. **Publish.** When a tag matching `v*` is pushed; when a release is published; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 1 more; packs LICENSE, README.md, _version.py and 16 more into an image.
 3. **Release.** When a tag matching `v*` is pushed; or by hand. Runs ui.py.
 4. **Release Binaries.** When a release is published; on a `workflow_call` event; or by hand. Runs ui.py; builds cli.py.
@@ -64,8 +66,8 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-- **cli.py** and **config.py** changed together in 4 of 7 commits, inside the repository root.
-- **backend_client_simple.py** and **gateway.py** changed together in 5 of 10 commits, inside the repository root.
+- **backend_client_simple.py** and **gateway.py** changed together in 7 of 12 commits, inside the repository root.
+- **cli.py** and **config.py** changed together in 5 of 9 commits, inside the repository root.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
@@ -92,7 +94,7 @@ No two parts export a helper that looks alike.
 
 ## Hand-authored
 
-People write .github/, requirements/ and site/. The data in assets/ and docs/ is written by no code this map names; 11 writes with paths built at run time may land here.
+People write .github/, requirements/ and site/. The data in assets/ and docs/ is written by no code this map names; 10 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -100,12 +102,12 @@ People write .github/, requirements/ and site/. The data in assets/ and docs/ is
 
 Read those in order to follow one pull request end to end.
 
-Beside the path, cli.py also calls indexer.py, embedder.py, backend_client_simple.py and sync_manager.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
+Beside the path, cli.py also calls indexer.py and embedder.py. Beside the path, gateway.py also calls backend_client_simple.py, embedder.py and indexer.py.
 
 ## What this map cannot see
 
-- 11 writes and 4 reads use paths built at run time and are not named here.
-- 5 writes and 37 reads go to a path their caller passes, not to this repository.
+- 10 writes and 4 reads use paths built at run time and are not named here.
+- 7 writes and 38 reads go to a path their caller passes, not to this repository.
 - 1 read goes to the directory the command is run in or a path its caller passes, not to this repository.
 - There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.
 - Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window.

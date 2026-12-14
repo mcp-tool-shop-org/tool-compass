@@ -70,9 +70,7 @@ class SyncManager:
         without losing throughput.
         """
         if self._db is None:
-            self._db = sqlite3.connect(
-                str(ANALYTICS_DB_PATH), check_same_thread=False
-            )
+            self._db = sqlite3.connect(str(ANALYTICS_DB_PATH), check_same_thread=False)
             self._db.row_factory = sqlite3.Row
             try:
                 self._db.execute("PRAGMA busy_timeout = 5000")
@@ -253,9 +251,7 @@ class SyncManager:
         if not tools:
             if policy is None:
                 return hashlib.sha256(b"empty").hexdigest()[:32]
-            content = json.dumps(
-                {"tools": "empty", **policy}, sort_keys=True
-            )
+            content = json.dumps({"tools": "empty", **policy}, sort_keys=True)
             return hashlib.sha256(content.encode()).hexdigest()[:32]
 
         # Per-tool fingerprint: (qualified_name, description, canonical schema).
@@ -289,9 +285,7 @@ class SyncManager:
         if policy is None:
             content = json.dumps(fingerprints, sort_keys=True)
         else:
-            content = json.dumps(
-                {"tools": fingerprints, **policy}, sort_keys=True
-            )
+            content = json.dumps({"tools": fingerprints, **policy}, sort_keys=True)
         return hashlib.sha256(content.encode()).hexdigest()[:32]
 
     async def get_stored_hash(self, backend_name: str) -> Optional[str]:
@@ -340,25 +334,60 @@ class SyncManager:
         Returns dict of {backend: status} where status is 'synced', 'unchanged', or 'error'.
         """
         async with self._sync_lock:
-            results = {}
-            changed_backends = []
+            from config import HttpBackend
 
-            # Check each backend for changes
-            for backend_name in self.config.backends.keys():
+            names = list(self.config.backends.keys())
+            raw_conc = getattr(self.config, "sync_concurrency", 4)
+            max_conc = max(
+                1,
+                min(16, int(raw_conc) if isinstance(raw_conc, (int, float)) else 4),
+            )
+            sem = asyncio.Semaphore(max_conc)
+
+            outcome_map: Dict[str, str] = {}
+            changed_set: set = set()
+
+            async def _probe_one(bname: str) -> None:
+                async with sem:
+                    try:
+                        has_changes = await self.check_backend_changes(bname)
+                        if has_changes:
+                            changed_set.add(bname)
+                            outcome_map[bname] = "changed"
+                        else:
+                            outcome_map[bname] = "unchanged"
+                    except Exception as e:
+                        logger.error(f"Error checking backend {bname}: {e}")
+                        outcome_map[bname] = f"error: {str(e)[:50]}"
+                        self._mark_backend_error(bname, f"check failed: {e}")
+
+            stdio_names = [
+                n
+                for n in names
+                if not isinstance(self.config.backends.get(n), HttpBackend)
+            ]
+            http_names = [
+                n for n in names if isinstance(self.config.backends.get(n), HttpBackend)
+            ]
+
+            if stdio_names:
+                await asyncio.gather(*(_probe_one(n) for n in stdio_names))
+
+            for hname in http_names:
                 try:
-                    has_changes = await self.check_backend_changes(backend_name)
+                    has_changes = await self.check_backend_changes(hname)
                     if has_changes:
-                        changed_backends.append(backend_name)
-                        results[backend_name] = "changed"
+                        changed_set.add(hname)
+                        outcome_map[hname] = "changed"
                     else:
-                        results[backend_name] = "unchanged"
+                        outcome_map[hname] = "unchanged"
                 except Exception as e:
-                    logger.error(f"Error checking backend {backend_name}: {e}")
-                    results[backend_name] = f"error: {str(e)[:50]}"
-                    # DEG-02: persist the failure so get_sync_status surfaces
-                    # it — the docstring promised 'error' and it was never
-                    # written anywhere durable.
-                    self._mark_backend_error(backend_name, f"check failed: {e}")
+                    logger.error(f"Error checking backend {hname}: {e}")
+                    outcome_map[hname] = f"error: {str(e)[:50]}"
+                    self._mark_backend_error(hname, f"check failed: {e}")
+
+            results = {n: outcome_map.get(n, "unchanged") for n in names}
+            changed_backends = [n for n in names if n in changed_set]
 
             # If any backends changed, rebuild affected portions
             if changed_backends:
@@ -555,9 +584,7 @@ class SyncManager:
                     )
                 )
             except Exception as e:
-                logger.warning(
-                    f"Skipping malformed tool during schema conversion: {e}"
-                )
+                logger.warning(f"Skipping malformed tool during schema conversion: {e}")
                 continue
         return definitions
 
@@ -616,8 +643,7 @@ class SyncManager:
                 rows = cursor.fetchall()
         except Exception as e:
             logger.debug(
-                f"_load_indexed_definitions_for_backend({backend_name}) "
-                f"failed: {e}"
+                f"_load_indexed_definitions_for_backend({backend_name}) " f"failed: {e}"
             )
             return definitions
 
@@ -631,14 +657,10 @@ class SyncManager:
                     continue
                 if server != backend_name:
                     continue
-                params = self._parse_json_field(
-                    self._row_get(row, "parameters"), {}
-                )
+                params = self._parse_json_field(self._row_get(row, "parameters"), {})
                 if not isinstance(params, dict):
                     params = {}
-                examples = self._parse_json_field(
-                    self._row_get(row, "examples"), []
-                )
+                examples = self._parse_json_field(self._row_get(row, "examples"), [])
                 if not isinstance(examples, list):
                     examples = []
                 raw_schema = self._parse_json_field(
@@ -666,9 +688,7 @@ class SyncManager:
                 continue
         return definitions
 
-    def _carry_forward_unreachable(
-        self, backend_name: str, reason: str
-    ) -> List[Any]:
+    def _carry_forward_unreachable(self, backend_name: str, reason: str) -> List[Any]:
         """Keep last-known tools for an unreachable backend and invalidate hash.
 
         F-5ceaec1a: full replace + compaction both call this instead of
@@ -714,12 +734,8 @@ class SyncManager:
             try:
                 all_tools.extend(self._tool_infos_to_definitions(tools))
             except Exception as e:
-                logger.error(
-                    f"Tool conversion failed for backend {backend_name}: {e}"
-                )
-                self._mark_backend_error(
-                    backend_name, f"conversion failed: {e}"
-                )
+                logger.error(f"Tool conversion failed for backend {backend_name}: {e}")
+                self._mark_backend_error(backend_name, f"conversion failed: {e}")
                 continue
         return all_tools
 
@@ -753,12 +769,8 @@ class SyncManager:
             try:
                 definitions = self._tool_infos_to_definitions(tools)
             except Exception as e:
-                logger.error(
-                    f"Tool conversion failed for backend {backend_name}: {e}"
-                )
-                self._mark_backend_error(
-                    backend_name, f"conversion failed: {e}"
-                )
+                logger.error(f"Tool conversion failed for backend {backend_name}: {e}")
+                self._mark_backend_error(backend_name, f"conversion failed: {e}")
                 continue
 
             # Diff: old names in this backend vs. new names — anything
@@ -1060,9 +1072,7 @@ class SyncManager:
                     logger.error(
                         f"Tool conversion failed for backend {backend_name}: {e}"
                     )
-                    self._mark_backend_error(
-                        backend_name, f"conversion failed: {e}"
-                    )
+                    self._mark_backend_error(backend_name, f"conversion failed: {e}")
                     continue
 
                 # Diff this backend's old vs. new names.

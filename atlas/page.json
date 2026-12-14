@@ -48,30 +48,44 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 10,
+      "changed": 4,
       "moved": 0,
-      "parts": 4,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "sequence",
+        "sentence": "In cli.py, `main` gained a step, `CompassConfig`, before `get_default_config`.",
+        "subjects": [
+          "cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "In cli.py, `main` lost a step, `get_backends`.",
+        "subjects": [
+          "cli.py"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-13; 10 files changed content.",
+        "sentence": "4 files changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c1e8a6f4d523b4489af6eb7d56d68f8894c227e1",
-      "generatedAt": "2026-12-13T21:34:09.807Z"
+      "commit": "e3e2e12856389f800af509eab7d59f2e135e7029",
+      "generatedAt": "2026-12-14T01:41:38.464Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [
     {
-      "a": "cli.py",
-      "b": "config.py",
-      "either": 7,
+      "a": "backend_client_simple.py",
+      "b": "gateway.py",
+      "either": 12,
       "partLabels": [
         "the repository root",
         "the repository root"
@@ -81,12 +95,12 @@
         "root"
       ],
       "relation": "inside",
-      "shared": 4
+      "shared": 7
     },
     {
-      "a": "backend_client_simple.py",
-      "b": "gateway.py",
-      "either": 10,
+      "a": "cli.py",
+      "b": "config.py",
+      "either": 9,
       "partLabels": [
         "the repository root",
         "the repository root"
@@ -104,9 +118,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "22da525cd7adfc2e8373887a2e16c9976f33c216",
+  "commit": "3198b636ad37f0486e79954857a8cf213f94edfe",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
+  "derived": "9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
     {
       "checks": [
@@ -181,7 +195,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 35
+          "files": 36
         }
       ],
       "runs": [
@@ -197,7 +211,7 @@
         "tests/"
       ],
       "runsCount": 10,
-      "runsMore": 41,
+      "runsMore": 42,
       "sends": [
         "uploads coverage to Codecov",
         "runs the pre-commit hooks",
@@ -461,10 +475,10 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-14T00:21:15.146Z",
+  "generatedAt": "2026-12-14T01:53:25.885Z",
   "limits": [
-    "11 writes and 4 reads use paths built at run time and are not named here.",
-    "5 writes and 37 reads go to a path their caller passes, not to this repository.",
+    "10 writes and 4 reads use paths built at run time and are not named here.",
+    "7 writes and 38 reads go to a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in or a path its caller passes, not to this repository.",
     "There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
@@ -631,9 +645,7 @@
     {
       "files": [
         "indexer.py",
-        "embedder.py",
-        "backend_client_simple.py",
-        "sync_manager.py"
+        "embedder.py"
       ],
       "from": "cli.py"
     },
@@ -656,17 +668,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 37,
+  "testFiles": 38,
   "testedBy": {
     "npm": 1,
-    "root": 30,
+    "root": 31,
     "scripts": 1
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 3,
-  "unnamedWrites": 11,
+  "unnamedWrites": 10,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],
