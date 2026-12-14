@@ -723,3 +723,65 @@ class TestCloseConcurrency:
         stop.set()
 
         assert not errors, f"concurrent close/record raised: {errors[:5]}"
+
+
+class TestStateDirIsolation:
+    """Bug 5A: CompassAnalytics, ChainIndexer, and SyncManager honor TOOL_COMPASS_DB_PATH."""
+
+    @pytest.mark.asyncio
+    async def test_analytics_and_chain_indexer_honor_tool_compass_db_path(
+        self, tmp_path, monkeypatch, mock_embedder
+    ):
+        """Zero writes under module __file__/db when TOOL_COMPASS_DB_PATH is set."""
+        import analytics as analytics_mod
+        import chain_indexer as ci_mod
+        import sync_manager as sm_mod
+        from config import CompassConfig
+        from unittest.mock import Mock
+
+        isolated_dir = tmp_path / "isolated_state"
+        isolated_tools_db = isolated_dir / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(isolated_tools_db))
+
+        # Reset module singletons cleanly and restore after test
+        orig_an = analytics_mod._analytics_instance
+        orig_ci = ci_mod._chain_indexer_instance
+        orig_sm = sm_mod._sync_manager_instance
+        analytics_mod._analytics_instance = None
+        ci_mod._chain_indexer_instance = None
+        sm_mod._sync_manager_instance = None
+
+        an = None
+        ci = None
+        sm = None
+        try:
+            an = analytics_mod.get_analytics()
+            assert an.db_path == isolated_dir.resolve() / "compass_analytics.db"
+            await an.record_tool_call("jam:list_songs", success=True, latency_ms=5.0)
+            assert (isolated_dir / "compass_analytics.db").exists()
+
+            ci = ci_mod.get_chain_indexer(mock_embedder, an)
+            assert ci.index_path == isolated_dir.resolve() / "chains.hnsw"
+            assert ci.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+            await ci.add_chain(
+                name="jam_lookup",
+                tools=["jam:list_songs", "jam:play_song"],
+                description="List and play a song",
+            )
+            await ci.build_chain_index()
+            assert (isolated_dir / "chains.hnsw").exists()
+            assert (isolated_dir / "chains.dim").exists()
+            assert (isolated_dir / "chains.backend").exists()
+
+            sm = sm_mod.SyncManager(CompassConfig(), Mock(), Mock())
+            assert sm.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+        finally:
+            if sm is not None:
+                sm.close()
+            if ci is not None:
+                ci.close()
+            if an is not None:
+                an.close()
+            analytics_mod._analytics_instance = orig_an
+            ci_mod._chain_indexer_instance = orig_ci
+            sm_mod._sync_manager_instance = orig_sm

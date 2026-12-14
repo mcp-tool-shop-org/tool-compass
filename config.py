@@ -7,6 +7,8 @@ Environment Variables:
     TOOL_COMPASS_PYTHON: Path to Python executable (default: auto-detect from venv)
     TOOL_COMPASS_CONFIG: Path to config file (default: <user_config_dir>/compass_config.json)
     TOOL_COMPASS_DATA_DIR: Override user data directory (default: platform-specific)
+    TOOL_COMPASS_DB_PATH: Override SQLite tools.db path; compass.hnsw, compass_analytics.db,
+        and chains.hnsw resolve in its parent directory.
     TOOL_COMPASS_GATEWAY_AUTH_TOKEN: Bearer token for the HTTP transport (OPS-1).
         Overrides the config gateway_auth_token field; secret (never printed).
         Required off loopback unless TOOL_COMPASS_GATEWAY_ALLOW_NO_TOKEN=1 is set.
@@ -1410,6 +1412,74 @@ def get_config_path() -> Path:
     return get_user_config_dir() / "compass_config.json"
 
 
+def resolve_state_dir(cfg: Optional["CompassConfig"] = None) -> Path:
+    """Resolve the writable state directory for index and analytics files.
+
+    All four runtime state files (``tools.db``, ``compass.hnsw``,
+    ``compass_analytics.db``, ``chains.hnsw``) live together in this directory.
+
+    Precedence order:
+    1. ``TOOL_COMPASS_DB_PATH`` env var (if set & non-empty): its ``.parent``.
+    2. Explicit ``cfg.index_dir`` when ``cfg`` is supplied and ``cfg.index_dir``
+       is not the default ``"./db"`` (or is an absolute path): resolved directly
+       if absolute, else relative to ``get_base_path()``.
+    3. ``TOOL_COMPASS_DATA_DIR`` env var (if set & non-empty):
+       ``Path(env_dir).expanduser().resolve() / "db"``.
+    4. Default: if ``site-packages`` or ``dist-packages`` appears in
+       ``Path(__file__).resolve().parts``, NEVER write next to ``__file__`` —
+       return ``get_user_config_dir() / "db"``. Otherwise (git checkout)
+       preserve ``get_base_path() / "db"``.
+    """
+    env_db = (os.environ.get("TOOL_COMPASS_DB_PATH") or "").strip()
+    if env_db:
+        return Path(env_db).expanduser().resolve().parent
+
+    if cfg is not None:
+        raw_index_dir = getattr(cfg, "index_dir", None)
+        if isinstance(raw_index_dir, (str, Path)):
+            raw_str = str(raw_index_dir).strip()
+            if raw_str:
+                expanded = Path(raw_str).expanduser()
+                if expanded.is_absolute():
+                    return expanded.resolve()
+                normalized_rel = raw_str.replace("\\", "/").rstrip("/")
+                if normalized_rel not in ("./db", "db"):
+                    return (get_base_path() / expanded).resolve()
+
+    env_data = (os.environ.get("TOOL_COMPASS_DATA_DIR") or "").strip()
+    if env_data:
+        return Path(env_data).expanduser().resolve() / "db"
+
+    module_parts = {p.lower() for p in Path(__file__).resolve().parts}
+    if "site-packages" in module_parts or "dist-packages" in module_parts:
+        return (get_user_config_dir() / "db").resolve()
+
+    return (get_base_path() / "db").resolve()
+
+
+def resolve_tools_db_path(cfg: Optional["CompassConfig"] = None) -> Path:
+    """Resolve path to ``tools.db`` (honoring exact ``TOOL_COMPASS_DB_PATH``)."""
+    env_db = (os.environ.get("TOOL_COMPASS_DB_PATH") or "").strip()
+    if env_db:
+        return Path(env_db).expanduser().resolve()
+    return resolve_state_dir(cfg) / "tools.db"
+
+
+def resolve_hnsw_index_path(cfg: Optional["CompassConfig"] = None) -> Path:
+    """Resolve path to ``compass.hnsw``."""
+    return resolve_state_dir(cfg) / "compass.hnsw"
+
+
+def resolve_analytics_db_path(cfg: Optional["CompassConfig"] = None) -> Path:
+    """Resolve path to ``compass_analytics.db``."""
+    return resolve_state_dir(cfg) / "compass_analytics.db"
+
+
+def resolve_chain_index_path(cfg: Optional["CompassConfig"] = None) -> Path:
+    """Resolve path to ``chains.hnsw``."""
+    return resolve_state_dir(cfg) / "chains.hnsw"
+
+
 # Default config file location (for backward compatibility)
 CONFIG_PATH = get_config_path()
 
@@ -1589,9 +1659,7 @@ def doctor() -> dict:
     data_dir = get_user_config_dir()
     python_exe = get_python_executable()
 
-    index_path = Path(cfg.index_dir)
-    if not index_path.is_absolute():
-        index_path = (base_path / cfg.index_dir).resolve()
+    index_path = resolve_state_dir(cfg)
     index_exists = index_path.exists()
     index_size = (
         sum(p.stat().st_size for p in index_path.rglob("*") if p.is_file())
@@ -1599,10 +1667,9 @@ def doctor() -> dict:
         else (index_path.stat().st_size if index_exists else 0)
     )
 
-    # Analytics DB lives at <module_dir>/db/compass_analytics.db — matches
-    # analytics.ANALYTICS_DB_PATH. Resolve here without importing analytics
-    # to avoid dragging in sqlite3 at doctor-run time.
-    analytics_db_path = Path(__file__).parent / "db" / "compass_analytics.db"
+    # Resolve analytics DB via centralized state dir helper (never hardcoded
+    # under site-packages/db/ when installed as a wheel).
+    analytics_db_path = resolve_analytics_db_path(cfg)
     analytics_exists = analytics_db_path.exists()
     analytics_size = analytics_db_path.stat().st_size if analytics_exists else 0
     analytics_schema_version: Optional[int] = None

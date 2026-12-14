@@ -32,10 +32,13 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# Paths
+# Paths (module constants preserved for test monkeypatching)
 DB_DIR = Path(__file__).parent / "db"
 CHAIN_INDEX_PATH = DB_DIR / "chains.hnsw"
 ANALYTICS_DB_PATH = DB_DIR / "compass_analytics.db"
+_DEFAULT_DB_DIR = DB_DIR
+_DEFAULT_CHAIN_INDEX_PATH = CHAIN_INDEX_PATH
+_DEFAULT_ANALYTICS_DB_PATH = ANALYTICS_DB_PATH
 
 # HNSW settings for chains (smaller than main index)
 CHAIN_HNSW_M = 12
@@ -43,22 +46,58 @@ CHAIN_HNSW_EF_CONSTRUCTION = 100
 CHAIN_HNSW_EF_SEARCH = 30
 
 
-def _chain_index_dim_path() -> Path:
+def _resolve_chain_index_path(
+    index_path: Optional[Path] = None,
+    config: Optional[object] = None,
+) -> Path:
+    """Resolve chain HNSW path, honoring explicit arg and monkeypatched globals."""
+    if index_path is not None:
+        return Path(index_path)
+    if CHAIN_INDEX_PATH != _DEFAULT_CHAIN_INDEX_PATH:
+        return Path(CHAIN_INDEX_PATH)
+    if DB_DIR != _DEFAULT_DB_DIR:
+        return Path(DB_DIR) / "chains.hnsw"
+    from config import resolve_chain_index_path
+
+    return resolve_chain_index_path(config)
+
+
+def _resolve_chain_analytics_db_path(
+    analytics_db_path: Optional[Path] = None,
+    analytics: Optional["CompassAnalytics"] = None,
+    config: Optional[object] = None,
+) -> Path:
+    """Resolve chain analytics DB path, honoring explicit arg and monkeypatched globals."""
+    if analytics_db_path is not None:
+        return Path(analytics_db_path)
+    if ANALYTICS_DB_PATH != _DEFAULT_ANALYTICS_DB_PATH:
+        return Path(ANALYTICS_DB_PATH)
+    if analytics is not None:
+        an_path = getattr(analytics, "db_path", None)
+        if isinstance(an_path, (str, Path)):
+            return Path(an_path)
+    if DB_DIR != _DEFAULT_DB_DIR:
+        return Path(DB_DIR) / "compass_analytics.db"
+    from config import resolve_analytics_db_path
+
+    return resolve_analytics_db_path(config)
+
+
+def _chain_index_dim_path(index_path: Optional[Path] = None) -> Path:
     """Sidecar file recording the dim the chain HNSW index was built with.
 
-    Derived from the *current* module-level CHAIN_INDEX_PATH at call time so
-    tests that monkeypatch CHAIN_INDEX_PATH point the sidecar at the temp
-    index too. hnswlib's load_index silently reinterprets on-disk vectors at
-    the constructor dim (it does NOT raise on a dim mismatch), so .index.dim
-    is useless for post-load detection — we persist the build-time dim here
-    and compare it to EMBEDDING_DIM on load.
+    Derived from ``index_path`` when supplied, or the current module-level
+    ``CHAIN_INDEX_PATH`` at call time so tests that monkeypatch
+    ``CHAIN_INDEX_PATH`` point the sidecar at the temp index too.
     """
-    return Path(CHAIN_INDEX_PATH).with_suffix(".dim")
+    target = Path(index_path) if index_path is not None else Path(CHAIN_INDEX_PATH)
+    return target.with_suffix(".dim")
 
 
-def _chain_index_backend_path() -> Path:
+def _chain_index_backend_path(index_path: Optional[Path] = None) -> Path:
     """Sidecar recording the VectorStore backend the chain index was built with."""
-    return Path(CHAIN_INDEX_PATH).with_suffix(".backend")
+    target = Path(index_path) if index_path is not None else Path(CHAIN_INDEX_PATH)
+    return target.with_suffix(".backend")
 
 
 @dataclass
@@ -99,6 +138,9 @@ class ChainIndexer:
         analytics: Optional["CompassAnalytics"] = None,
         top_chains_cache_size: int = 5,
         vector_backend: Optional[str] = None,
+        index_path: Optional[Path] = None,
+        analytics_db_path: Optional[Path] = None,
+        config: Optional[object] = None,
     ):
         self.embedder = embedder
         self.analytics = analytics
@@ -108,13 +150,19 @@ class ChainIndexer:
         else:
             self.vector_backend = "hnswlib" if hnswlib is not None else "numpy"
 
+        self.index_path = _resolve_chain_index_path(index_path, config)
+        self.analytics_db_path = _resolve_chain_analytics_db_path(
+            analytics_db_path, analytics, config
+        )
+
         self.index = None
         self._chain_cache: List[ToolChain] = []
         self._id_to_chain: Dict[int, ToolChain] = {}
         self._db: Optional[sqlite3.Connection] = None
 
-        # Ensure db directory exists
-        DB_DIR.mkdir(parents=True, exist_ok=True)
+        # Ensure resolved state directories exist (never touch site-packages/db/)
+        self.index_path.parent.mkdir(parents=True, exist_ok=True)
+        self.analytics_db_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _embedding_dim(self) -> int:
         """Provider/embedder dim, falling back to the nomic 768 default."""
@@ -134,7 +182,7 @@ class ChainIndexer:
         """
         if self._db is None:
             self._db = sqlite3.connect(
-                str(ANALYTICS_DB_PATH), check_same_thread=False
+                str(self.analytics_db_path), check_same_thread=False
             )
             self._db.row_factory = sqlite3.Row
             try:
@@ -262,10 +310,10 @@ class ChainIndexer:
                 )
             new_index.add_items(embeddings_array, ids)
 
-        tmp_path = Path(str(CHAIN_INDEX_PATH) + ".tmp")
+        tmp_path = Path(str(self.index_path) + ".tmp")
         new_index.save_index(str(tmp_path))
         try:
-            os.replace(str(tmp_path), str(CHAIN_INDEX_PATH))
+            os.replace(str(tmp_path), str(self.index_path))
         except OSError:
             try:
                 tmp_path.unlink(missing_ok=True)
@@ -277,16 +325,18 @@ class ChainIndexer:
         # SC-004: persist the build-time embedding dim so a later load can
         # detect a model-dim change with an actionable message.
         try:
-            _chain_index_dim_path().write_text(str(dim), encoding="utf-8")
+            _chain_index_dim_path(self.index_path).write_text(
+                str(dim), encoding="utf-8"
+            )
         except OSError as e:
             logger.debug(f"failed to write chain index dim sidecar: {e}")
         try:
-            _chain_index_backend_path().write_text(
+            _chain_index_backend_path(self.index_path).write_text(
                 self.vector_backend, encoding="utf-8"
             )
         except OSError as e:
             logger.debug(f"failed to write chain index backend sidecar: {e}")
-        logger.info(f"Chain index saved to {CHAIN_INDEX_PATH}")
+        logger.info(f"Chain index saved to {self.index_path}")
 
         # Update cache
         await self.refresh_chain_cache()
@@ -298,7 +348,7 @@ class ChainIndexer:
         before this check existed) or unparseable, so a missing sidecar
         never blocks load — only a *known* mismatch does.
         """
-        dim_path = _chain_index_dim_path()
+        dim_path = _chain_index_dim_path(self.index_path)
         try:
             if not dim_path.exists():
                 return None
@@ -307,7 +357,7 @@ class ChainIndexer:
             return None
 
     def _read_persisted_index_backend(self) -> Optional[str]:
-        path = _chain_index_backend_path()
+        path = _chain_index_backend_path(self.index_path)
         try:
             if not path.exists():
                 return None
@@ -318,7 +368,7 @@ class ChainIndexer:
 
     async def load_chain_index(self) -> bool:
         """Load existing chain index from disk."""
-        if not CHAIN_INDEX_PATH.exists():
+        if not self.index_path.exists():
             return False
 
         try:
@@ -342,8 +392,8 @@ class ChainIndexer:
                     "the chain index via build_chain_index().",
                     persisted_dim,
                     expected_dim,
-                    CHAIN_INDEX_PATH,
-                    _chain_index_dim_path(),
+                    self.index_path,
+                    _chain_index_dim_path(self.index_path),
                 )
                 return False
 
@@ -358,8 +408,8 @@ class ChainIndexer:
                     "build_chain_index().",
                     persisted_backend,
                     self.vector_backend,
-                    CHAIN_INDEX_PATH,
-                    _chain_index_backend_path(),
+                    self.index_path,
+                    _chain_index_backend_path(self.index_path),
                 )
                 return False
 
@@ -368,7 +418,7 @@ class ChainIndexer:
             # restored chain index supports mark_deleted + replace_deleted on
             # add_chain's ON CONFLICT path after a restart.
             self.index.load_index(
-                str(CHAIN_INDEX_PATH), allow_replace_deleted=True
+                str(self.index_path), allow_replace_deleted=True
             )
             self.index.set_ef(CHAIN_HNSW_EF_SEARCH)
 
@@ -568,7 +618,7 @@ class ChainIndexer:
                 self.index.add_items(
                     embedding.reshape(1, -1).astype(np.float32), [chain_id]
                 )
-            self.index.save_index(str(CHAIN_INDEX_PATH))
+            self.index.save_index(str(self.index_path))
 
         logger.info(f"Added chain: {name} with {len(tools)} tools")
         return chain
@@ -695,16 +745,16 @@ class ChainIndexer:
             self._id_to_chain = {}
             self._chain_cache = []
             for path in (
-                Path(CHAIN_INDEX_PATH),
-                _chain_index_dim_path(),
-                _chain_index_backend_path(),
+                Path(self.index_path),
+                _chain_index_dim_path(self.index_path),
+                _chain_index_backend_path(self.index_path),
             ):
                 try:
                     path.unlink(missing_ok=True)
                 except OSError as e:
                     logger.debug("compact_index unlink %s: %s", path, e)
             logger.info("compact_index cleared empty chain catalog")
-            return {"chains_compacted": 0, "index_path": str(CHAIN_INDEX_PATH)}
+            return {"chains_compacted": 0, "index_path": str(self.index_path)}
 
         if self.index is None:
             logger.warning(
@@ -713,7 +763,7 @@ class ChainIndexer:
             return {
                 "chains_compacted": 0,
                 "reason": "no_index",
-                "index_path": str(CHAIN_INDEX_PATH),
+                "index_path": str(self.index_path),
             }
 
         dim = self._embedding_dim()
@@ -762,7 +812,7 @@ class ChainIndexer:
             return {
                 "chains_compacted": 0,
                 "reason": "no_cached_vectors",
-                "index_path": str(CHAIN_INDEX_PATH),
+                "index_path": str(self.index_path),
             }
 
         new_index = self._new_vector_store(dim)
@@ -775,10 +825,10 @@ class ChainIndexer:
         new_index.set_ef(CHAIN_HNSW_EF_SEARCH)
         if ids:
             new_index.add_items(np.stack(vectors).astype(np.float32), ids)
-        tmp_path = Path(str(CHAIN_INDEX_PATH) + ".tmp")
+        tmp_path = Path(str(self.index_path) + ".tmp")
         new_index.save_index(str(tmp_path))
         try:
-            os.replace(str(tmp_path), str(CHAIN_INDEX_PATH))
+            os.replace(str(tmp_path), str(self.index_path))
         except OSError:
             try:
                 tmp_path.unlink(missing_ok=True)
@@ -788,11 +838,13 @@ class ChainIndexer:
         self.index = new_index
         self._id_to_chain = id_to_chain
         try:
-            _chain_index_dim_path().write_text(str(dim), encoding="utf-8")
+            _chain_index_dim_path(self.index_path).write_text(
+                str(dim), encoding="utf-8"
+            )
         except OSError as e:
             logger.debug("failed to write chain index dim sidecar: %s", e)
         try:
-            _chain_index_backend_path().write_text(
+            _chain_index_backend_path(self.index_path).write_text(
                 self.vector_backend, encoding="utf-8"
             )
         except OSError as e:
@@ -805,7 +857,7 @@ class ChainIndexer:
         return {
             "chains_compacted": len(ids),
             "skipped": skipped,
-            "index_path": str(CHAIN_INDEX_PATH),
+            "index_path": str(self.index_path),
         }
 
     def close(self):
@@ -820,10 +872,29 @@ _chain_indexer_instance: Optional[ChainIndexer] = None
 
 
 def get_chain_indexer(
-    embedder: "Embedder", analytics: Optional["CompassAnalytics"] = None
+    embedder: "Embedder",
+    analytics: Optional["CompassAnalytics"] = None,
+    *,
+    index_path: Optional[Path] = None,
+    analytics_db_path: Optional[Path] = None,
+    config: Optional[object] = None,
 ) -> ChainIndexer:
     """Get or create the chain indexer singleton."""
     global _chain_indexer_instance
-    if _chain_indexer_instance is None:
-        _chain_indexer_instance = ChainIndexer(embedder, analytics)
+    target_index_path = _resolve_chain_index_path(index_path, config)
+    target_analytics_path = _resolve_chain_analytics_db_path(
+        analytics_db_path, analytics, config
+    )
+    if (
+        _chain_indexer_instance is None
+        or _chain_indexer_instance.index_path != target_index_path
+        or _chain_indexer_instance.analytics_db_path != target_analytics_path
+    ):
+        _chain_indexer_instance = ChainIndexer(
+            embedder,
+            analytics,
+            index_path=target_index_path,
+            analytics_db_path=target_analytics_path,
+            config=config,
+        )
     return _chain_indexer_instance

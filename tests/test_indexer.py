@@ -831,3 +831,44 @@ class TestRawSchemaColumnFEAT01:
         assert "raw_schema" in columns
 
         index.db.close()
+
+
+class TestInitEmptyAndStateDir:
+    """Bugs 5A & 5B: CompassIndex.init_empty() and TOOL_COMPASS_DB_PATH resolution."""
+
+    @pytest.mark.asyncio
+    async def test_init_empty_creates_zero_tool_index_without_embedding(
+        self, tmp_path, monkeypatch
+    ):
+        """init_empty() creates schema + empty VectorStore with 0 embedder calls."""
+        from unittest.mock import AsyncMock, Mock
+
+        embedder = Mock()
+        embedder.embedding_dim = EMBEDDING_DIM
+        embedder.embed = AsyncMock(side_effect=AssertionError("must not embed"))
+        embedder.embed_batch = AsyncMock(side_effect=AssertionError("must not embed"))
+        embedder.close = AsyncMock()
+
+        db_path = tmp_path / "cold_state" / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(db_path))
+
+        index = CompassIndex(embedder=embedder, vector_backend="numpy")
+        assert index.db_path == db_path.resolve()
+        assert index.index_path == db_path.resolve().parent / "compass.hnsw"
+
+        result = index.init_empty()
+        assert result["tools_indexed"] == 0
+        assert db_path.exists()
+        assert (db_path.parent / "compass.hnsw").exists()
+        row = index.db.execute("SELECT COUNT(*) AS c FROM tools").fetchone()
+        assert row["c"] == 0
+        embedder.embed.assert_not_called()
+        embedder.embed_batch.assert_not_called()
+
+        await index.close()
+
+        # Reloading an empty index succeeds cleanly with 0 tools
+        reloaded = CompassIndex(embedder=embedder, vector_backend="numpy")
+        assert reloaded.load_index() is True
+        assert len(reloaded._id_to_name) == 0
+        await reloaded.close()

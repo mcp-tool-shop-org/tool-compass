@@ -1708,3 +1708,493 @@ class TestExecuteBackendConnection:
 
         # connect_backend should not have been called since already connected
         assert not mock_manager.connect_backend.called
+
+
+# =============================================================================
+# v2.6.4 Regressions: Bug 5B (No bridge:* Seeding + Self-Heal) & Bug 6 (Ranking)
+# =============================================================================
+
+
+class TestColdStartZeroBridgeSeedingAndSelfHeal:
+    """Bug 5B: Configured backends must never seed 78 static bridge:* demo tools
+    and polluted DBs must self-heal by pruning unconfigured namespaces."""
+
+    @pytest.mark.asyncio
+    async def test_cold_start_configured_backends_turn1_zero_bridge_tools(
+        self, tmp_path, monkeypatch
+    ):
+        """Cold DB + configured backend + auto_sync=True sees exact configured tools on Turn 1."""
+        import gateway
+        import sync_manager as sm_mod
+        from backend_client_simple import ToolInfo
+        from config import CompassConfig, StdioBackend
+
+        db_path = tmp_path / "cold_gw" / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(db_path))
+
+        cfg = CompassConfig(
+            backends={
+                "jam": StdioBackend(
+                    command="npx",
+                    category="audio",
+                    description="AI Jam Sessions built-in song library and MIDI synthesis.",
+                    keywords=["jam", "song", "songs", "midi", "music", "library"],
+                )
+            },
+            embedding_provider="hash",
+            auto_sync=True,
+            sync_check_on_startup=True,
+            hybrid_search=True,
+            analytics_enabled=False,
+            chain_indexing_enabled=False,
+        )
+
+        jam_tools = [
+            ToolInfo(
+                name="list_songs",
+                qualified_name="jam:list_songs",
+                description="List available songs.",
+                server="jam",
+                input_schema={"type": "object", "properties": {}},
+            ),
+            ToolInfo(
+                name="play_song",
+                qualified_name="jam:play_song",
+                description="Play a MIDI song from the built-in song library.",
+                server="jam",
+                input_schema={"type": "object", "properties": {"song_id": {"type": "string"}}},
+            ),
+            ToolInfo(
+                name="song_info",
+                qualified_name="jam:song_info",
+                description="Show metadata for a song in the built-in song library.",
+                server="jam",
+                input_schema={"type": "object", "properties": {"song_id": {"type": "string"}}},
+            ),
+            ToolInfo(
+                name="registry_stats",
+                qualified_name="jam:registry_stats",
+                description="Return song library registry statistics.",
+                server="jam",
+                input_schema={"type": "object", "properties": {}},
+            ),
+        ]
+
+        mock_mgr = Mock()
+        mock_mgr.config = cfg
+        mock_mgr.is_backend_connected = Mock(return_value=True)
+        mock_mgr.connect_backend = AsyncMock(return_value=True)
+        mock_mgr.get_backend_tools = Mock(return_value=jam_tools)
+        mock_mgr.get_tool_schema = Mock(return_value=None)
+
+        orig_sm = sm_mod._sync_manager_instance
+        sm_mod._sync_manager_instance = None
+        gateway._config = cfg
+        gateway._compass_index = None
+        gateway._backend_manager = mock_mgr
+        gateway._sync_manager = None
+        gateway._startup_sync_done = False
+
+        try:
+            res = await gateway.compass(
+                intent="list all ready redistributable songs in the built-in song library",
+                top_k=4,
+                min_confidence=0.3,
+            )
+            assert res["total_indexed"] == 4
+            assert gateway._compass_index is not None
+            rows = gateway._compass_index.db.execute(
+                "SELECT name, server FROM tools"
+            ).fetchall()
+            servers = {r["server"] for r in rows}
+            assert servers == {"jam"}
+            assert not any(r["name"].startswith("bridge:") for r in rows)
+            assert res["matches"][0]["tool"] == "jam:list_songs"
+        finally:
+            if gateway._sync_manager is not None:
+                gateway._sync_manager.close()
+            if gateway._compass_index is not None:
+                await gateway._compass_index.close()
+            sm_mod._sync_manager_instance = orig_sm
+
+    @pytest.mark.asyncio
+    async def test_cold_start_auto_sync_false_does_not_seed_bridge_manifest(
+        self, tmp_path, monkeypatch
+    ):
+        """With backends configured and auto_sync=False, get_index() creates an empty 0-tool DB."""
+        import gateway
+        from config import CompassConfig, StdioBackend
+
+        db_path = tmp_path / "cold_nosync" / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(db_path))
+
+        cfg = CompassConfig(
+            backends={"jam": StdioBackend(command="npx")},
+            embedding_provider="hash",
+            auto_sync=False,
+        )
+        gateway._config = cfg
+        gateway._compass_index = None
+
+        try:
+            idx = await gateway.get_index()
+            count = idx.db.execute("SELECT COUNT(*) AS c FROM tools").fetchone()["c"]
+            assert count == 0
+        finally:
+            if gateway._compass_index is not None:
+                await gateway._compass_index.close()
+
+    @pytest.mark.asyncio
+    async def test_cold_start_zero_backends_demo_mode_still_seeds_manifest(
+        self, tmp_path, monkeypatch
+    ):
+        """Zero-backend demo mode (len(cfg.backends) == 0) keeps static manifest seeding."""
+        import gateway
+        from config import CompassConfig
+
+        db_path = tmp_path / "cold_demo" / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(db_path))
+
+        cfg = CompassConfig(
+            backends={},
+            embedding_provider="hash",
+            auto_sync=False,
+        )
+        gateway._config = cfg
+        gateway._compass_index = None
+
+        try:
+            idx = await gateway.get_index()
+            count = idx.db.execute("SELECT COUNT(*) AS c FROM tools").fetchone()["c"]
+            assert count > 0
+            servers = {
+                r["server"]
+                for r in idx.db.execute("SELECT DISTINCT server FROM tools").fetchall()
+            }
+            assert "bridge" in servers
+        finally:
+            if gateway._compass_index is not None:
+                await gateway._compass_index.close()
+
+    @pytest.mark.asyncio
+    async def test_sync_if_needed_prunes_preseeded_bridge_rows(
+        self, tmp_path, monkeypatch
+    ):
+        """Pre-seeded bridge:* demo rows are auto-pruned when real backends are configured."""
+        from backend_client_simple import ToolInfo
+        from config import CompassConfig, StdioBackend
+        from embedder import Embedder
+        from indexer import CompassIndex
+        from sync_manager import SyncManager
+        from tool_manifest import get_all_tools
+
+        db_path = tmp_path / "polluted" / "tools.db"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(db_path))
+
+        cfg = CompassConfig(
+            backends={
+                "jam": StdioBackend(
+                    command="npx",
+                    category="audio",
+                    description="AI Jam Sessions",
+                    keywords=["jam", "song"],
+                )
+            },
+            embedding_provider="hash",
+        )
+
+        idx = CompassIndex(
+            index_path=tmp_path / "polluted" / "compass.hnsw",
+            db_path=db_path,
+            embedder=Embedder(provider="hash"),
+            vector_backend="numpy",
+        )
+        # Simulate a legacy polluted DB seeded with all 78 static bridge:* tools
+        await idx.build_index(get_all_tools(), use_cache=False)
+        pre_servers = {
+            r["server"]
+            for r in idx.db.execute("SELECT DISTINCT server FROM tools").fetchall()
+        }
+        assert "bridge" in pre_servers
+
+        jam_tools = [
+            ToolInfo(
+                name="list_songs",
+                qualified_name="jam:list_songs",
+                description="List available songs.",
+                server="jam",
+                input_schema={"type": "object", "properties": {}},
+            ),
+            ToolInfo(
+                name="play_song",
+                qualified_name="jam:play_song",
+                description="Play a song.",
+                server="jam",
+                input_schema={"type": "object", "properties": {}},
+            ),
+        ]
+        mgr = Mock()
+        mgr.is_backend_connected = Mock(return_value=True)
+        mgr.connect_backend = AsyncMock(return_value=True)
+        mgr.get_backend_tools = Mock(return_value=jam_tools)
+
+        sm = SyncManager(cfg, idx, mgr)
+        try:
+            # Even if jam's hash already matched in backend_sync_state, bridge:* must be pruned!
+            stored_hash = sm._compute_tool_hash(jam_tools, "jam")
+            db = sm._get_db()
+            db.execute(
+                "INSERT OR REPLACE INTO backend_sync_state "
+                "(backend_name, tool_count, tool_hash, sync_status) VALUES (?, ?, ?, ?)",
+                ("jam", len(jam_tools), stored_hash, "synced"),
+            )
+            db.commit()
+
+            results = await sm.sync_if_needed()
+            assert results["jam"] == "synced"
+
+            rows = idx.db.execute("SELECT name, server FROM tools").fetchall()
+            assert {r["name"] for r in rows} == {"jam:list_songs", "jam:play_song"}
+            assert not any(r["server"] == "bridge" for r in rows)
+        finally:
+            sm.close()
+            await idx.close()
+
+
+class TestEnumerationRankingAndFusedConfidence:
+    """Bug 6: Short-verb enumeration ranking & continuous 3-decimal fused confidence."""
+
+    @pytest.mark.parametrize("enriched_desc", [False, True])
+    @pytest.mark.asyncio
+    async def test_list_songs_ranks_first_with_differentiated_3_decimal_confidence(
+        self, tmp_path, enriched_desc
+    ):
+        """jam:list_songs ranks #1 under hash embedder for both terse & enriched descriptions,
+        and #1..#4 return distinct 3-decimal confidence scores instead of flat 0.5."""
+        import gateway
+        from config import CompassConfig, StdioBackend
+        from embedder import Embedder
+        from indexer import CompassIndex
+        from tool_manifest import ToolDefinition
+
+        # Verify expanded _META_QUERY_TOKENS
+        for verb in ("browse", "catalog", "show", "inspect", "enumerate"):
+            assert verb in gateway._META_QUERY_TOKENS
+
+        cfg = CompassConfig(
+            backends={
+                "jam": StdioBackend(
+                    command="npx",
+                    category="audio",
+                    description=(
+                        "AI Jam Sessions: built-in song library, MIDI playback, "
+                        "piano and guitar practice synthesis."
+                    ),
+                    keywords=["jam", "music", "song", "songs", "midi", "library"],
+                ),
+                "voice": StdioBackend(
+                    command="npx",
+                    category="audio",
+                    description="Local neural TTS voice soundboard.",
+                    keywords=["voice", "tts", "speech", "speak"],
+                ),
+            },
+            embedding_provider="hash",
+            hybrid_search=True,
+            auto_sync=False,
+            analytics_enabled=False,
+            chain_indexing_enabled=False,
+        )
+
+        list_desc = (
+            "List ready redistributable songs in the built-in song library."
+            if enriched_desc
+            else "List available songs."
+        )
+        tools = [
+            ToolDefinition(
+                name="jam:list_songs",
+                description=list_desc,
+                category="audio",
+                server="jam",
+                parameters={"genre": "string"},
+            ),
+            ToolDefinition(
+                name="jam:play_song",
+                description=(
+                    "Play a ready redistributable MIDI song from the built-in song library "
+                    "with piano, guitar, or ensemble backing tracks."
+                ),
+                category="audio",
+                server="jam",
+                parameters={"song_id": "string"},
+                raw_schema={
+                    "type": "object",
+                    "properties": {
+                        "song_id": {
+                            "type": "string",
+                            "description": "Ready song ID from the built-in song library.",
+                        }
+                    },
+                },
+            ),
+            ToolDefinition(
+                name="jam:song_info",
+                description=(
+                    "Inspect chord progression, tempo, and readiness metadata for a "
+                    "redistributable song in the built-in song library."
+                ),
+                category="audio",
+                server="jam",
+                parameters={"song_id": "string"},
+            ),
+            ToolDefinition(
+                name="jam:registry_stats",
+                description=(
+                    "Return aggregate counts of ready and redistributable songs across "
+                    "the built-in song library."
+                ),
+                category="audio",
+                server="jam",
+            ),
+            ToolDefinition(
+                name="voice:voice_speak",
+                description="Synthesize speech audio with neural TTS.",
+                category="audio",
+                server="voice",
+            ),
+        ]
+        for i in range(12):
+            tools.append(
+                ToolDefinition(
+                    name=f"jam:practice_helper_{i:02d}",
+                    description=f"Audio practice mixer helper {i} for songs.",
+                    category="audio",
+                    server="jam",
+                )
+            )
+
+        idx = CompassIndex(
+            index_path=tmp_path / f"jam_{enriched_desc}.hnsw",
+            db_path=tmp_path / f"jam_{enriched_desc}.db",
+            embedder=Embedder(provider="hash"),
+            vector_backend="numpy",
+        )
+        await idx.build_index(tools, use_cache=False)
+
+        gateway._compass_index = idx
+        gateway._config = cfg
+        gateway._startup_sync_done = True
+        mgr = Mock()
+        mgr.config = cfg
+        mgr.is_backend_connected = Mock(return_value=True)
+        mgr.get_tool_schema = Mock(return_value=None)
+        gateway._backend_manager = mgr
+
+        try:
+            res = await gateway.compass(
+                intent="list all ready redistributable songs in the built-in song library",
+                top_k=4,
+                min_confidence=0.3,
+            )
+            matches = res["matches"]
+            assert len(matches) == 4
+            assert matches[0]["tool"] == "jam:list_songs"
+
+            confs = [m["confidence"] for m in matches]
+            # Smooth, monotonically non-increasing 3-decimal scores in [0.30, 0.95]
+            assert all(0.30 <= c <= 0.95 for c in confs)
+            assert confs == sorted(confs, reverse=True)
+            assert len(set(confs)) == len(confs), f"Expected distinct confidences, got {confs}"
+            assert not all(c == 0.5 for c in confs)
+            assert confs[0] > confs[1]
+
+            # Exact name boost must still pin at config.exact_match_confidence (1.0)
+            exact_res = await gateway.compass(
+                intent="jam:list_songs",
+                top_k=3,
+                min_confidence=0.3,
+            )
+            assert exact_res["matches"][0]["tool"] == "jam:list_songs"
+            assert exact_res["matches"][0]["confidence"] == 1.0
+        finally:
+            await idx.close()
+
+    def test_neural_semantic_confidence_preserved_while_lexical_rescue_differentiated(
+        self,
+    ):
+        """Real neural semantic confidence is preserved; lexically-rescued matches get smooth 3-decimal scores."""
+        import gateway
+        from config import CompassConfig, StdioBackend
+
+        cfg = CompassConfig(
+            backends={
+                "jam": StdioBackend(command="npx", keywords=["jam", "song", "library"]),
+                "voice": StdioBackend(command="npx", keywords=["voice", "tts"]),
+            },
+            embedding_provider="openai-compatible",
+        )
+        semantic = [
+            {
+                "tool": "jam:play_song",
+                "description": "Play a song.",
+                "server": "jam",
+                "category": "audio",
+                "confidence": 0.842,
+            }
+        ]
+        lexical = [
+            {
+                "tool": "jam:list_songs",
+                "description": "List available songs.",
+                "server": "jam",
+                "category": "audio",
+                "confidence": 0.5,
+                "_bm25f": 62.0,
+                "_z1_ordered": True,
+                "_z1_leading": True,
+            },
+            {
+                "tool": "jam:song_info",
+                "description": "Song info.",
+                "server": "jam",
+                "category": "audio",
+                "confidence": 0.5,
+                "_bm25f": 30.0,
+            },
+            {
+                "tool": "jam:registry_stats",
+                "description": "Registry stats.",
+                "server": "jam",
+                "category": "audio",
+                "confidence": 0.5,
+                "_bm25f": 18.0,
+            },
+        ]
+
+        fused = gateway._hierarchical_rrf_fuse(
+            index=None,
+            config=cfg,
+            intent="list all ready redistributable songs in the built-in song library",
+            semantic=semantic,
+            lexical=lexical,
+            top_k=4,
+            min_confidence=0.3,
+        )
+        by_tool = {m["tool"]: m for m in fused}
+        # Neural semantic confidence preserved verbatim
+        assert by_tool["jam:play_song"]["confidence"] == 0.842
+        # Lexically-rescued tools are differentiated (not identical 0.5) and monotonically ordered
+        rescued_confs = [
+            by_tool["jam:list_songs"]["confidence"],
+            by_tool["jam:song_info"]["confidence"],
+            by_tool["jam:registry_stats"]["confidence"],
+        ]
+        assert len(set(rescued_confs)) == 3, f"Expected 3 distinct scores, got {rescued_confs}"
+        assert rescued_confs == sorted(rescued_confs, reverse=True)
+        assert all(0.30 <= c <= 0.95 for c in rescued_confs)
+        # Internal keys must never leak
+        for m in fused:
+            assert "_bm25f" not in m
+            assert "_z1_ordered" not in m
+            assert "_z1_leading" not in m

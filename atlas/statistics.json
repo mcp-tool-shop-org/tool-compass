@@ -303,7 +303,7 @@
       },
       {
         "commits": 20,
-        "lines": 532,
+        "lines": 530,
         "path": "atlas/README.md"
       },
       {
@@ -313,17 +313,17 @@
       },
       {
         "commits": 20,
-        "lines": 1925,
+        "lines": 1911,
         "path": "atlas/page.json"
       },
       {
         "commits": 20,
-        "lines": 4777,
+        "lines": 4807,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 20,
-        "lines": 22736,
+        "lines": 22779,
         "path": "atlas/structure.json"
       },
       {
@@ -348,7 +348,7 @@
       },
       {
         "commits": 13,
-        "lines": 2538,
+        "lines": 2578,
         "path": "cli.py"
       },
       {
@@ -363,7 +363,7 @@
       },
       {
         "commits": 11,
-        "lines": 1133,
+        "lines": 1223,
         "path": "config.py"
       },
       {
@@ -738,7 +738,7 @@
       },
       {
         "commits": 1,
-        "lines": 820,
+        "lines": 879,
         "path": "tests/test_v2_6_3_hierarchical_rrf_and_parallel_sync.py"
       },
       {
@@ -767,9 +767,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-14T01:53:25.885Z",
+  "generatedAt": "2026-12-14T12:39:52.297Z",
   "generatedFrom": {
-    "commit": "3198b636ad37f0486e79954857a8cf213f94edfe"
+    "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1106,7 +1106,7 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-13T20:42:35-05:00",
+    "headDate": "2026-12-13T21:08:00-05:00",
     "inScopeFiles": 143,
     "pinnedStart": null,
     "priorFloor": "fallen",
@@ -1115,7 +1115,7 @@
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-17T01:42:35.000Z",
+    "since": "2026-06-17T02:08:00.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

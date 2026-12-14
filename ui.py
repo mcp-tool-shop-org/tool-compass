@@ -28,10 +28,14 @@ logger = logging.getLogger(__name__)
 # Add parent to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
 
-from indexer import CompassIndex
+from indexer import (
+    CompassIndex,
+    resolve_runtime_hnsw_path,
+    resolve_runtime_tools_db_path,
+)
 from analytics import CompassAnalytics, get_analytics
 from chain_indexer import ChainIndexer, get_chain_indexer
-from config import load_config
+from config import CompassConfig, load_config
 
 
 # =============================================================================
@@ -113,6 +117,23 @@ def _lazy_singleton(global_name: str, factory):
         return instance
 
 
+def _get_ui_config_safe() -> Optional[CompassConfig]:
+    """Return cached or freshly loaded CompassConfig when available."""
+    global _config
+    with _init_lock:
+        if isinstance(_config, CompassConfig):
+            return _config
+        if _config is None:
+            try:
+                loaded = load_config()
+                if isinstance(loaded, CompassConfig):
+                    _config = loaded
+                    return loaded
+            except Exception:
+                return None
+    return None
+
+
 def get_index() -> CompassIndex:
     """Get or initialize compass index (thread-safe).
 
@@ -123,7 +144,11 @@ def get_index() -> CompassIndex:
     """
 
     def _build():
-        idx = CompassIndex()
+        cfg = _get_ui_config_safe()
+        idx = CompassIndex(
+            index_path=resolve_runtime_hnsw_path(cfg=cfg),
+            db_path=resolve_runtime_tools_db_path(cfg=cfg),
+        )
         if not idx.load_index():
             raise RuntimeError("Failed to load index. Run: tool-compass sync")
         return idx
@@ -141,7 +166,12 @@ def get_analytics_instance() -> CompassAnalytics:
     """
 
     def _build():
-        analytics = get_analytics()
+        cfg = _get_ui_config_safe()
+        analytics = (
+            get_analytics(config=cfg)
+            if isinstance(cfg, CompassConfig)
+            else get_analytics()
+        )
         run_async(analytics.load_hot_cache_from_db())
         return analytics
 
@@ -177,7 +207,11 @@ def get_chain_indexer_instance() -> Optional[ChainIndexer]:
         except Exception as e:
             logger.warning("chain indexer: analytics unavailable: %s", e)
             analytics = None
-        ci = get_chain_indexer(index.embedder, analytics)
+        ci = (
+            get_chain_indexer(index.embedder, analytics, config=_config)
+            if isinstance(_config, CompassConfig)
+            else get_chain_indexer(index.embedder, analytics)
+        )
         run_async(ci.load_chain_index())
         return ci
 

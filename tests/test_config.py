@@ -1300,3 +1300,103 @@ class TestAllNewFieldsRoundtrip:
         assert config.exact_match_confidence == 1.0
         assert config.analytics_retention_days == 30
         assert config.gateway_auth_token is None
+
+
+class TestStateDirResolution:
+    """Bug 5A: Centralized state directory resolution & site-packages write guard."""
+
+    def test_precedence_db_path_over_index_dir_and_data_dir(
+        self, tmp_path, monkeypatch
+    ):
+        """TOOL_COMPASS_DB_PATH wins over explicit cfg.index_dir and TOOL_COMPASS_DATA_DIR."""
+        from config import (
+            resolve_analytics_db_path,
+            resolve_chain_index_path,
+            resolve_hnsw_index_path,
+            resolve_state_dir,
+            resolve_tools_db_path,
+        )
+
+        custom_db = tmp_path / "env_db_dir" / "custom_tools.db"
+        cfg = CompassConfig(index_dir=str(tmp_path / "cfg_index_dir"))
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(custom_db))
+        monkeypatch.setenv("TOOL_COMPASS_DATA_DIR", str(tmp_path / "data_dir"))
+
+        assert resolve_tools_db_path(cfg) == custom_db.resolve()
+        assert resolve_state_dir(cfg) == custom_db.resolve().parent
+        assert (
+            resolve_hnsw_index_path(cfg)
+            == custom_db.resolve().parent / "compass.hnsw"
+        )
+        assert (
+            resolve_analytics_db_path(cfg)
+            == custom_db.resolve().parent / "compass_analytics.db"
+        )
+        assert (
+            resolve_chain_index_path(cfg)
+            == custom_db.resolve().parent / "chains.hnsw"
+        )
+
+    def test_precedence_explicit_index_dir_over_data_dir(
+        self, tmp_path, monkeypatch
+    ):
+        """Explicit non-default cfg.index_dir beats TOOL_COMPASS_DATA_DIR."""
+        from config import resolve_state_dir, resolve_tools_db_path
+
+        monkeypatch.delenv("TOOL_COMPASS_DB_PATH", raising=False)
+        monkeypatch.setenv("TOOL_COMPASS_DATA_DIR", str(tmp_path / "data_dir"))
+        monkeypatch.setenv("TOOL_COMPASS_BASE_PATH", str(tmp_path / "base"))
+
+        abs_dir = tmp_path / "explicit_abs"
+        cfg_abs = CompassConfig(index_dir=str(abs_dir))
+        assert resolve_state_dir(cfg_abs) == abs_dir.resolve()
+        assert resolve_tools_db_path(cfg_abs) == abs_dir.resolve() / "tools.db"
+
+        cfg_rel = CompassConfig(index_dir="./custom_state")
+        assert resolve_state_dir(cfg_rel) == (tmp_path / "base" / "custom_state").resolve()
+
+        # Default "./db" falls through to TOOL_COMPASS_DATA_DIR
+        cfg_default = CompassConfig(index_dir="./db")
+        assert resolve_state_dir(cfg_default) == (tmp_path / "data_dir").resolve() / "db"
+
+    def test_site_packages_and_dist_packages_never_write_next_to_module(
+        self, tmp_path, monkeypatch
+    ):
+        """Wheel installs in site-packages / dist-packages redirect to user config dir."""
+        import config as config_mod
+
+        monkeypatch.delenv("TOOL_COMPASS_DB_PATH", raising=False)
+        monkeypatch.delenv("TOOL_COMPASS_DATA_DIR", raising=False)
+        monkeypatch.delenv("TOOL_COMPASS_BASE_PATH", raising=False)
+
+        fake_user_dir = tmp_path / "user_config"
+        monkeypatch.setattr(config_mod, "get_user_config_dir", lambda: fake_user_dir)
+
+        for pkg_dir in ("site-packages", "dist-packages"):
+            fake_mod_file = tmp_path / "venv" / "lib" / pkg_dir / "config.py"
+            monkeypatch.setattr(config_mod, "__file__", str(fake_mod_file))
+            resolved = config_mod.resolve_state_dir(CompassConfig())
+            assert resolved == (fake_user_dir / "db").resolve()
+            assert pkg_dir not in {p.lower() for p in resolved.parts}
+            assert not (fake_mod_file.parent / "db").exists()
+
+    def test_doctor_uses_resolved_state_dir_and_does_not_write_module_db(
+        self, tmp_path, monkeypatch
+    ):
+        """doctor() reports TOOL_COMPASS_DB_PATH state dir without touching module dir."""
+        import config as config_mod
+
+        isolated_db = tmp_path / "isolated_state" / "tools.db"
+        cfg_path = tmp_path / "missing_config.json"
+        monkeypatch.setenv("TOOL_COMPASS_DB_PATH", str(isolated_db))
+        monkeypatch.setenv("TOOL_COMPASS_CONFIG", str(cfg_path))
+        fake_site_file = tmp_path / "venv" / "site-packages" / "config.py"
+        monkeypatch.setattr(config_mod, "__file__", str(fake_site_file))
+
+        report = doctor()
+        assert Path(report["index_path"]) == isolated_db.resolve().parent
+        assert (
+            Path(report["analytics_db_path"])
+            == isolated_db.resolve().parent / "compass_analytics.db"
+        )
+        assert not (fake_site_file.parent / "db").exists()

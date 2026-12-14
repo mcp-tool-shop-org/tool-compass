@@ -95,6 +95,30 @@ from mcp.types import (
     ToolAnnotations,
 )
 
+from indexer import (
+    CompassIndex,
+    SearchResult,
+    resolve_runtime_hnsw_path,
+    resolve_runtime_tools_db_path,
+)
+from tool_manifest import ToolDefinition
+from config import (
+    load_config,
+    CompassConfig,
+    CONFIG_PATH,
+    redact_url_credentials,
+    _redact_structural,
+)
+
+# Use simple backend client to avoid anyio conflicts when nested inside another MCP server
+from backend_client_simple import (
+    SimpleBackendManager as BackendManager,
+    TOOL_CALL_TIMEOUT,
+)
+from analytics import CompassAnalytics, get_analytics
+from sync_manager import SyncManager, get_sync_manager
+from chain_indexer import ChainIndexer, get_chain_indexer
+
 _ResourceLink = getattr(_mcp_types, "ResourceLink", None)
 
 
@@ -124,21 +148,6 @@ def _tool_annotations(
         idempotent_hint=idempotent_hint,
         open_world_hint=open_world_hint,
     )
-
-from indexer import CompassIndex, SearchResult
-from tool_manifest import ToolDefinition
-from config import (
-    load_config,
-    CompassConfig,
-    CONFIG_PATH,
-    redact_url_credentials,
-    _redact_structural,
-)
-# Use simple backend client to avoid anyio conflicts when nested inside another MCP server
-from backend_client_simple import SimpleBackendManager as BackendManager, TOOL_CALL_TIMEOUT
-from analytics import CompassAnalytics, get_analytics
-from sync_manager import SyncManager, get_sync_manager
-from chain_indexer import ChainIndexer, get_chain_indexer
 
 # Configure logging
 # CFGDOC-01: honor the LOG_LEVEL env var that .env.example advertises and
@@ -654,6 +663,8 @@ async def get_index() -> CompassIndex:
         cfg = get_config()
         embedder = _embedder_from_config(cfg)
         index = CompassIndex(
+            index_path=resolve_runtime_hnsw_path(cfg=cfg),
+            db_path=resolve_runtime_tools_db_path(cfg=cfg),
             embedder=embedder,
             hnsw_m=cfg.hnsw_m,
             hnsw_ef_construction=cfg.hnsw_ef_construction,
@@ -665,9 +676,15 @@ async def get_index() -> CompassIndex:
             _compass_index = index
             return _compass_index
 
-        logger.warning("No existing index found. Building from manifest...")
+        has_backends = bool(getattr(cfg, "backends", None))
+        if has_backends:
+            logger.info(
+                "No existing index found; initializing empty index for configured backends."
+            )
+        else:
+            logger.warning("No existing index found. Building from static demo manifest...")
 
-        # Building needs embeddings, so this is non-negotiable here.
+        # Building / syncing needs embeddings, so this is non-negotiable here.
         try:
             ollama_ok = await index.embedder.health_check()
         except Exception as e:
@@ -684,8 +701,14 @@ async def get_index() -> CompassIndex:
 
         _mark_ollama_up()
 
-        # Build index from static manifest
-        await index.build_index()
+        if has_backends:
+            # Never seed 78 static bridge:* demo tools when real backends are
+            # configured — initialize an empty DB/index so SyncManager builds
+            # strictly from configured backends.
+            index.init_empty()
+        else:
+            # Zero-backend demo mode: build index from static manifest.
+            await index.build_index()
 
         _compass_index = index
 
@@ -737,7 +760,7 @@ async def get_analytics_instance() -> Optional[CompassAnalytics]:
         # Do not latch the singleton until load succeeds. A corrupt analytics
         # sqlite on first load must not pin a half-initialized instance (or
         # skip retries) for the process lifetime — sibling of F-1dcb1182.
-        analytics = get_analytics()
+        analytics = get_analytics(config=config)
         await analytics.load_hot_cache_from_db()
         _analytics = analytics
 
@@ -814,7 +837,7 @@ async def get_chain_indexer_instance() -> Optional[ChainIndexer]:
             # store must not block seed/build (F-d829270e sibling).
             logger.warning(f"chain indexer: analytics unavailable: {e}")
             analytics = None
-        chain_indexer = get_chain_indexer(index.embedder, analytics)
+        chain_indexer = get_chain_indexer(index.embedder, analytics, config=config)
 
         # Load existing chain index or build it
         if not await chain_indexer.load_chain_index():
@@ -1144,6 +1167,11 @@ _META_QUERY_TOKENS = frozenset(
         "ready",
         "capabilities",
         "supported",
+        "browse",
+        "catalog",
+        "show",
+        "inspect",
+        "enumerate",
     }
 )
 
@@ -1209,6 +1237,42 @@ def _tokenize_search_terms(text: str) -> List[str]:
             seen.add(tok)
             out.append(tok)
     return out
+
+
+def _ordered_query_stems(text: str) -> List[str]:
+    """Extract normalized stems preserving exact order and duplicates."""
+    if not text:
+        return []
+    out: List[str] = []
+    for part in re.split(r"[\s_:/.,;()\[\]-]+", text.lower()):
+        tok = part.strip()
+        if len(tok) >= 2 and any(ch.isalnum() for ch in tok):
+            out.append(_norm_stem(tok))
+    return out
+
+
+def _ordered_z1_coverage(
+    z1_raw: List[str],
+    z1_ordered: List[str],
+    ordered_query_stems: List[str],
+) -> tuple[bool, bool]:
+    """Return ``(all_in_order, leading_verb_match)`` for multi-token bare tool names.
+
+    Requires ``len(z1_ordered) >= 2`` and at least one non-stopword identifier token
+    so stopword-only names cannot falsely hijack unrelated queries.
+    """
+    if len(z1_ordered) < 2 or not ordered_query_stems:
+        return False, False
+    if not any(t not in _LEXICAL_STOPWORDS for t in z1_raw):
+        return False, False
+    pos = 0
+    for zst in z1_ordered:
+        try:
+            found = ordered_query_stems.index(zst, pos)
+            pos = found + 1
+        except ValueError:
+            return False, False
+    return True, (ordered_query_stems[0] == z1_ordered[0])
 
 
 def _backend_meta_for_server(
@@ -1402,6 +1466,7 @@ def _lexical_search_fallback(
     wants_meta = bool(q_raw_token_set & _META_QUERY_TOKENS)
     eval_tokens = effective_sub_tokens or raw_tokens
     eval_stems = list(dict.fromkeys(_norm_stem(st) for st in eval_tokens if st))
+    ordered_q_stems = _ordered_query_stems(q)
     # Primary query clause before any relay preposition ("before sending to...",
     # "via sidecar...") so server-keyword tie-breaks reflect primary intent.
     q_primary_clause = _RELAY_SPLIT_RE.split(q, maxsplit=1)[0].strip() or q
@@ -1431,7 +1496,8 @@ def _lexical_search_fallback(
 
         bare_name = name_val.split(":", 1)[-1]
         z1_raw = _tokenize_search_terms(bare_name)
-        z1_stems = {_norm_stem(t) for t in z1_raw}
+        z1_ordered = [_norm_stem(t) for t in z1_raw if t]
+        z1_stems = set(z1_ordered)
 
         relay_parts = _RELAY_SPLIT_RE.split(desc_val, maxsplit=1)
         primary_desc = relay_parts[0]
@@ -1453,6 +1519,8 @@ def _lexical_search_fallback(
             {
                 "name_val": name_val,
                 "bare_name_raw_set": set(z1_raw),
+                "z1_raw": z1_raw,
+                "z1_ordered": z1_ordered,
                 "desc_val": desc_val,
                 "srv_val": srv_val,
                 "cat_val": cat_val,
@@ -1481,6 +1549,7 @@ def _lexical_search_fallback(
         st: math.log((n_docs + 1.0) / (df_counts.get(st, 0) + 0.5)) + 1.0
         for st in set(eval_stems)
     }
+    query_idf_sum = sum(idf_map.get(st, 1.0) for st in eval_stems)
 
     scored: List[tuple[float, float, int, str, Dict[str, Any]]] = []
     for pr in parsed_rows:
@@ -1566,14 +1635,27 @@ def _lexical_search_fallback(
         substr_hits = sum(1 for tok in eval_tokens if tok.lower() in full_blob)
         matched_count = max(tool_stem_hits + srv_meta_hits, substr_hits)
 
+        is_passive_meta = bool(pr["bare_name_raw_set"] & _META_TOOL_TOKENS)
+        z1_ordered_match, z1_leading_verb = (
+            _ordered_z1_coverage(pr["z1_raw"], pr["z1_ordered"], ordered_q_stems)
+            if not (is_passive_meta and not wants_meta)
+            else (False, False)
+        )
+
         # When scanning the full catalog (content_sub_tokens path), drop rows
         # that matched neither any tool zone, nor server metadata, nor substring.
-        if content_sub_tokens and bm25f == 0.0 and srv_meta_hits == 0 and substr_hits == 0:
+        if (
+            content_sub_tokens
+            and bm25f == 0.0
+            and srv_meta_hits == 0
+            and substr_hits == 0
+            and not z1_ordered_match
+        ):
             continue
 
         # Passive inspection guard: gently discount `*_status` / `*_info` / `*_list`
         # within a server when the query expresses an action rather than diagnostics.
-        if not wants_meta and (pr["bare_name_raw_set"] & _META_TOOL_TOKENS):
+        if not wants_meta and is_passive_meta:
             bm25f *= 0.72
 
         if q_lower in name_lower:
@@ -1609,7 +1691,6 @@ def _lexical_search_fallback(
         # competition between action tools. When a capability tool matches BOTH
         # its own tool zones and 2+ server-domain concepts, grant a compound
         # domain+capability synergy bonus.
-        is_passive_meta = bool(pr["bare_name_raw_set"] & _META_TOOL_TOKENS)
         if is_passive_meta and not wants_meta:
             srv_kw_w = 0.35
             srv_desc_w = 0.35
@@ -1622,11 +1703,24 @@ def _lexical_search_fallback(
                 if (tool_stem_hits >= 1 and srv_meta_hits >= 1)
                 else 0.0
             )
+        # Ordered Zone-1 Identifier-Stem Coverage bonus: when 100% of a
+        # multi-token bare tool identifier (e.g. list_songs -> ['list', 'song'])
+        # appears in order in the query (even separated by adjectives), reward
+        # it strongly above Zone 2/4 boilerplate mentions, with an extra boost
+        # when the leading query verb matches the tool's verb prefix.
+        z1_order_bonus = 0.0
+        if z1_ordered_match:
+            z1_order_bonus += max(12.0, 1.35 * query_idf_sum) + (
+                4.0 * len(pr["z1_ordered"])
+            )
+            if z1_leading_verb:
+                z1_order_bonus += max(16.0, 1.55 * query_idf_sum)
         rank_score = (
             bm25f
             + (srv_kw_w * novel_srv_kw_hits)
             + (srv_desc_w * novel_srv_desc_hits)
             + coord_bonus
+            + z1_order_bonus
         )
 
         # Exact tool-name queries (0.6 / 0.55) stay pinned above general matches;
@@ -1644,6 +1738,8 @@ def _lexical_search_fallback(
         }
         if include_bm25f:
             entry_dict["_bm25f"] = round(rank_score, 6)
+            entry_dict["_z1_ordered"] = z1_ordered_match
+            entry_dict["_z1_leading"] = z1_leading_verb
         scored.append(
             (
                 name_pin,
@@ -1955,6 +2051,8 @@ _RRF_K = 60
 _RRF_SRV_K = 12.0
 _RRF_SRV_W = 0.28
 _RRF_META_PENALTY = 0.0015
+_RRF_Z1_ORDERED_BONUS = 0.0040
+_RRF_Z1_LEADING_BONUS = 0.0035
 
 
 def _hierarchical_rrf_fuse(
@@ -1994,6 +2092,7 @@ def _hierarchical_rrf_fuse(
     q_sub = _tokenize_search_terms(intent or "")
     q_raw_set = {t.lower() for t in q_sub}
     wants_meta = bool(q_raw_set & _META_QUERY_TOKENS)
+    ordered_q_stems = _ordered_query_stems(intent or "")
     q_stems = list(
         dict.fromkeys(
             _norm_stem(t) for t in q_sub if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
@@ -2064,11 +2163,16 @@ def _hierarchical_rrf_fuse(
     for rank, lm in enumerate(lexical):
         name = lm["tool"]
         bm_val = float(lm.pop("_bm25f", 0.0) or 0.0)
+        z1_ord_flag = bool(lm.pop("_z1_ordered", False))
+        lm.pop("_z1_leading", None)
         bm25f_by_name[name] = bm_val
         if bm_val > max_bm25f:
             max_bm25f = bm_val
         lexical_rank.setdefault(name, rank)
-        if name not in candidates_by_name and lm.get("confidence", 0.0) >= rescue_floor:
+        if name not in candidates_by_name and (
+            lm.get("confidence", 0.0) >= rescue_floor
+            or (z1_ord_flag and min_confidence <= 0.55)
+        ):
             candidates_by_name[name] = lm
 
     scores: Dict[str, float] = defaultdict(float)
@@ -2085,9 +2189,20 @@ def _hierarchical_rrf_fuse(
         srv_name = cand.get("server") or (name.split(":", 1)[0] if ":" in name else "")
         if srv_name in srv_rank:
             sc += _RRF_SRV_W / (_RRF_SRV_K + srv_rank[srv_name] + 1.0)
-        bare_tokens = set(_tokenize_search_terms(name.split(":", 1)[-1]))
-        if not wants_meta and (bare_tokens & _META_TOOL_TOKENS):
+        bare_raw = _tokenize_search_terms(name.split(":", 1)[-1])
+        bare_tokens = set(bare_raw)
+        is_passive_meta = bool(bare_tokens & _META_TOOL_TOKENS)
+        if not wants_meta and is_passive_meta:
             sc -= _RRF_META_PENALTY
+        else:
+            bare_ordered = [_norm_stem(t) for t in bare_raw if t]
+            z1_ord_hit, z1_lead_hit = _ordered_z1_coverage(
+                bare_raw, bare_ordered, ordered_q_stems
+            )
+            if z1_ord_hit:
+                sc += _RRF_Z1_ORDERED_BONUS
+                if z1_lead_hit:
+                    sc += _RRF_Z1_LEADING_BONUS
         scores[name] = sc
 
     ordered = sorted(
@@ -2098,7 +2213,39 @@ def _hierarchical_rrf_fuse(
             m["tool"],
         ),
     )
-    return ordered[:top_k]
+    top_matches = ordered[:top_k]
+    if not top_matches:
+        return []
+
+    # Compute smooth, monotonically-ordered 3-decimal fused confidence for
+    # lexically-rescued matches (not in semantic_rank) or offline hash
+    # embeddings (where SHA-256 cosine scores are meaningless noise), while
+    # preserving real neural semantic confidence when present.
+    max_possible_rrf = (
+        (w_vec / _RRF_K)
+        + (1.0 / _RRF_K)
+        + (0.0070 if max_bm25f > 0.0 else 0.0)
+        + ((_RRF_SRV_W / (_RRF_SRV_K + 1.0)) if srv_rank else 0.0)
+        + _RRF_Z1_ORDERED_BONUS
+        + _RRF_Z1_LEADING_BONUS
+    )
+    top_rrf = max(scores[m["tool"]] for m in top_matches)
+    denom = max(max_possible_rrf, top_rrf, 1e-9)
+    floor_conf = min(0.95, max(float(min_confidence), 0.30))
+    ceil_conf = 0.95
+    span = max(0.0, ceil_conf - floor_conf)
+
+    result: List[Dict[str, Any]] = []
+    for m in top_matches:
+        name = m["tool"]
+        if is_hash or name not in semantic_rank:
+            entry = dict(m)
+            ratio = max(0.0, min(1.0, scores[name] / denom))
+            entry["confidence"] = float(round(floor_conf + span * ratio, 3))
+            result.append(entry)
+        else:
+            result.append(m)
+    return result
 
 
 def _exact_name_boost_lookup(
@@ -4797,7 +4944,11 @@ async def sync_from_backends() -> bool:
 
     # Step 4: Build index
     print("\n[4/4] Building HNSW search index...")
-    index = CompassIndex(embedder=_embedder_from_config(config))
+    index = CompassIndex(
+        index_path=resolve_runtime_hnsw_path(cfg=config),
+        db_path=resolve_runtime_tools_db_path(cfg=config),
+        embedder=_embedder_from_config(config),
+    )
 
     provider = _embedding_provider_name(config)
     endpoint = _embedding_endpoint_display(config)
