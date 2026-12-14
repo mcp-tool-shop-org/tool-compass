@@ -818,3 +818,62 @@ class TestCrossShellConfigEncodingsAndPipeInit:
         assert not raw_written.startswith((b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff"))
         reloaded = CompassConfig.from_file(out_file)
         assert set(reloaded.backends.keys()) == {"intern", "knowledge", "polyglot"}
+
+    def test_to_public_dict_and_init_never_persist_secret_fields(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        from config import HttpBackend, ImportBackend
+
+        monkeypatch.setenv("TOOL_COMPASS_EMBEDDING_API_KEY", "dummy_env_embed_secret")
+        monkeypatch.setenv("TOOL_COMPASS_GATEWAY_AUTH_TOKEN", "dummy_env_gw_secret")
+
+        src_file = tmp_path / "with_cred.json"
+        src_file.write_text(
+            json.dumps(
+                {
+                    "embedding_provider": "openai-compatible",
+                    "embedding_base_url": "http://user:dummy_url_secret@127.0.0.1:1234",
+                    "embedding_api_key": "dummy_file_embed_secret",
+                    "gateway_auth_token": "dummy_file_gw_secret",
+                    "backends": {
+                        "remote": {
+                            "type": "http",
+                            "url": "http://user:dummy_http_secret@127.0.0.1:8080/mcp",
+                            "headers": {"Authorization": "Bearer dummy_hdr_secret"},
+                        },
+                        "inproc": {
+                            "type": "import",
+                            "module": "local_mod",
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        rc = cli.main(["init", "--from", str(src_file), "--stdout"])
+        assert rc == 0
+        out_txt = capsys.readouterr().out
+        for forbidden in (
+            "dummy_env_embed_secret",
+            "dummy_env_gw_secret",
+            "dummy_file_embed_secret",
+            "dummy_file_gw_secret",
+            "dummy_url_secret",
+            "dummy_http_secret",
+            "dummy_hdr_secret",
+        ):
+            assert forbidden not in out_txt
+        parsed = json.loads(out_txt)
+        assert parsed["embedding_api_key"] is None
+        assert parsed["gateway_auth_token"] is None
+        assert parsed["backends"]["remote"]["headers"] == {}
+
+        # Preset init with TOOL_COMPASS_EMBEDDING_API_KEY set in env also omits secrets
+        rc_preset = cli.main(["init", "--preset", "minimal", "--embedder", "openai", "--stdout"])
+        assert rc_preset == 0
+        preset_out = capsys.readouterr().out
+        assert "dummy_env_embed_secret" not in preset_out
+        assert "dummy_env_gw_secret" not in preset_out
+        assert isinstance(CompassConfig.from_dict(parsed).backends["remote"], HttpBackend)
+        assert isinstance(CompassConfig.from_dict(parsed).backends["inproc"], ImportBackend)

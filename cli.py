@@ -1802,9 +1802,14 @@ def _build_preset_config_json(
     preset_name: str, embedder_choice: Optional[str] = None
 ) -> str:
     """Build a validated compass_config.json string for a named studio preset."""
-    from config import get_default_config
+    from config import CompassConfig
 
-    cfg_dict = get_default_config().to_dict()
+    cfg_dict = CompassConfig(
+        backends={},
+        ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+        auto_sync=True,
+        progressive_disclosure=True,
+    ).to_public_dict()
     spec = _STUDIO_PRESETS[preset_name]
     cfg_dict["backends"] = {
         srv: json.loads(json.dumps(_STUDIO_SERVER_CATALOG[srv]))
@@ -1969,7 +1974,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
     try:
         if from_source is not None:
             imported_raw = load_config_source(from_source)
-            validated_dict = CompassConfig.from_dict(imported_raw).to_dict()
+            validated_dict = CompassConfig.from_dict(imported_raw).to_public_dict()
             if embedder_choice:
                 _apply_embedder_profile(validated_dict, embedder_choice)
             content = json.dumps(validated_dict, indent=2, ensure_ascii=False)
@@ -1988,9 +1993,12 @@ def _cmd_init(args: argparse.Namespace) -> int:
             source = str(example)
         else:
             if embedder_choice:
-                from config import get_default_config
-
-                d = get_default_config().to_dict()
+                d = CompassConfig(
+                    backends={},
+                    ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+                    auto_sync=True,
+                    progressive_disclosure=True,
+                ).to_public_dict()
                 _apply_embedder_profile(d, embedder_choice)
                 content = json.dumps(d, indent=2)
             else:

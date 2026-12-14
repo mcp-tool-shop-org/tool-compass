@@ -313,7 +313,7 @@
           "path": ".pre-commit-config.yaml"
         },
         {
-          "hash": "5d9f789d3de49262a1b6c0674b9634845d3446a3c6dbd9e447ac7c19f3849288",
+          "hash": "dd5162ae7f9c9a9c9e3667c15e97b9bfa3a31fbbb9efdba25085ea77010ca244",
           "path": "CHANGELOG.md"
         },
         {
@@ -1654,22 +1654,17 @@
             {
               "in": "_locate_example_config",
               "kind": "except",
-              "line": 1884
+              "line": 1889
             },
             {
               "in": "_cmd_init",
               "kind": "except",
-              "line": 2005
+              "line": 2013
             },
             {
               "in": "_cmd_init",
               "kind": "except",
-              "line": 2012
-            },
-            {
-              "in": "_cmd_doctor",
-              "kind": "except",
-              "line": 2134
+              "line": 2020
             },
             {
               "in": "_cmd_doctor",
@@ -1679,105 +1674,110 @@
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2149
+              "line": 2150
             },
             {
               "in": "_cmd_doctor",
               "kind": "except",
-              "line": 2159
+              "line": 2157
+            },
+            {
+              "in": "_cmd_doctor",
+              "kind": "except",
+              "line": 2167
             },
             {
               "in": "_check_index_initialized",
               "kind": "except",
-              "line": 2275
+              "line": 2283
             },
             {
               "in": "_configured_embedding_provider",
               "kind": "except",
-              "line": 2378
+              "line": 2386
             },
             {
               "in": "_cmd_ui",
               "kind": "except",
-              "line": 2402
+              "line": 2410
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 2454
+              "line": 2462
             },
             {
               "in": "_cmd_status",
               "kind": "except",
-              "line": 2463
+              "line": 2471
             },
             {
               "in": "_cmd_servers",
               "kind": "except",
-              "line": 2555
+              "line": 2563
             },
             {
               "in": "_cmd_servers",
               "kind": "except",
-              "line": 2570
+              "line": 2578
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 2629
+              "line": 2637
             },
             {
               "in": "_cmd_categories",
               "kind": "except",
-              "line": 2638
+              "line": 2646
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 2673
+              "line": 2681
             },
             {
               "in": "_cmd_audit",
               "kind": "except",
-              "line": 2687
+              "line": 2695
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2758
+              "line": 2766
             },
             {
               "in": "_cmd_analytics",
               "kind": "except",
-              "line": 2773
+              "line": 2781
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2833
+              "line": 2841
             },
             {
               "in": "_cmd_chains",
               "kind": "except",
-              "line": 2842
+              "line": 2850
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2939
+              "line": 2947
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2999
+              "line": 3007
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 3003
+              "line": 3011
             }
           ],
-          "hash": "e534b44f316e618cda6eabe8563407fb808bf43527a6f6cd7e9b54b63d55781c",
+          "hash": "9ebcea640fa753177b058e9395fa8f547f0ab7bd4cd92015abee2d8a8e3ad9ce",
           "importsFiles": [
             "_version.py",
             "backend_client_simple.py",
@@ -2098,7 +2098,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2264,7 +2264,7 @@
               "calls": [
                 {
                   "line": 1807,
-                  "name": "get_default_config",
+                  "name": "CompassConfig",
                   "target": {
                     "file": "config.py"
                   }
@@ -2278,7 +2278,7 @@
             {
               "calls": [
                 {
-                  "line": 1867,
+                  "line": 1872,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
@@ -2293,7 +2293,7 @@
             {
               "calls": [
                 {
-                  "line": 1883,
+                  "line": 1888,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2308,7 +2308,7 @@
             {
               "calls": [
                 {
-                  "line": 1953,
+                  "line": 1958,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2322,7 +2322,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 1883,
+                  "line": 1888,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2330,14 +2330,14 @@
                   "via": "_locate_example_config"
                 },
                 {
-                  "line": 1971,
+                  "line": 1976,
                   "name": "load_config_source",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 1972,
+                  "line": 1977,
                   "name": "from_dict",
                   "target": {
                     "file": "config.py"
@@ -2345,11 +2345,19 @@
                 },
                 {
                   "line": 1807,
-                  "name": "get_default_config",
+                  "name": "CompassConfig",
                   "target": {
                     "file": "config.py"
                   },
                   "via": "_build_preset_config_json"
+                },
+                {
+                  "line": 1872,
+                  "name": "get_default_config",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_minimal_config_json"
                 },
                 {
                   "line": 1782,
@@ -2379,7 +2387,7 @@
             {
               "calls": [
                 {
-                  "line": 2132,
+                  "line": 2140,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2407,7 +2415,7 @@
             {
               "calls": [
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2423,7 +2431,7 @@
             {
               "calls": [
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2461,7 +2469,7 @@
             {
               "calls": [
                 {
-                  "line": 2375,
+                  "line": 2383,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2482,7 +2490,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2436,
+                  "line": 2444,
                   "name": "main",
                   "target": {
                     "file": "ui.py"
@@ -2503,7 +2511,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2462,
+                  "line": 2470,
                   "name": "compass_status",
                   "target": {
                     "file": "gateway.py"
@@ -2516,7 +2524,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2375,
+                  "line": 2383,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -2524,7 +2532,7 @@
                   "via": "_configured_embedding_provider"
                 },
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2553,7 +2561,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2564,
+                  "line": 2572,
                   "name": "compass_servers",
                   "target": {
                     "file": "gateway.py"
@@ -2561,7 +2569,7 @@
                 },
                 {
                   "branch": "not servers",
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2591,7 +2599,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2637,
+                  "line": 2645,
                   "name": "compass_categories",
                   "target": {
                     "file": "gateway.py"
@@ -2599,7 +2607,7 @@
                 },
                 {
                   "branch": "not cats",
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2629,7 +2637,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2682,
+                  "line": 2690,
                   "name": "compass_audit",
                   "target": {
                     "file": "gateway.py"
@@ -2642,7 +2650,7 @@
                   "via": "_print_success"
                 },
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2671,7 +2679,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2768,
+                  "line": 2776,
                   "name": "compass_analytics",
                   "target": {
                     "file": "gateway.py"
@@ -2684,7 +2692,7 @@
                   "via": "_print_dim"
                 },
                 {
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2707,7 +2715,7 @@
                   "via": "_print_error"
                 },
                 {
-                  "line": 2841,
+                  "line": 2849,
                   "name": "compass_chains",
                   "target": {
                     "file": "gateway.py"
@@ -2715,7 +2723,7 @@
                 },
                 {
                   "branch": "not chains",
-                  "line": 2274,
+                  "line": 2282,
                   "name": "SQLITE_DB_PATH",
                   "passed": true,
                   "target": {
@@ -2850,7 +2858,7 @@
                     }
                   ],
                   "innerTruncated": true,
-                  "line": 2970,
+                  "line": 2978,
                   "name": "main",
                   "target": {
                     "file": "gateway.py"
@@ -2858,7 +2866,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1953,
+                  "line": 1958,
                   "name": "get_config_path",
                   "target": {
                     "file": "config.py"
@@ -2867,7 +2875,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1883,
+                  "line": 1888,
                   "name": "get_base_path",
                   "target": {
                     "file": "config.py"
@@ -2876,7 +2884,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1971,
+                  "line": 1976,
                   "name": "load_config_source",
                   "target": {
                     "file": "config.py"
@@ -2885,7 +2893,7 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
-                  "line": 1972,
+                  "line": 1977,
                   "name": "from_dict",
                   "target": {
                     "file": "config.py"
@@ -2894,20 +2902,29 @@
                 },
                 {
                   "branch": "args.command == \"init\"",
+                  "line": 1807,
+                  "name": "CompassConfig",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_build_preset_config_json"
+                },
+                {
+                  "branch": "args.command == \"init\"",
                   "inner": [
                     {
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 1807,
+                  "line": 1872,
                   "name": "get_default_config",
                   "target": {
                     "file": "config.py"
                   },
-                  "via": "_build_preset_config_json"
+                  "via": "_minimal_config_json"
                 },
                 {
                   "branch": "args.command == \"init\"",
@@ -2934,7 +2951,7 @@
                   "branch": "args.command == \"doctor\"",
                   "inner": [
                     {
-                      "line": 1489,
+                      "line": 1579,
                       "name": "get_all_tools",
                       "target": {
                         "file": "tool_manifest.py"
@@ -2942,19 +2959,19 @@
                     },
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
                     },
                     {
-                      "line": 1433,
+                      "line": 1523,
                       "name": "rstrip",
                       "target": null,
                       "via": "_ollama_reachable"
                     }
                   ],
-                  "line": 2132,
+                  "line": 2140,
                   "name": "doctor",
                   "target": {
                     "file": "config.py"
@@ -2973,7 +2990,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -3085,32 +3102,6 @@
                     "file": "gateway.py"
                   },
                   "via": "_cmd_describe"
-                },
-                {
-                  "branch": "args.command == \"execute\"",
-                  "inner": [
-                    {
-                      "line": 485,
-                      "name": "load_config",
-                      "target": {
-                        "file": "config.py"
-                      },
-                      "via": "get_config"
-                    },
-                    {
-                      "line": 711,
-                      "name": "SimpleBackendManager",
-                      "target": {
-                        "file": "backend_client_simple.py"
-                      }
-                    }
-                  ],
-                  "line": 1239,
-                  "name": "get_backends",
-                  "target": {
-                    "file": "gateway.py"
-                  },
-                  "via": "_run"
                 }
               ],
               "exported": true,
@@ -3255,55 +3246,55 @@
             {
               "in": "apply_env_overrides",
               "kind": "except",
-              "line": 1160
+              "line": 1250
             },
             {
               "in": "_safe_home",
               "kind": "except",
-              "line": 1288
+              "line": 1378
             },
             {
               "in": "redact_url_credentials",
               "kind": "except",
-              "line": 1382
+              "line": 1472
             },
             {
               "in": "_ollama_reachable",
               "kind": "except",
-              "line": 1429
+              "line": 1519
             },
             {
               "in": "_ollama_reachable",
               "kind": "except",
-              "line": 1435
+              "line": 1525
             },
             {
               "in": "_http_reachable",
               "kind": "except",
-              "line": 1451
+              "line": 1541
             },
             {
               "in": "_http_reachable",
-              "kind": "except",
-              "line": 1457
-            },
-            {
-              "in": "doctor",
-              "kind": "except",
-              "line": 1491
-            },
-            {
-              "in": "doctor",
-              "kind": "except",
-              "line": 1529
-            },
-            {
-              "in": "doctor",
               "kind": "except",
               "line": 1547
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1581
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1619
+            },
+            {
+              "in": "doctor",
+              "kind": "except",
+              "line": 1637
             }
           ],
-          "hash": "571e0395648c82c1af6197eb53070e225546b840b860b860089b6c70cd3a6894",
+          "hash": "85cd0e761cdcfd5f79394aedc4fbb852f4ed352e37d5467ea108bb73e613b180",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -3315,7 +3306,7 @@
             {
               "calls": [
                 {
-                  "line": 1187,
+                  "line": 1277,
                   "name": "validate_and_clamp",
                   "target": null
                 }
@@ -3328,7 +3319,7 @@
             {
               "calls": [
                 {
-                  "line": 1187,
+                  "line": 1277,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
@@ -3343,7 +3334,7 @@
               "calls": [
                 {
                   "branch": "config_path.exists()",
-                  "line": 1187,
+                  "line": 1277,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
@@ -3357,7 +3348,7 @@
             {
               "calls": [
                 {
-                  "line": 1433,
+                  "line": 1523,
                   "name": "rstrip",
                   "target": null
                 }
@@ -3370,7 +3361,7 @@
             {
               "calls": [
                 {
-                  "line": 1455,
+                  "line": 1545,
                   "name": "rstrip",
                   "target": null
                 }
@@ -3383,7 +3374,7 @@
             {
               "calls": [
                 {
-                  "line": 1489,
+                  "line": 1579,
                   "name": "get_all_tools",
                   "target": {
                     "file": "tool_manifest.py"
@@ -3391,13 +3382,13 @@
                 },
                 {
                   "branch": "config_path.exists()",
-                  "line": 1187,
+                  "line": 1277,
                   "name": "validate_and_clamp",
                   "target": null,
                   "via": "apply_env_overrides"
                 },
                 {
-                  "line": 1433,
+                  "line": 1523,
                   "name": "rstrip",
                   "target": null,
                   "via": "_ollama_reachable"
@@ -6463,7 +6454,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -6488,7 +6479,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -6539,7 +6530,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -7742,7 +7733,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -7783,7 +7774,7 @@
                   "inner": [
                     {
                       "branch": "config_path.exists()",
-                      "line": 1187,
+                      "line": 1277,
                       "name": "validate_and_clamp",
                       "target": null,
                       "via": "apply_env_overrides"
@@ -8900,7 +8891,7 @@
           "testFramework": "pytest"
         },
         {
-          "hash": "94796ec8aa9ff6f0f74d0bf1179908f158870fd432a1c324b9b267265489df17",
+          "hash": "5b1b70fccd4dba27f1b590d21cf10ca65426a8f0dafa640f4784ad0b3ebecf9a",
           "importOrder": [
             "cli.py",
             "gateway.py",
@@ -11148,7 +11139,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "e3e2e12856389f800af509eab7d59f2e135e7029",
+    "commit": "3198b636ad37f0486e79954857a8cf213f94edfe",
     "tracked": 138
   },
   "landings": [

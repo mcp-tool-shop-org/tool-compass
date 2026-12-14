@@ -1058,6 +1058,96 @@ class CompassConfig:
             "hnsw_ef_search": self.hnsw_ef_search,
         }
 
+    def to_public_dict(self) -> dict:
+        """Serialize configuration for `tool-compass init` scaffolding without
+        reading or persisting `embedding_api_key` or `gateway_auth_token`
+        (which operators supply via TOOL_COMPASS_EMBEDDING_API_KEY /
+        TOOL_COMPASS_GATEWAY_AUTH_TOKEN environment variables).
+        """
+        backends = {}
+        for name, backend in self.backends.items():
+            if isinstance(backend, StdioBackend):
+                backends[name] = {
+                    "type": "stdio",
+                    "command": backend.command,
+                    "args": list(backend.args),
+                    "env": dict(backend.env),
+                    "cwd": backend.cwd,
+                    "default_timeout": backend.default_timeout,
+                    "tool_timeouts": dict(backend.tool_timeouts),
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+            elif isinstance(backend, HttpBackend):
+                backends[name] = {
+                    "type": "http",
+                    "url": redact_url_credentials(backend.url),
+                    "headers": {},
+                    "timeout": backend.timeout,
+                    "default_timeout": backend.default_timeout,
+                    "tool_timeouts": dict(backend.tool_timeouts),
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+            elif isinstance(backend, ImportBackend):
+                backends[name] = {
+                    "type": "import",
+                    "module": backend.module,
+                    "server_var": backend.server_var,
+                    "allow_tools": list(backend.allow_tools),
+                    "deny_tools": list(backend.deny_tools),
+                    "description": backend.description,
+                    "keywords": list(backend.keywords),
+                    "category": backend.category,
+                }
+
+        return {
+            "backends": backends,
+            "embedding_model": self.embedding_model,
+            "ollama_url": redact_url_credentials(self.ollama_url),
+            "embedding_provider": self.embedding_provider,
+            "embedding_base_url": (
+                redact_url_credentials(self.embedding_base_url)
+                if self.embedding_base_url
+                else None
+            ),
+            "embedding_api_key": None,
+            "embedding_query_prefix": self.embedding_query_prefix,
+            "embedding_document_prefix": self.embedding_document_prefix,
+            "index_dir": self.index_dir,
+            "auto_sync": self.auto_sync,
+            "default_top_k": self.default_top_k,
+            "min_confidence": self.min_confidence,
+            "hybrid_search": self.hybrid_search,
+            "exact_name_boost": self.exact_name_boost,
+            "exact_match_confidence": self.exact_match_confidence,
+            "analytics_retention_days": self.analytics_retention_days,
+            "gateway_auth_token": None,
+            "progressive_disclosure": self.progressive_disclosure,
+            "compass_inline_schemas_top_n": self.compass_inline_schemas_top_n,
+            "sync_check_on_startup": self.sync_check_on_startup,
+            "sync_polling_interval": self.sync_polling_interval,
+            "sync_concurrency": self.sync_concurrency,
+            "analytics_enabled": self.analytics_enabled,
+            "hot_cache_size": self.hot_cache_size,
+            "chain_indexing_enabled": self.chain_indexing_enabled,
+            "chain_detection_min_occurrences": self.chain_detection_min_occurrences,
+            "top_chains_cache_size": self.top_chains_cache_size,
+            "ollama_breaker_failure_threshold": self.ollama_breaker_failure_threshold,
+            "ollama_retry_attempts": self.ollama_retry_attempts,
+            "ollama_breaker_open_seconds": self.ollama_breaker_open_seconds,
+            "ollama_retry_backoffs": list(self.ollama_retry_backoffs),
+            "hnsw_m": self.hnsw_m,
+            "hnsw_ef_construction": self.hnsw_ef_construction,
+            "hnsw_ef_search": self.hnsw_ef_search,
+        }
+
     def save(self, path: Path):
         """Save config to JSON file."""
         with open(path, "w") as f:

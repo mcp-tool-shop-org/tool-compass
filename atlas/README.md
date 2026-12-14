@@ -1,18 +1,16 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-14 from commit e3e2e12 by Atlas 1.28.0.
+Mapped at 2026-12-14 from commit 3198b63 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-14 (22da525)
+## What changed since 2026-12-14 (e3e2e12)
 
-- In cli.py, `main` gained a step, `load_config_source`, before `from_dict`.
-- In cli.py, `main` gained a step, `from_dict`, before `get_default_config`.
-- In cli.py, `main` gained a step, `exists`, before `write_text`.
-- And 4 more changes to the order of work.
-- 1 file added and 14 changed content, across 4 parts.
+- In cli.py, `main` gained a step, `CompassConfig`, before `get_default_config`.
+- In cli.py, `main` lost a step, `get_backends`.
+- 4 files changed content, across 2 parts.
 
 ## What comes in
 
@@ -68,8 +66,8 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-- **backend_client_simple.py** and **gateway.py** changed together in 6 of 11 commits, inside the repository root.
-- **cli.py** and **config.py** changed together in 4 of 8 commits, inside the repository root.
+- **backend_client_simple.py** and **gateway.py** changed together in 7 of 12 commits, inside the repository root.
+- **cli.py** and **config.py** changed together in 5 of 9 commits, inside the repository root.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
