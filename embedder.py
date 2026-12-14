@@ -53,6 +53,48 @@ DEFAULT_PROVIDER = "ollama"
 # don't use it, so providers expose configurable/empty prefixes.
 NOMIC_QUERY_PREFIX = "search_query: "
 NOMIC_DOCUMENT_PREFIX = "search_document: "
+BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+E5_QUERY_PREFIX = "query: "
+E5_DOCUMENT_PREFIX = "passage: "
+
+
+def format_for_embedding(
+    text: str,
+    model_name: str,
+    *,
+    is_query: bool,
+    query_prefix: Optional[str] = None,
+    doc_prefix: Optional[str] = None,
+) -> str:
+    """Apply asymmetric retrieval prefixes per model family unless overridden."""
+    m = (model_name or "").lower()
+    is_bge_v15 = "bge-" in m and "m3" not in m
+    if is_query:
+        if query_prefix is not None and not (is_bge_v15 and query_prefix == ""):
+            prefix = "" if query_prefix == "none" else query_prefix
+        elif is_bge_v15:
+            prefix = BGE_QUERY_PREFIX
+        elif "nomic-embed-text" in m:
+            prefix = NOMIC_QUERY_PREFIX
+        elif "e5-" in m:
+            prefix = E5_QUERY_PREFIX
+        else:
+            prefix = ""
+    else:
+        if doc_prefix is not None and not (is_bge_v15 and doc_prefix == ""):
+            prefix = "" if doc_prefix == "none" else doc_prefix
+        elif is_bge_v15:
+            prefix = ""
+        elif "nomic-embed-text" in m:
+            prefix = NOMIC_DOCUMENT_PREFIX
+        elif "e5-" in m:
+            prefix = E5_DOCUMENT_PREFIX
+        else:
+            prefix = ""
+    if not prefix or text.startswith(prefix):
+        return text
+    return f"{prefix}{text}"
+
 
 # Circuit breaker + retry tuning (IDX-B-002, IDX-B-004).
 # BE-B-014: defaults; CompassConfig overrides at Embedder.__init__.
@@ -86,9 +128,7 @@ _loop_embed_semaphores: "weakref.WeakValueDictionary[int, asyncio.Semaphore]" = 
 # Strong refs keyed on the loop object keep each loop's semaphore alive for
 # the loop's lifetime (WeakValueDictionary alone would let it die between
 # awaits while no coroutine holds it). Entries drop when the loop is GC'd.
-_loop_embed_semaphore_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = (
-    weakref.WeakKeyDictionary()
-)
+_loop_embed_semaphore_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
 
 
 def _get_global_embed_semaphore() -> asyncio.Semaphore:
@@ -163,15 +203,45 @@ class EmbeddingProvider:
         self.model = model
         self.api_key = api_key
         # None means "use this provider's default prefix"; "" means "no prefix"
-        # (an explicit operator choice). We distinguish them deliberately.
-        self.query_prefix = (
-            query_prefix if query_prefix is not None else self.default_query_prefix
+        # (an explicit operator choice), except for BGE v1.5 models where earlier
+        # `--embedder npu` configs emitted `""` to suppress nomic prefixes and
+        # BGE v1.5 requires asymmetric query prefixing (queries prefixed, docs unprefixed).
+        m_low = (model or "").lower()
+        is_bge_v15 = (not self.is_in_process) and (
+            "bge-" in m_low and "m3" not in m_low
         )
-        self.document_prefix = (
-            document_prefix
-            if document_prefix is not None
-            else self.default_document_prefix
-        )
+        is_e5 = (not self.is_in_process) and ("e5-" in m_low)
+        if is_bge_v15:
+            if query_prefix is None or query_prefix == "":
+                self.query_prefix = BGE_QUERY_PREFIX
+            elif query_prefix == "none":
+                self.query_prefix = ""
+            else:
+                self.query_prefix = query_prefix
+            if (
+                document_prefix is None
+                or document_prefix == ""
+                or document_prefix == "none"
+            ):
+                self.document_prefix = ""
+            else:
+                self.document_prefix = document_prefix
+        elif is_e5:
+            self.query_prefix = (
+                query_prefix if query_prefix is not None else E5_QUERY_PREFIX
+            )
+            self.document_prefix = (
+                document_prefix if document_prefix is not None else E5_DOCUMENT_PREFIX
+            )
+        else:
+            self.query_prefix = (
+                query_prefix if query_prefix is not None else self.default_query_prefix
+            )
+            self.document_prefix = (
+                document_prefix
+                if document_prefix is not None
+                else self.default_document_prefix
+            )
         # F-01019c5c: dim is a provider value (override via Embedder /
         # create_provider). CompassConfig.embedding_dim is not wired here —
         # that knob lives in config.py (cross-domain; skipped this wave).
@@ -193,9 +263,10 @@ class EmbeddingProvider:
         kind is 'query' or 'document'. Unknown kinds get the document prefix
         (the conservative default — corpus embeddings outnumber queries).
         """
-        if kind == "query":
-            return f"{self.query_prefix}{text}"
-        return f"{self.document_prefix}{text}"
+        prefix = self.query_prefix if kind == "query" else self.document_prefix
+        if not prefix or text.startswith(prefix):
+            return text
+        return f"{prefix}{text}"
 
     # --- transport ---------------------------------------------------------
     @property
@@ -377,8 +448,7 @@ class OpenAICompatibleProvider(EmbeddingProvider):
                     if isinstance(m, dict)
                 ]
                 if any(
-                    n == self.model or n.startswith(f"{self.model}:")
-                    for n in names
+                    n == self.model or n.startswith(f"{self.model}:") for n in names
                 ):
                     return True
             elif response.status_code in (401, 403):
@@ -410,6 +480,7 @@ def _deterministic_hash_vector(text: str, dim: int) -> np.ndarray:
 def _sentence_transformers_available() -> bool:
     try:
         import sentence_transformers  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -520,12 +591,8 @@ class LocalEmbeddingProvider(EmbeddingProvider):
     def embed_batch(self, texts: List[str]) -> List[list]:
         model = self._maybe_st_model()
         if model is not None:
-            arr = model.encode(
-                texts, convert_to_numpy=True, show_progress_bar=False
-            )
-            return [
-                np.asarray(v, dtype=np.float32).reshape(-1).tolist() for v in arr
-            ]
+            arr = model.encode(texts, convert_to_numpy=True, show_progress_bar=False)
+            return [np.asarray(v, dtype=np.float32).reshape(-1).tolist() for v in arr]
         return [self.embed_one(t) for t in texts]
 
     async def health_check(self, client: httpx.AsyncClient) -> bool:
@@ -691,7 +758,9 @@ class Embedder:
 
         # Build the provider behind the orchestration layer. Unknown names
         # raise (F-83e9d70d) — do not silently POST the Ollama protocol.
-        self.provider_name = (provider or DEFAULT_PROVIDER).strip().lower() or DEFAULT_PROVIDER
+        self.provider_name = (
+            provider or DEFAULT_PROVIDER
+        ).strip().lower() or DEFAULT_PROVIDER
         self._provider = create_provider(
             provider=provider,
             base_url=base_url,
@@ -718,9 +787,7 @@ class Embedder:
             int(retry_attempts) if retry_attempts is not None else _RETRY_ATTEMPTS
         )
         self._retry_backoffs = (
-            tuple(retry_backoffs)
-            if retry_backoffs is not None
-            else _RETRY_BACKOFFS
+            tuple(retry_backoffs) if retry_backoffs is not None else _RETRY_BACKOFFS
         )
         self._on_breaker_transition = on_breaker_transition
 
@@ -732,9 +799,7 @@ class Embedder:
         # loop's client (tests read this field).
         self._client: Optional[httpx.AsyncClient] = None
         self._loop_clients: Dict[int, httpx.AsyncClient] = {}
-        self._loop_client_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = (
-            weakref.WeakKeyDictionary()
-        )
+        self._loop_client_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = weakref.WeakKeyDictionary()
         self._loop_client_janitors: Dict[int, "asyncio.Task[None]"] = {}
 
         # Circuit breaker state (IDX-B-002 + BE-B-006).
@@ -756,13 +821,9 @@ class Embedder:
         # as _get_global_embed_semaphore / _loop_clients. _breaker_lock is
         # the same shape (sibling, not a new finding).
         self._loop_inflight_locks: Dict[int, asyncio.Lock] = {}
-        self._loop_inflight_lock_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = (
-            weakref.WeakKeyDictionary()
-        )
+        self._loop_inflight_lock_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
         self._loop_breaker_locks: Dict[int, asyncio.Lock] = {}
-        self._loop_breaker_lock_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = (
-            weakref.WeakKeyDictionary()
-        )
+        self._loop_breaker_lock_owners: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
 
         # Metrics (IDX-B-003 + BE-B-005 + BE-B-013).
         # latency_samples is a bounded deque of per-call latency in
@@ -828,9 +889,7 @@ class Embedder:
         key = id(loop)
         client = self._loop_clients.get(key)
         if client is None or client.is_closed:
-            client = httpx.AsyncClient(
-                base_url=self.base_url, timeout=self.timeout
-            )
+            client = httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout)
             self._loop_clients[key] = client
             try:
                 self._loop_client_owners[loop] = client
@@ -991,9 +1050,7 @@ class Embedder:
             hint = "check embedding API key"
         elif status == 404:
             path = getattr(self._provider, "endpoint_path", "")
-            hint = (
-                f"wrong embed path {path} for provider {self.provider_name}"
-            )
+            hint = f"wrong embed path {path} for provider {self.provider_name}"
         elif status == 429:
             retry_after = response.headers.get("Retry-After")
             hint = "rate limited"
@@ -1031,9 +1088,7 @@ class Embedder:
                     self._set_breaker_state("half_open")
                     return
                 # Cooldown elapsed but another probe is racing — fast fail.
-                raise self._circuit_breaker_error(
-                    "half-open (probe in flight)"
-                )
+                raise self._circuit_breaker_error("half-open (probe in flight)")
             raise self._circuit_breaker_error("open")
         if state == "half_open":
             # Probe already in flight — sibling requests fast-fail to avoid
@@ -1130,9 +1185,7 @@ class Embedder:
 
         last_success = self._metrics["last_success_at"]
         time_since_last_success_ms = (
-            (time.monotonic() - last_success) * 1000.0
-            if last_success > 0
-            else None
+            (time.monotonic() - last_success) * 1000.0 if last_success > 0 else None
         )
 
         return {
@@ -1178,9 +1231,7 @@ class Embedder:
         headers = self._provider.request_headers()
         for attempt in range(1, attempts + 1):
             try:
-                response = await client.post(
-                    endpoint, json=payload, headers=headers
-                )
+                response = await client.post(endpoint, json=payload, headers=headers)
                 if response.status_code >= 500:
                     # Transient server error — retry.
                     err = (
@@ -1260,9 +1311,7 @@ class Embedder:
             # the canonical _breaker_check would falsely reject it, so we
             # only guard the closed→open transition during the queue wait.
             if self._ollama_breaker["state"] == "open":
-                raise self._circuit_breaker_error(
-                    "re-opened during queue wait"
-                )
+                raise self._circuit_breaker_error("re-opened during queue wait")
 
             # SC-003: count the LOGICAL embed exactly once here, regardless
             # of how many retry attempts _post_embed_with_retry makes or
@@ -1367,9 +1416,7 @@ class Embedder:
             queue_wait_ms = (time.monotonic() - queue_start) * 1000.0
             self._metrics["queue_wait_ms_samples"].append(queue_wait_ms)
             if self._ollama_breaker["state"] == "open":
-                raise self._circuit_breaker_error(
-                    "re-opened during queue wait"
-                )
+                raise self._circuit_breaker_error("re-opened during queue wait")
 
             self._metrics["total_calls"] += 1
             await self._inflight_incr()
@@ -1406,9 +1453,7 @@ class Embedder:
             )
         return [self._finalize_vector(raw) for raw in raws]
 
-    async def embed(
-        self, text: str, trace_id: Optional[str] = None
-    ) -> np.ndarray:
+    async def embed(self, text: str, trace_id: Optional[str] = None) -> np.ndarray:
         """
         Generate embedding for a single text.
 
@@ -1447,6 +1492,12 @@ class Embedder:
             return await self._embed_in_process(prefixed_query, trace_id)
         return await self._embed_with_concurrency_cap(prefixed_query, trace_id)
 
+    async def embed_documents(
+        self, texts: List[str], trace_id: Optional[str] = None
+    ) -> np.ndarray:
+        """Embed a batch of corpus documents using document-side retrieval prefixing."""
+        return await self.embed_batch(texts, trace_id=trace_id)
+
     async def embed_batch(
         self, texts: List[str], trace_id: Optional[str] = None
     ) -> np.ndarray:
@@ -1472,9 +1523,7 @@ class Embedder:
             raise ValueError("need at least one array to stack")
 
         if getattr(self._provider, "is_in_process", False):
-            prefixed = [
-                self._provider.apply_prefix(t, "document") for t in texts
-            ]
+            prefixed = [self._provider.apply_prefix(t, "document") for t in texts]
             start = time.monotonic()
             self._metrics["total_calls"] += 1
             raws = self._provider.embed_batch(prefixed)
@@ -1488,13 +1537,9 @@ class Embedder:
             return np.stack(embeddings)
 
         if getattr(self._provider, "supports_native_batch", False):
-            prefixed = [
-                self._provider.apply_prefix(t, "document") for t in texts
-            ]
+            prefixed = [self._provider.apply_prefix(t, "document") for t in texts]
             chunk = max(1, int(_EMBED_BATCH_CHUNK_SIZE))
-            chunks = [
-                prefixed[i : i + chunk] for i in range(0, len(prefixed), chunk)
-            ]
+            chunks = [prefixed[i : i + chunk] for i in range(0, len(prefixed), chunk)]
             parts = await asyncio.gather(
                 *[self._embed_batch_chunk(c, trace_id) for c in chunks]
             )

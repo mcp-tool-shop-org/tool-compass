@@ -120,8 +120,23 @@ class TestManifestAndSyncMetadata:
             keywords=["music", "midi", "piano"],
         )
         emb_txt = enriched.embedding_text()
-        assert "Server (jam): AI Jam Sessions MIDI & synthesis" in emb_txt
+        assert "Domain (jam): AI Jam Sessions MIDI & synthesis" in emb_txt
         assert "Keywords: music, midi, piano" in emb_txt
+
+        # v2.6.3: passive meta tools (`*_status`, `*_health`, `*_list`, `*_info`)
+        # deliberately omit server-wide keywords so terse status descriptions never
+        # gain disproportionate L2 vector concentration on domain action queries.
+        passive = ToolDefinition(
+            name="voice:voice_status",
+            description="Check voice engine health",
+            category="system",
+            server="voice",
+            server_description="Voice soundboard TTS",
+            keywords=["voice", "broadcast", "loudness"],
+        )
+        assert "Domain (" not in passive.embedding_text()
+        assert "Keywords:" not in passive.embedding_text()
+
         roundtripped = ToolDefinition.from_dict(enriched.to_dict())
         assert roundtripped.server_description == enriched.server_description
         assert roundtripped.keywords == ["music", "midi", "piano"]

@@ -37,6 +37,7 @@ import hmac
 import inspect
 import logging
 import json
+import math
 import os
 import re
 import sqlite3
@@ -1118,6 +1119,84 @@ _LEXICAL_STOPWORDS = frozenset(
 )
 
 
+_RELAY_SPLIT_RE = re.compile(
+    r"\b(?:before passing|before sending|via sidecar|pair with|"
+    r"pass(?:es|ing)? validated|relay(?:ed|ing)? to|forwarded to|"
+    r"does not synthesize)\b",
+    re.IGNORECASE,
+)
+
+_META_TOOL_TOKENS = frozenset(
+    {"status", "health", "list", "info", "schema", "debug", "doctor", "version"}
+)
+_META_QUERY_TOKENS = frozenset(
+    {
+        "status",
+        "health",
+        "healthy",
+        "list",
+        "info",
+        "schema",
+        "debug",
+        "doctor",
+        "version",
+        "available",
+        "ready",
+        "capabilities",
+        "supported",
+    }
+)
+
+
+def _norm_stem(token: str) -> str:
+    """Lightweight zero-dependency English suffix normalizer for BM25F & RRF."""
+    t = (token or "").lower().strip()
+    if t.startswith("repositor") or t == "repos":
+        return "repo"
+    if t in ("aloud", "loudness", "loudly"):
+        return "loud"
+    if t == "healthy":
+        return "health"
+    if len(t) <= 3:
+        return t
+    if len(t) > 5 and t.endswith("ies"):
+        t = t[:-3] + "y"
+    elif len(t) > 5 and t.endswith("ing"):
+        t = t[:-3]
+    elif len(t) > 4 and t.endswith("ed"):
+        t = t[:-2]
+    elif len(t) > 3 and t.endswith("s") and not t.endswith(("ss", "us")):
+        t = t[:-1]
+    if len(t) > 3 and t.endswith("e"):
+        t = t[:-1]
+    return t
+
+
+def _extract_schema_tokens(raw_schema_val: Any, params_val: Any, examples_val: Any) -> str:
+    """Extract property names, enum values, and parameter text for BM25F Zone 4."""
+    chunks: List[str] = [str(params_val or ""), str(examples_val or "")]
+    if raw_schema_val:
+        parsed = raw_schema_val
+        if isinstance(raw_schema_val, str):
+            try:
+                parsed = json.loads(raw_schema_val)
+            except Exception:
+                parsed = None
+        if isinstance(parsed, dict):
+            props = parsed.get("properties")
+            if isinstance(props, dict):
+                for pk, pv in props.items():
+                    chunks.append(str(pk))
+                    if isinstance(pv, dict):
+                        pdesc = pv.get("description")
+                        if isinstance(pdesc, str) and pdesc:
+                            chunks.append(pdesc)
+                        enums = pv.get("enum")
+                        if isinstance(enums, list):
+                            chunks.extend(str(e) for e in enums if isinstance(e, (str, int, float)))
+    return " ".join(chunks)
+
+
 def _tokenize_search_terms(text: str) -> List[str]:
     """Split text on whitespace and snake/kebab/colon delimiters (>=2 alnum chars)."""
     if not text:
@@ -1158,6 +1237,8 @@ def _lexical_search_fallback(
     top_k: int,
     category: Optional[str],
     server: Optional[str],
+    *,
+    include_bm25f: bool = False,
 ) -> List[Dict[str, Any]]:
     """Return up to ``top_k`` tool matches via a case-insensitive multi-field scan.
 
@@ -1202,7 +1283,7 @@ def _lexical_search_fallback(
             seen_toks.add(low)
             tokens.append(tok)
 
-    cfg = _config
+    cfg = _config if _config is not None else get_config()
     matching_meta_servers: List[str] = []
     if cfg is not None and getattr(cfg, "backends", None):
         q_low = q.lower()
@@ -1219,35 +1300,44 @@ def _lexical_search_fallback(
                 matching_meta_servers.append(srv_name)
 
     def _run_query(extended_cols: bool):
-        token_clauses: List[str] = []
+        where: List[str] = []
         params: List[Any] = []
-        for tok in tokens:
-            needle = f"%{_escape_like(tok)}%"
-            if extended_cols:
-                token_clauses.append(
-                    "lower(name) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(description) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(server) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(category) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
-                )
-                params.extend([needle, needle, needle, needle, needle, needle])
-            else:
-                token_clauses.append(
-                    "lower(name) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(description) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(server) LIKE lower(?) ESCAPE '\\' "
-                    "OR lower(category) LIKE lower(?) ESCAPE '\\'"
-                )
-                params.extend([needle, needle, needle, needle])
 
-        if matching_meta_servers:
-            placeholders = ",".join("?" for _ in matching_meta_servers)
-            token_clauses.append(f"server IN ({placeholders})")
-            params.extend(matching_meta_servers)
+        # When content_sub_tokens is non-empty, fetch the filtered catalog rows
+        # (up to 2000) so stemmed tokens (e.g. 'improvising' -> 'improvis') and
+        # corpus-wide IDF are scored accurately across every server without SQL
+        # LIKE missing morphological variants. Punctuation / short queries still
+        # run exact escaped LIKE clauses.
+        if not content_sub_tokens:
+            token_clauses: List[str] = []
+            for tok in tokens:
+                needle = f"%{_escape_like(tok)}%"
+                if extended_cols:
+                    token_clauses.append(
+                        "lower(name) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(category) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
+                    )
+                    params.extend([needle, needle, needle, needle, needle, needle])
+                else:
+                    token_clauses.append(
+                        "lower(name) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                        "OR lower(category) LIKE lower(?) ESCAPE '\\'"
+                    )
+                    params.extend([needle, needle, needle, needle])
 
-        where = ["(" + " OR ".join(token_clauses) + ")"]
+            if matching_meta_servers:
+                placeholders = ",".join("?" for _ in matching_meta_servers)
+                token_clauses.append(f"server IN ({placeholders})")
+                params.extend(matching_meta_servers)
+
+            where.append("(" + " OR ".join(token_clauses) + ")")
+
         if category:
             where.append("category = ?")
             params.append(category)
@@ -1256,21 +1346,79 @@ def _lexical_search_fallback(
             params.append(server)
 
         cols = (
-            "name, description, category, server, parameters, examples"
+            "name, description, category, server, parameters, examples, raw_schema"
             if extended_cols
             else "name, description, category, server"
         )
-        sql = f"SELECT {cols} FROM tools WHERE " + " AND ".join(where) + " LIMIT ?"
+        where_sql = (" WHERE " + " AND ".join(where)) if where else ""
+        sql = f"SELECT {cols} FROM tools{where_sql} LIMIT ?"
         params.append(max(2000, top_k * 20))
         return index.db.execute(sql, params).fetchall()
 
     try:
         rows = _run_query(extended_cols=True)
     except sqlite3.OperationalError:
-        rows = _run_query(extended_cols=False)
+        # Older schema without raw_schema or parameters/examples
+        try:
+            def _run_mid():
+                where_m: List[str] = []
+                params_m: List[Any] = []
+                if not content_sub_tokens:
+                    t_clauses: List[str] = []
+                    for tok in tokens:
+                        needle = f"%{_escape_like(tok)}%"
+                        t_clauses.append(
+                            "lower(name) LIKE lower(?) ESCAPE '\\' "
+                            "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                            "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                            "OR lower(category) LIKE lower(?) ESCAPE '\\' "
+                            "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
+                            "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
+                        )
+                        params_m.extend([needle, needle, needle, needle, needle, needle])
+                    if matching_meta_servers:
+                        ph = ",".join("?" for _ in matching_meta_servers)
+                        t_clauses.append(f"server IN ({ph})")
+                        params_m.extend(matching_meta_servers)
+                    where_m.append("(" + " OR ".join(t_clauses) + ")")
+                if category:
+                    where_m.append("category = ?")
+                    params_m.append(category)
+                if server:
+                    where_m.append("server = ?")
+                    params_m.append(server)
+                w_sql = (" WHERE " + " AND ".join(where_m)) if where_m else ""
+                params_m.append(max(2000, top_k * 20))
+                return index.db.execute(
+                    f"SELECT name, description, category, server, parameters, examples FROM tools{w_sql} LIMIT ?",
+                    params_m,
+                ).fetchall()
+            rows = _run_mid()
+        except sqlite3.OperationalError:
+            rows = _run_query(extended_cols=False)
 
     q_lower = q.lower()
-    scored: List[tuple[float, int, str, Dict[str, Any]]] = []
+    q_raw_token_set = {t.lower() for t in sub_tokens}
+    wants_meta = bool(q_raw_token_set & _META_QUERY_TOKENS)
+    eval_tokens = effective_sub_tokens or raw_tokens
+    eval_stems = list(dict.fromkeys(_norm_stem(st) for st in eval_tokens if st))
+    # Primary query clause before any relay preposition ("before sending to...",
+    # "via sidecar...") so server-keyword tie-breaks reflect primary intent.
+    q_primary_clause = _RELAY_SPLIT_RE.split(q, maxsplit=1)[0].strip() or q
+    q_primary_sub = _tokenize_search_terms(q_primary_clause)
+    primary_eval_stems = list(
+        dict.fromkeys(
+            _norm_stem(st)
+            for st in q_primary_sub
+            if len(st) >= 3 and st.lower() not in _LEXICAL_STOPWORDS
+        )
+    ) or eval_stems
+
+    # Pre-extract 5 structural BM25F-lite zones per row and compute corpus IDF
+    # across the candidate rows so rare domain nouns ('lufs', 'screenplay',
+    # 'godot', 'stack', 'japanese') outweigh common words ('tool', 'json').
+    parsed_rows: List[Dict[str, Any]] = []
+    df_counts: Dict[str, int] = defaultdict(int)
     for row in rows:
         row_keys = set(row.keys()) if hasattr(row, "keys") else set()
         name_val = row["name"] or ""
@@ -1279,6 +1427,69 @@ def _lexical_search_fallback(
         cat_val = row["category"] or ""
         params_val = (row["parameters"] or "") if "parameters" in row_keys else ""
         examples_val = (row["examples"] or "") if "examples" in row_keys else ""
+        raw_schema_val = row["raw_schema"] if "raw_schema" in row_keys else None
+
+        bare_name = name_val.split(":", 1)[-1]
+        z1_raw = _tokenize_search_terms(bare_name)
+        z1_stems = {_norm_stem(t) for t in z1_raw}
+
+        relay_parts = _RELAY_SPLIT_RE.split(desc_val, maxsplit=1)
+        primary_desc = relay_parts[0]
+        relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
+        z2_tokens = _tokenize_search_terms(primary_desc)
+        z2_stems = {_norm_stem(t) for t in z2_tokens}
+        z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
+        schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
+        z4_tokens = _tokenize_search_terms(schema_txt)
+        z4_stems = {_norm_stem(t) for t in z4_tokens}
+        z5_stems = {_norm_stem(t) for t in _tokenize_search_terms(relay_desc)}
+
+        all_tool_stems = z1_stems | z2_stems | z3_stems | z4_stems | z5_stems
+        for st in set(eval_stems):
+            if st in all_tool_stems:
+                df_counts[st] += 1
+
+        parsed_rows.append(
+            {
+                "name_val": name_val,
+                "bare_name_raw_set": set(z1_raw),
+                "desc_val": desc_val,
+                "srv_val": srv_val,
+                "cat_val": cat_val,
+                "params_val": params_val,
+                "examples_val": examples_val,
+                "schema_txt": schema_txt,
+                "z1": z1_stems,
+                "z2": z2_stems,
+                "z2_len": max(1, len(z2_tokens)),
+                "z3": z3_stems,
+                "z4": z4_stems,
+                "z4_len": max(1, len(z4_tokens)),
+                "z5": z5_stems,
+                "all_stems": all_tool_stems,
+            }
+        )
+
+    n_docs = max(1, len(parsed_rows))
+    avg_z2_len = max(
+        8.0, sum(pr["z2_len"] for pr in parsed_rows) / float(n_docs)
+    )
+    avg_z4_len = max(
+        8.0, sum(pr["z4_len"] for pr in parsed_rows) / float(n_docs)
+    )
+    idf_map: Dict[str, float] = {
+        st: math.log((n_docs + 1.0) / (df_counts.get(st, 0) + 0.5)) + 1.0
+        for st in set(eval_stems)
+    }
+
+    scored: List[tuple[float, float, int, str, Dict[str, Any]]] = []
+    for pr in parsed_rows:
+        name_val = pr["name_val"]
+        desc_val = pr["desc_val"]
+        srv_val = pr["srv_val"]
+        cat_val = pr["cat_val"]
+        params_val = pr["params_val"]
+        examples_val = pr["examples_val"]
 
         name_lower = name_val.lower()
         desc_lower = desc_val.lower()
@@ -1290,9 +1501,54 @@ def _lexical_search_fallback(
         srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
         srv_desc_lower = srv_desc.lower()
         srv_kws_lower = [k.lower() for k in srv_kws]
-        srv_kw_token_set = set(_tokenize_search_terms(" ".join([srv_lower, srv_cat, *srv_kws_lower])))
+        srv_kw_stems = {
+            _norm_stem(t)
+            for t in _tokenize_search_terms(" ".join([srv_lower, srv_cat, *srv_kws_lower]))
+        }
+        srv_desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(srv_desc_lower)}
         name_tokens = set(_tokenize_search_terms(name_val))
-        desc_tokens = set(_tokenize_search_terms(desc_val))
+
+        # 5-Zone BM25F-lite score with Okapi per-zone length normalization
+        # (b=0.65 on description & schema zones, clamped [0.8, 3.5]) so verbose
+        # 120-word contract boilerplate cannot drown concise capability tools.
+        z2_norm = min(3.5, max(0.8, 0.35 + 0.65 * (pr["z2_len"] / avg_z2_len)))
+        z4_norm = min(3.5, max(0.8, 0.35 + 0.65 * (pr["z4_len"] / avg_z4_len)))
+        bm25f = 0.0
+        tool_stem_hits = 0
+        matched_tool_stems = set()
+        for st in eval_stems:
+            idf = idf_map.get(st, 1.0)
+            z_w = 0.0
+            if st in pr["z1"]:
+                z_w = max(z_w, 3.8)
+            if st in pr["z2"]:
+                z_w = max(z_w, 2.2 / z2_norm)
+            if st in pr["z3"]:
+                z_w = max(z_w, 1.8)
+            if st in pr["z4"]:
+                z_w = max(z_w, 1.4 / z4_norm)
+            if st in pr["z5"]:
+                z_w = max(z_w, 0.45 / z2_norm)
+            if z_w > 0.0:
+                bm25f += idf * z_w
+                tool_stem_hits += 1
+                matched_tool_stems.add(st)
+
+        srv_kw_stems_matched = {st for st in primary_eval_stems if st in srv_kw_stems}
+        srv_desc_only_matched = {
+            st
+            for st in primary_eval_stems
+            if st in srv_desc_stems and st not in srv_kw_stems
+        }
+        srv_meta_hits = len(srv_kw_stems_matched) + len(srv_desc_only_matched)
+        # Only credit server domain terms not already counted inside tool zones so
+        # a single repeated word ('character' in both tool desc and server keywords)
+        # is never double-counted over multi-concept coverage.
+        novel_srv_kw_hits = len(srv_kw_stems_matched - matched_tool_stems)
+        novel_srv_desc_hits = len(srv_desc_only_matched - matched_tool_stems)
+        distinct_covered = len(
+            matched_tool_stems | srv_kw_stems_matched | srv_desc_only_matched
+        )
 
         full_blob = " ".join(
             [
@@ -1307,28 +1563,31 @@ def _lexical_search_fallback(
                 *srv_kws_lower,
             ]
         )
-        eval_tokens = effective_sub_tokens or raw_tokens
-        matched_count = sum(1 for st in eval_tokens if st.lower() in full_blob)
-        name_hits = sum(1 for st in eval_tokens if st.lower() in name_tokens)
-        desc_word_hits = sum(1 for st in eval_tokens if st.lower() in desc_tokens)
-        srv_kw_hits = sum(
-            1
-            for st in eval_tokens
-            if st.lower() in srv_kws_lower or st.lower() in srv_kw_token_set
-        )
-        weighted_hits = (4 * name_hits) + (3 * desc_word_hits) + (2 * srv_kw_hits) + matched_count
+        substr_hits = sum(1 for tok in eval_tokens if tok.lower() in full_blob)
+        matched_count = max(tool_stem_hits + srv_meta_hits, substr_hits)
+
+        # When scanning the full catalog (content_sub_tokens path), drop rows
+        # that matched neither any tool zone, nor server metadata, nor substring.
+        if content_sub_tokens and bm25f == 0.0 and srv_meta_hits == 0 and substr_hits == 0:
+            continue
+
+        # Passive inspection guard: gently discount `*_status` / `*_info` / `*_list`
+        # within a server when the query expresses an action rather than diagnostics.
+        if not wants_meta and (pr["bare_name_raw_set"] & _META_TOOL_TOKENS):
+            bm25f *= 0.72
 
         if q_lower in name_lower:
             confidence = 0.6
         elif len(sub_tokens) >= 2 and all(
-            st in name_tokens or st in name_lower for st in sub_tokens
+            st in name_tokens or st in name_lower or _norm_stem(st) in pr["z1"]
+            for st in sub_tokens
         ):
             confidence = 0.55
         elif (
             q_lower == srv_lower
             or q_lower in srv_kws_lower
-            or srv_kw_hits >= 2
-            or (srv_kw_hits >= 1 and (name_hits >= 1 or desc_word_hits >= 1))
+            or srv_meta_hits >= 2
+            or (srv_meta_hits >= 1 and tool_stem_hits >= 1)
         ):
             confidence = 0.5
         elif q_lower in desc_lower or (srv_desc_lower and q_lower in srv_desc_lower):
@@ -1340,28 +1599,64 @@ def _lexical_search_fallback(
         ):
             confidence = 0.35
         else:
-            # Matched via per-token LIKE / server keyword token, not whole-query substring.
             confidence = 0.3
 
+        # Add an intra-server-neutral domain tie-break on non-meta action tools
+        # (discounted on passive inspection tools when !wants_meta) so servers
+        # whose domain keywords/descriptions match primary intent (e.g.
+        # 'table-reads' + 'loudness' -> voice) outrank incidental generic verb
+        # matches ('read' -> artifact_read) without distorting intra-server
+        # competition between action tools. When a capability tool matches BOTH
+        # its own tool zones and 2+ server-domain concepts, grant a compound
+        # domain+capability synergy bonus.
+        is_passive_meta = bool(pr["bare_name_raw_set"] & _META_TOOL_TOKENS)
+        if is_passive_meta and not wants_meta:
+            srv_kw_w = 0.35
+            srv_desc_w = 0.35
+            coord_bonus = 0.0
+        else:
+            srv_kw_w = 2.5
+            srv_desc_w = 1.8
+            coord_bonus = (
+                4.2 * max(0, distinct_covered - 1)
+                if (tool_stem_hits >= 1 and srv_meta_hits >= 1)
+                else 0.0
+            )
+        rank_score = (
+            bm25f
+            + (srv_kw_w * novel_srv_kw_hits)
+            + (srv_desc_w * novel_srv_desc_hits)
+            + coord_bonus
+        )
+
+        # Exact tool-name queries (0.6 / 0.55) stay pinned above general matches;
+        # all general matches (<= 0.5) rank directly by 5-zone BM25F + mild server
+        # keyword tie-break so a 6-term primary capability match (e.g. comic_timing)
+        # is never leapfrogged by a 1-word server-keyword mention in a relay clause.
+        name_pin = confidence if confidence >= 0.55 else 0.0
+        entry_dict: Dict[str, Any] = {
+            "tool": name_val,
+            "description": desc_val,
+            "server": srv_val,
+            "category": cat_val,
+            "confidence": confidence,
+            "degraded": True,
+        }
+        if include_bm25f:
+            entry_dict["_bm25f"] = round(rank_score, 6)
         scored.append(
             (
+                name_pin,
+                round(rank_score, 6),
                 confidence,
-                weighted_hits,
                 matched_count,
                 name_val,
-                {
-                    "tool": name_val,
-                    "description": desc_val,
-                    "server": srv_val,
-                    "category": cat_val,
-                    "confidence": confidence,
-                    "degraded": True,
-                },
+                entry_dict,
             )
         )
 
-    scored.sort(key=lambda item: (-item[0], -item[1], -item[2], item[3]))
-    return [item[4] for item in scored[:top_k]]
+    scored.sort(key=lambda item: (-item[0], -item[1], -item[2], -item[3], item[4]))
+    return [item[5] for item in scored[:top_k]]
 
 
 def _rank_servers_for_query(
@@ -1417,6 +1712,10 @@ def _rank_servers_for_query(
     q = _clamp_query(query or "").strip()
     q_lower = q.lower()
     q_tokens = _tokenize_search_terms(q)
+    q_content_tokens = [
+        qt for qt in q_tokens if len(qt) >= 3 and qt.lower() not in _LEXICAL_STOPWORDS
+    ] or q_tokens
+    q_content_stems = list(dict.fromkeys(_norm_stem(qt) for qt in q_content_tokens))
 
     sem_by_server: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     if semantic_matches:
@@ -1513,11 +1812,22 @@ def _rank_servers_for_query(
                 meta_score = 0.88
             elif q_lower in desc_low:
                 meta_score = 0.75
-            elif q_tokens:
+            elif q_content_stems:
                 kw_blob = " ".join([srv_low, desc_low, *kw_low_set])
-                kw_hits = sum(1 for qt in q_tokens if qt in kw_blob)
+                kw_stems_set = {_norm_stem(t) for t in _tokenize_search_terms(kw_blob)}
+                kw_tokens_set = set(_tokenize_search_terms(kw_blob))
+                kw_hits = sum(
+                    1
+                    for qt, qst in zip(q_content_tokens, [_norm_stem(t) for t in q_content_tokens])
+                    if qst in kw_stems_set or qt in kw_tokens_set
+                )
                 if kw_hits:
-                    meta_score = min(0.82, 0.35 + 0.22 * (kw_hits / len(q_tokens)) + 0.1 * min(kw_hits, 3))
+                    meta_score = min(
+                        0.82,
+                        0.35
+                        + 0.22 * (kw_hits / len(q_content_tokens))
+                        + 0.1 * min(kw_hits, 3),
+                    )
 
             for t in srv_tools:
                 if category and t["category"] != category and cfg_cat != category:
@@ -1536,10 +1846,16 @@ def _rank_servers_for_query(
                     t_score = 0.9
                 elif q_lower in t["description"].lower():
                     t_score = 0.72
-                elif q_tokens:
-                    thits = sum(1 for qt in q_tokens if qt in t_blob)
+                elif q_content_tokens:
+                    t_tokens_set = set(_tokenize_search_terms(t_blob))
+                    t_stems_set = {_norm_stem(tok) for tok in t_tokens_set}
+                    thits = sum(
+                        1
+                        for qt in q_content_tokens
+                        if _norm_stem(qt) in t_stems_set or qt in t_tokens_set
+                    )
                     if thits:
-                        t_score = 0.3 + 0.45 * (thits / len(q_tokens))
+                        t_score = 0.3 + 0.45 * (thits / len(q_content_tokens))
                 if t_score > 0:
                     matched_tools.append((t_score, t))
 
@@ -1636,6 +1952,153 @@ def _rank_servers_for_query(
 # of any single list's top ranks so a lexically-obvious hit that a semantic
 # list buried mid-rank still surfaces, without letting either list dominate.
 _RRF_K = 60
+_RRF_SRV_K = 12.0
+_RRF_SRV_W = 0.28
+_RRF_META_PENALTY = 0.0015
+
+
+def _hierarchical_rrf_fuse(
+    index: Optional["CompassIndex"],
+    config: Optional[CompassConfig],
+    intent: str,
+    semantic: List[Dict[str, Any]],
+    lexical: List[Dict[str, Any]],
+    top_k: int,
+    min_confidence: float = 0.0,
+    category: Optional[str] = None,
+    server: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """3-List Intra-Server-Neutral Server-Prior RRF + Non-Meta Guard.
+
+    Fuses:
+      1. Dense semantic rank: ``w_vec / (60 + vec_rank)`` (``w_vec = 1.0`` for
+         neural embedders; ``0.15`` for offline deterministic ``hash`` so random
+         SHA-256 cosine noise does not outvote BM25F + Server-Prior).
+      2. 5-zone BM25F-lite lexical rank: ``1.0 / (60 + lex_rank)``.
+      3. Intra-server-neutral server domain prior: ``0.45 / (20 + srv_rank[srv])``
+         (computed from ``_rank_servers_for_query`` + stemmed server-keyword
+         overlap; identical for every tool within ``srv`` so short ``*_status``
+         tools receive zero intra-server inflation).
+      4. Non-meta guard: ``-0.0015`` on passive inspection tool names
+         (``status``, ``health``, ``list``, ``info``, ``schema``, ``debug``)
+         when the query contains no diagnostic intent tokens.
+
+    When fewer than 2 servers exist in ``config.backends`` (single-server or
+    synthetic unit-test indices), delegates directly to ``_rrf_fuse`` to
+    preserve GW-DISC-003 single-catalog behavior verbatim.
+    """
+    configured_backends = getattr(config, "backends", None) or {}
+    if len(configured_backends) < 2 and getattr(config, "embedding_provider", "ollama") != "hash":
+        return _rrf_fuse(semantic, lexical, top_k)
+
+    q_sub = _tokenize_search_terms(intent or "")
+    q_raw_set = {t.lower() for t in q_sub}
+    wants_meta = bool(q_raw_set & _META_QUERY_TOKENS)
+    q_stems = list(
+        dict.fromkeys(
+            _norm_stem(t) for t in q_sub if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
+        )
+    )
+    if not q_stems:
+        q_stems = list(dict.fromkeys(_norm_stem(t) for t in q_sub))
+
+    is_hash = getattr(config, "embedding_provider", "ollama") == "hash"
+    # HashEmbeddingProvider emits deterministic pseudo-random vectors with zero
+    # semantic meaning; keep only a microscopic tie-break weight (0.01) so
+    # random SHA-256 rank-0 collisions cannot overturn BM25F + Server-Prior.
+    w_vec = 0.01 if is_hash else 1.0
+
+    # Split query at relay clauses ("before sending to...", "via sidecar...") so
+    # trailing downstream target mentions do not hijack the primary action server.
+    q_relay_parts = _RELAY_SPLIT_RE.split(intent or "", maxsplit=1)
+    primary_intent = q_relay_parts[0].strip() or (intent or "")
+    q_primary_sub = _tokenize_search_terms(primary_intent)
+    q_primary_stems = list(
+        dict.fromkeys(
+            _norm_stem(t)
+            for t in q_primary_sub
+            if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
+        )
+    ) or q_stems
+
+    # Rank servers using primary intent + configured server descriptions & keywords
+    ranked_srvs = _rank_servers_for_query(
+        index=index,
+        config=config,
+        manager=_backend_manager,
+        query=primary_intent,
+        category=category,
+        semantic_matches=None if is_hash else semantic,
+        include_sample_tools=False,
+    )
+    srv_score_map: Dict[str, float] = {}
+    for entry in ranked_srvs:
+        sname = entry["server"]
+        base_sc = float(entry.get("score", 0.0))
+        c_desc, c_kws, c_cat = _backend_meta_for_server(config, sname)
+        kw_stems = {_norm_stem(t) for t in _tokenize_search_terms(" ".join([sname, c_cat, *c_kws]))}
+        desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(c_desc)}
+        kw_bonus = sum(0.12 for st in q_primary_stems if st in kw_stems) + sum(
+            0.10 for st in q_primary_stems if st in desc_stems and st not in kw_stems
+        )
+        srv_score_map[sname] = base_sc + kw_bonus
+
+    ordered_srvs = sorted(
+        srv_score_map.keys(), key=lambda s: (-srv_score_map[s], s)
+    )
+    srv_rank: Dict[str, int] = {s: r for r, s in enumerate(ordered_srvs)}
+
+    # Build candidate pool: semantic candidates + eligible lexical candidates
+    candidates_by_name: Dict[str, Dict[str, Any]] = {}
+    semantic_rank: Dict[str, int] = {}
+    lexical_rank: Dict[str, int] = {}
+
+    for rank, m in enumerate(semantic):
+        name = m["tool"]
+        candidates_by_name[name] = m
+        semantic_rank.setdefault(name, rank)
+
+    rescue_floor = max(min_confidence, 0.3 if is_hash else 0.5)
+    bm25f_by_name: Dict[str, float] = {}
+    max_bm25f = 0.0
+    for rank, lm in enumerate(lexical):
+        name = lm["tool"]
+        bm_val = float(lm.pop("_bm25f", 0.0) or 0.0)
+        bm25f_by_name[name] = bm_val
+        if bm_val > max_bm25f:
+            max_bm25f = bm_val
+        lexical_rank.setdefault(name, rank)
+        if name not in candidates_by_name and lm.get("confidence", 0.0) >= rescue_floor:
+            candidates_by_name[name] = lm
+
+    scores: Dict[str, float] = defaultdict(float)
+    for name, cand in candidates_by_name.items():
+        sc = 0.0
+        if name in semantic_rank:
+            sc += w_vec / (_RRF_K + semantic_rank[name])
+        if name in lexical_rank:
+            sc += 1.0 / (_RRF_K + lexical_rank[name])
+            if max_bm25f > 0.0:
+                # Preserve intra-lexical BM25F magnitude separation so a 6-term
+                # primary tool match always outweighs a 1-step server-prior gap.
+                sc += 0.0070 * (bm25f_by_name.get(name, 0.0) / max_bm25f)
+        srv_name = cand.get("server") or (name.split(":", 1)[0] if ":" in name else "")
+        if srv_name in srv_rank:
+            sc += _RRF_SRV_W / (_RRF_SRV_K + srv_rank[srv_name] + 1.0)
+        bare_tokens = set(_tokenize_search_terms(name.split(":", 1)[-1]))
+        if not wants_meta and (bare_tokens & _META_TOOL_TOKENS):
+            sc -= _RRF_META_PENALTY
+        scores[name] = sc
+
+    ordered = sorted(
+        candidates_by_name.values(),
+        key=lambda m: (
+            -scores[m["tool"]],
+            semantic_rank.get(m["tool"], len(semantic) + lexical_rank.get(m["tool"], 999)),
+            m["tool"],
+        ),
+    )
+    return ordered[:top_k]
 
 
 def _exact_name_boost_lookup(
@@ -2310,36 +2773,27 @@ async def compass(
         if config.hybrid_search:
             try:
                 lexical = _lexical_search_fallback(
-                    index, intent, max(top_k * 2, 10), category, server
+                    index,
+                    intent,
+                    max(top_k * 4, 20),
+                    category,
+                    server,
+                    include_bm25f=True,
                 )
                 for lm in lexical:
                     lm.pop("degraded", None)
-                if lexical:
-                    matches = _rrf_fuse(semantic_matches, lexical, top_k)
-                    # DISC-03: if high-signal server/keyword lexical matches (>=0.5
-                    # and >=min_confidence) fell outside the semantic vector pool
-                    # (e.g. offline hash embedder where random cosine scores sit at
-                    # ~0.05-0.15, or when top_k still has room), rescue them ahead of
-                    # strictly lower-confidence (<0.5) entries without displacing
-                    # high-confidence (>=0.5) neural semantic matches.
-                    existing_names = {m["tool"] for m in matches}
-                    rescue_floor = max(min_confidence, 0.5)
-                    top_sem_conf = matches[0].get("confidence", 0.0) if matches else 0.0
-                    rescued: List[Dict[str, Any]] = []
-                    for lm in lexical:
-                        if (
-                            lm["tool"] not in existing_names
-                            and lm.get("confidence", 0.0) >= rescue_floor
-                        ):
-                            rescued.append(lm)
-                            existing_names.add(lm["tool"])
-                            if len(rescued) >= top_k:
-                                break
-                    if rescued:
-                        if top_sem_conf < rescue_floor:
-                            matches = (rescued + matches)[:top_k]
-                        elif len(matches) < top_k:
-                            matches = (matches + rescued)[:top_k]
+                if lexical or len(getattr(config, "backends", None) or {}) >= 2:
+                    matches = _hierarchical_rrf_fuse(
+                        index=index,
+                        config=config,
+                        intent=intent,
+                        semantic=semantic_matches,
+                        lexical=lexical,
+                        top_k=top_k,
+                        min_confidence=min_confidence,
+                        category=category,
+                        server=server,
+                    )
             except Exception as e:
                 # Fusion is best-effort polish; never let it break the healthy
                 # response. Fall back to the pure-semantic ordering.

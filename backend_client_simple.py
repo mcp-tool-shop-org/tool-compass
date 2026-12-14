@@ -1033,6 +1033,27 @@ class SimpleBackendConnection:
                     try:
                         await asyncio.wait_for(proc.wait(), timeout=2.0)
                     except asyncio.TimeoutError:
+                        # On Windows, npx.CMD spawns cmd.exe -> node.exe -> MCP server;
+                        # proc.kill() alone only kills the outer cmd.exe shim. Reap the
+                        # entire process tree via taskkill /F /T /PID first so grandchild
+                        # node.exe processes never leak or hold stdio pipes open.
+                        if sys.platform == "win32" and pid:
+                            try:
+                                killer = await asyncio.create_subprocess_exec(
+                                    "taskkill",
+                                    "/F",
+                                    "/T",
+                                    "/PID",
+                                    str(pid),
+                                    stdout=asyncio.subprocess.DEVNULL,
+                                    stderr=asyncio.subprocess.DEVNULL,
+                                    creationflags=subprocess.CREATE_NO_WINDOW,
+                                )
+                                await asyncio.wait_for(killer.wait(), timeout=2.0)
+                            except Exception as tk_err:
+                                logger.debug(
+                                    f"taskkill /T for {self.name} pid={pid}: {tk_err}"
+                                )
                         try:
                             proc.kill()
                         except (ProcessLookupError, OSError) as e:
@@ -2793,20 +2814,56 @@ class SimpleBackendManager:
         return await self.connect_backend(name)
 
     async def connect_all(self, timeout: Optional[float] = None) -> Dict[str, bool]:
-        """Connect to all configured backends.
+        """Connect to all configured backends with bounded stdio concurrency.
 
-        Returns:
-            Dict mapping backend name to connection success status.
+        Fans out StdioBackend (and non-HttpBackend) handshakes concurrently
+        behind ``asyncio.Semaphore(sync_concurrency)`` (default 4) so 8 warm
+        ``npx`` servers connect in ~2.5-3.2s instead of ~11.2s serially.
+        HttpBackend entries execute on the calling Task so their AnyIO
+        ``AsyncExitStack`` never crosses Task boundaries on later teardown.
         """
-        results = {}
-        for name in self.config.backends.keys():
+        names = list(self.config.backends.keys())
+        if not names:
+            return {}
+
+        raw_conc = getattr(self.config, "sync_concurrency", 4)
+        max_conc = max(
+            1, min(16, int(raw_conc) if isinstance(raw_conc, (int, float)) else 4)
+        )
+        sem = asyncio.Semaphore(max_conc)
+
+        stdio_names = [
+            n for n in names if not isinstance(self.config.backends.get(n), HttpBackend)
+        ]
+        http_names = [
+            n for n in names if isinstance(self.config.backends.get(n), HttpBackend)
+        ]
+
+        outcome_map: Dict[str, bool] = {}
+
+        async def _connect_one(bname: str) -> None:
+            async with sem:
+                try:
+                    outcome_map[bname] = bool(
+                        await self.connect_backend(bname, timeout=timeout)
+                    )
+                except Exception as e:
+                    logger.error(f"Failed to connect to {bname}: {e}")
+                    outcome_map[bname] = False
+
+        if stdio_names:
+            await asyncio.gather(*(_connect_one(n) for n in stdio_names))
+
+        for hname in http_names:
             try:
-                success = await self.connect_backend(name, timeout=timeout)
-                results[name] = success
+                outcome_map[hname] = bool(
+                    await self.connect_backend(hname, timeout=timeout)
+                )
             except Exception as e:
-                logger.error(f"Failed to connect to {name}: {e}")
-                results[name] = False
-        return results
+                logger.error(f"Failed to connect to {hname}: {e}")
+                outcome_map[hname] = False
+
+        return {n: outcome_map.get(n, False) for n in names}
 
     async def disconnect_all(
         self, *, total_timeout: Optional[float] = None

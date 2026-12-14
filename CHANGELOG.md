@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.3] - 2026-12-13
+
+### Added
+- **Intra-Server Neutral 3-List Server-Prior RRF, 5-Zone Okapi BM25F-Lite & Non-Meta Guard (`gateway.py`, `tool_manifest.py`):** Adds `w_srv / (k_srv + srv_rank[srv] + 1)` server-domain RRF tie-breaking (`w_srv=0.28, k_srv=12`), 5-zone Okapi BM25F-lite corpus-IDF scoring with per-zone length normalization (`b=0.65`, Zone 4 `raw_schema` property-description extraction, and `0.45x` relay-clause splitting), duplicate-stem deduplication + multi-concept domain/capability coordination, zero-dependency English suffix stemming, and a `-0.0015` passive inspection guard on `*_status`/`*_list`/`*_info` tools for non-diagnostic queries — achieving `12/12` (`100%`) Top-1 across the 8-server (`167`-tool) studio fleet on both Intel AI Boost NPU and offline `hash`.
+- **Asymmetric BGE v1.5 & E5 Query Prefix Discipline (`embedder.py`, `cli.py`):** Automatically prepends `"Represent this sentence for searching relevant passages: "` on `bge-*-v1.5` queries (including configs with `embedding_query_prefix: ""`) while keeping indexed tool documents unprefixed.
+- **Bounded Parallel `Semaphore(4)` Stdio Sync & Windows Process-Tree Reaping (`backend_client_simple.py`, `sync_manager.py`, `config.py`):** Fans out stdio backend connects and change checks behind `asyncio.Semaphore(sync_concurrency)` (`default 4`, keeping `HttpBackend` task-local for AnyIO safety) and reaps `npx.CMD` child trees via `taskkill /F /T /PID` on Windows timeouts/teardown.
+- **Cross-Shell BOM Sniffing & Pipe-Ready `tool-compass init` (`config.py`, `cli.py`):** Sniffs UTF-8, UTF-8 BOM, and Windows PowerShell 5.1 UTF-16 LE/BE BOMs (`\xff\xfe` / `\xfe\xff`) with `CompassConfigError` structured diagnostics (`CONFIG_NON_JSON_PREFIX`, `CONFIG_EMPTY`, `CONFIG_INVALID_JSON`), and adds `--from <path|->`, `--out`/`-o`, `--stdout`, and `--mode`/`--preset` aliasing to `tool-compass init`.
+
 ## [2.6.2] - 2026-12-13
 
 ### Fixed

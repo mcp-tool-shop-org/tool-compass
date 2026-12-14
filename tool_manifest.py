@@ -48,11 +48,17 @@ class ToolDefinition:
     server_description: str = ""
     keywords: List[str] = field(default_factory=list)
 
+    _PASSIVE_META_NAME_TOKENS = frozenset(
+        {"status", "health", "list", "info", "schema", "debug", "doctor", "version"}
+    )
+
     def embedding_text(self) -> str:
         """
         Generate rich text for embedding.
-        Combines description, category, examples, and optional server metadata
-        for better semantic and server-level intent matching.
+        Includes server-domain context ONLY on active capability tools — passive
+        inspection tools (`*_status`, `*_health`, `*_list`, `*_info`, `*_debug`)
+        stay strictly tool-scoped so terse 10-word status descriptions never
+        gain disproportionate L2 vector concentration on domain action queries.
         """
         parts = [
             f"Tool: {self.name}",
@@ -60,11 +66,15 @@ class ToolDefinition:
             f"Description: {self.description}",
         ]
 
-        if self.server_description:
-            parts.append(f"Server ({self.server}): {self.server_description}")
+        bare = self.name.split(":", 1)[-1].lower()
+        bare_tokens = {t for t in bare.replace("-", "_").split("_") if t}
+        is_passive_meta = bool(bare_tokens & self._PASSIVE_META_NAME_TOKENS)
 
-        if self.keywords:
-            parts.append(f"Keywords: {', '.join(self.keywords)}")
+        if not is_passive_meta:
+            if self.server_description:
+                parts.append(f"Domain ({self.server}): {self.server_description}")
+            if self.keywords:
+                parts.append(f"Keywords: {', '.join(self.keywords[:16])}")
 
         if self.examples:
             parts.append(f"Use cases: {'; '.join(self.examples)}")

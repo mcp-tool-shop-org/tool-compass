@@ -22,7 +22,7 @@ Default config directories by platform:
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Literal
+from typing import Any, Dict, List, Optional, Literal, Union
 from pathlib import Path
 import json
 import logging
@@ -107,6 +107,92 @@ class ImportBackend:
 BackendConfig = StdioBackend | HttpBackend | ImportBackend
 
 
+class CompassConfigError(ValueError):
+    """Shipcheck Tier-1 structured error contract (code, message, hint, retryable)."""
+
+    def __init__(
+        self, code: str, message: str, hint: str, retryable: bool = False
+    ) -> None:
+        super().__init__(f"[{code}] {message} (Hint: {hint})")
+        self.code = code
+        self.message = message
+        self.hint = hint
+        self.retryable = retryable
+
+
+def decode_config_bytes(
+    raw: bytes, source_label: str = "compass_config.json"
+) -> Dict[str, Any]:
+    """Decode config JSON across UTF-8, UTF-8 BOM, and Windows PowerShell UTF-16 LE/BE."""
+    if not raw or not raw.strip():
+        raise CompassConfigError(
+            "CONFIG_EMPTY",
+            f"Configuration source '{source_label}' is empty.",
+            "Regenerate with 'tool-compass init --preset full-studio' or verify your stdout pipe.",
+        )
+
+    try:
+        if raw.startswith(b"\xff\xfe"):
+            text = raw[2:].decode("utf-16-le")
+        elif raw.startswith(b"\xfe\xff"):
+            text = raw[2:].decode("utf-16-be")
+        elif raw.startswith(b"\xef\xbb\xbf"):
+            text = raw[3:].decode("utf-8")
+        elif b"\x00" in raw[:64]:
+            text = raw.decode("utf-16")
+        else:
+            text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise CompassConfigError(
+            "CONFIG_INVALID_ENCODING",
+            f"Could not decode '{source_label}' ({exc.encoding}): {exc.reason}.",
+            "Save as UTF-8 or pipe through 'tool-compass init --from -'.",
+        ) from exc
+
+    text = text.replace("\x00", "").strip()
+    if not text:
+        raise CompassConfigError(
+            "CONFIG_EMPTY",
+            f"Configuration source '{source_label}' is empty.",
+            "Regenerate with 'tool-compass init --preset full-studio' or verify your stdout pipe.",
+        )
+
+    first_brace = text.find("{")
+    first_bracket = text.find("[")
+    if first_brace > 0 and (first_bracket == -1 or first_brace < first_bracket):
+        prefix_noise = text[:first_brace].strip()
+        raise CompassConfigError(
+            "CONFIG_NON_JSON_PREFIX",
+            f"Found non-JSON text before '{{' in '{source_label}': {prefix_noise[:80]!r}",
+            "Keep stderr separate from stdout (avoid '2>&1 >') or pipe directly to 'tool-compass init --from -'.",
+        )
+
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise CompassConfigError(
+            "CONFIG_INVALID_JSON",
+            f"Malformed JSON in '{source_label}' at line {exc.lineno}, col {exc.colno}: {exc.msg}",
+            "Run 'tool-compass doctor' or regenerate via 'tool-compass init --preset full-studio'.",
+        ) from exc
+
+    if not isinstance(data, dict):
+        raise CompassConfigError(
+            "CONFIG_ROOT_TYPE",
+            f"Expected JSON object at root of '{source_label}', got {type(data).__name__}.",
+            "Ensure top-level JSON defines 'backends'.",
+        )
+    return data
+
+
+def load_config_source(path_or_dash: Union[str, Path]) -> Dict[str, Any]:
+    """Load and decode a config dict from a filesystem path or '-' (stdin)."""
+    if str(path_or_dash) == "-":
+        return decode_config_bytes(sys.stdin.buffer.read(), source_label="<stdin>")
+    p = Path(path_or_dash).expanduser()
+    return decode_config_bytes(p.read_bytes(), source_label=str(p))
+
+
 @dataclass
 class CompassConfig:
     """Full Tool Compass configuration."""
@@ -173,6 +259,7 @@ class CompassConfig:
     # Sync settings
     sync_check_on_startup: bool = True
     sync_polling_interval: int = 300  # seconds, 0 = disabled
+    sync_concurrency: int = 4  # bounded parallel stdio backend connects (1..16)
 
     # Analytics settings
     analytics_enabled: bool = True
@@ -213,11 +300,10 @@ class CompassConfig:
         process refuses to start until the file is fixed or deleted.
         """
         try:
-            # UTF-8-SIG handles both standard UTF-8 (with non-ASCII chars on
-            # Windows instead of cp1252) and Windows PowerShell UTF-8 BOMs
-            # (\xEF\xBB\xBF) without falsely moving valid configs to .bak.
-            with open(path, encoding="utf-8-sig") as f:
-                data = json.load(f)
+            # Handles UTF-8, UTF-8 BOM (\xef\xbb\xbf), and Windows PowerShell 5.1
+            # UTF-16 LE/BE BOMs (\xff\xfe / \xfe\xff) without falsely moving valid
+            # redirected configs to .bak, while rejecting non-JSON stderr noise.
+            data = decode_config_bytes(path.read_bytes(), source_label=str(path))
         except (
             json.JSONDecodeError,
             OSError,
@@ -437,6 +523,7 @@ class CompassConfig:
         config.sync_polling_interval = data.get(
             "sync_polling_interval", config.sync_polling_interval
         )
+        config.sync_concurrency = data.get("sync_concurrency", config.sync_concurrency)
 
         # Analytics settings
         config.analytics_enabled = data.get(
@@ -525,6 +612,7 @@ class CompassConfig:
             ("exact_match_confidence", float),
             ("analytics_retention_days", int),
             ("compass_inline_schemas_top_n", int),
+            ("sync_concurrency", int),
         ):
             value = getattr(self, fname)
             try:
@@ -677,6 +765,14 @@ class CompassConfig:
                 f"{original} to {clamped}"
             )
             self.analytics_retention_days = clamped
+
+        if not 1 <= self.sync_concurrency <= 16:
+            original = self.sync_concurrency
+            clamped = max(1, min(16, int(self.sync_concurrency)))
+            logger.warning(
+                f"Config value sync_concurrency clamped from {original} to {clamped}"
+            )
+            self.sync_concurrency = clamped
 
         if not 0 <= self.compass_inline_schemas_top_n <= 10:
             original = self.compass_inline_schemas_top_n
@@ -947,6 +1043,7 @@ class CompassConfig:
             "compass_inline_schemas_top_n": self.compass_inline_schemas_top_n,
             "sync_check_on_startup": self.sync_check_on_startup,
             "sync_polling_interval": self.sync_polling_interval,
+            "sync_concurrency": self.sync_concurrency,
             "analytics_enabled": self.analytics_enabled,
             "hot_cache_size": self.hot_cache_size,
             "chain_indexing_enabled": self.chain_indexing_enabled,

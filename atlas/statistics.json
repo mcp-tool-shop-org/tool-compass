@@ -65,7 +65,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "npm",
-      "qualifyingSourceCommits": 16,
+      "qualifyingSourceCommits": 17,
       "rebaseline": null
     },
     {
@@ -99,7 +99,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "root",
-      "qualifyingSourceCommits": 21,
+      "qualifyingSourceCommits": 22,
       "rebaseline": null
     },
     {
@@ -133,7 +133,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "site",
-      "qualifyingSourceCommits": 3,
+      "qualifyingSourceCommits": 4,
       "rebaseline": null
     },
     {
@@ -149,7 +149,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "tests",
-      "qualifyingSourceCommits": 21,
+      "qualifyingSourceCommits": 22,
       "rebaseline": null
     }
   ],
@@ -212,8 +212,8 @@
         "path": ".polyglot-pins.json"
       },
       {
-        "commits": 22,
-        "lines": 324,
+        "commits": 23,
+        "lines": 331,
         "path": "CHANGELOG.md"
       },
       {
@@ -302,8 +302,8 @@
         "path": "assets/logo.png"
       },
       {
-        "commits": 18,
-        "lines": 498,
+        "commits": 19,
+        "lines": 506,
         "path": "atlas/README.md"
       },
       {
@@ -312,18 +312,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 18,
-        "lines": 1815,
+        "commits": 19,
+        "lines": 1847,
         "path": "atlas/page.json"
       },
       {
-        "commits": 18,
-        "lines": 4597,
+        "commits": 19,
+        "lines": 4629,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 18,
-        "lines": 20135,
+        "commits": 19,
+        "lines": 20973,
         "path": "atlas/structure.json"
       },
       {
@@ -332,8 +332,8 @@
         "path": "backend_client_mcp.py"
       },
       {
-        "commits": 10,
-        "lines": 4813,
+        "commits": 11,
+        "lines": 5225,
         "path": "backend_client_simple.py"
       },
       {
@@ -347,8 +347,8 @@
         "path": "chain_indexer.py"
       },
       {
-        "commits": 11,
-        "lines": 2371,
+        "commits": 12,
+        "lines": 2415,
         "path": "cli.py"
       },
       {
@@ -407,8 +407,8 @@
         "path": "fly.toml"
       },
       {
-        "commits": 17,
-        "lines": 5962,
+        "commits": 18,
+        "lines": 6111,
         "path": "gateway.py"
       },
       {
@@ -432,8 +432,8 @@
         "path": "npm/README.md"
       },
       {
-        "commits": 21,
-        "lines": 361,
+        "commits": 22,
+        "lines": 365,
         "path": "npm/bin/tool-compass.js"
       },
       {
@@ -442,13 +442,13 @@
         "path": "npm/logo-lockup.png"
       },
       {
-        "commits": 6,
-        "lines": 54,
+        "commits": 7,
+        "lines": 58,
         "path": "npm/package-lock.json"
       },
       {
-        "commits": 17,
-        "lines": 34,
+        "commits": 18,
+        "lines": 36,
         "path": "npm/package.json"
       },
       {
@@ -457,8 +457,8 @@
         "path": "npm/test/smoke.test.js"
       },
       {
-        "commits": 23,
-        "lines": 90,
+        "commits": 24,
+        "lines": 92,
         "path": "pyproject.toml"
       },
       {
@@ -582,8 +582,8 @@
         "path": "site/src/content/docs/handbook/tools.md"
       },
       {
-        "commits": 6,
-        "lines": 78,
+        "commits": 7,
+        "lines": 80,
         "path": "site/src/site-config.ts"
       },
       {
@@ -732,8 +732,8 @@
         "path": "tests/test_ui.py"
       },
       {
-        "commits": 2,
-        "lines": 699,
+        "commits": 3,
+        "lines": 811,
         "path": "tests/test_v2_6_0_discovery_and_multimodal.py"
       },
       {
@@ -762,9 +762,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-14T00:21:15.146Z",
+  "generatedAt": "2026-12-14T01:41:38.464Z",
   "generatedFrom": {
-    "commit": "22da525cd7adfc2e8373887a2e16c9976f33c216"
+    "commit": "e3e2e12856389f800af509eab7d59f2e135e7029"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -792,23 +792,23 @@
     {
       "a": "CHANGELOG.md",
       "b": "npm/bin/tool-compass.js",
-      "either": 21,
-      "shared": 14,
-      "strength": 0.666667
+      "either": 22,
+      "shared": 15,
+      "strength": 0.681818
     },
     {
       "a": "CHANGELOG.md",
       "b": "npm/package.json",
-      "either": 19,
-      "shared": 14,
-      "strength": 0.736842
+      "either": 20,
+      "shared": 15,
+      "strength": 0.75
     },
     {
       "a": "CHANGELOG.md",
       "b": "pyproject.toml",
-      "either": 24,
-      "shared": 15,
-      "strength": 0.625
+      "either": 25,
+      "shared": 16,
+      "strength": 0.64
     },
     {
       "a": "README.es.md",
@@ -1009,83 +1009,83 @@
     {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 15,
-      "shared": 15,
+      "either": 16,
+      "shared": 16,
       "strength": 1
     },
     {
       "a": "backend_client_simple.py",
       "b": "gateway.py",
-      "either": 10,
-      "shared": 5,
-      "strength": 0.5
+      "either": 11,
+      "shared": 6,
+      "strength": 0.545455
     },
     {
       "a": "cli.py",
       "b": "config.py",
-      "either": 7,
+      "either": 8,
       "shared": 4,
-      "strength": 0.571429
+      "strength": 0.5
     },
     {
       "a": "npm/bin/tool-compass.js",
       "b": "npm/package.json",
-      "either": 16,
-      "shared": 14,
-      "strength": 0.875
+      "either": 17,
+      "shared": 15,
+      "strength": 0.882353
     },
     {
       "a": "npm/bin/tool-compass.js",
       "b": "pyproject.toml",
-      "either": 22,
-      "shared": 14,
-      "strength": 0.636364
+      "either": 23,
+      "shared": 15,
+      "strength": 0.652174
     },
     {
       "a": "npm/package.json",
       "b": "pyproject.toml",
-      "either": 20,
-      "shared": 14,
-      "strength": 0.7
+      "either": 21,
+      "shared": 15,
+      "strength": 0.714286
     }
   ],
   "parameters": {
-    "appliedChangesetLimit": 35.5,
+    "appliedChangesetLimit": 35.75,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -1094,16 +1094,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-13T16:40:55-05:00",
-    "inScopeFiles": 142,
+    "headDate": "2026-12-13T19:27:15-05:00",
+    "inScopeFiles": 143,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 83,
+    "qualifyingCommits": 84,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-16T21:40:55.000Z",
+    "since": "2026-06-17T00:27:15.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",
