@@ -1858,18 +1858,16 @@ def _claude_desktop_snippet() -> str:
 
 
 def _minimal_config_json() -> str:
-    """Serialize a minimal-but-valid compass_config.json.
+    """Serialize a minimal-but-valid compass_config.json without env secrets."""
+    from config import CompassConfig
 
-    Fallback used only when the repo's ``compass_config.example.json`` cannot
-    be located (e.g. a wheel install that doesn't ship the example). Rather
-    than duplicate the full schema, we round-trip the in-code defaults through
-    ``CompassConfig.to_dict()`` so the written file always tracks the live
-    schema (including any new fields a sibling agent adds to the dataclass).
-    The empty ``backends: {}`` skeleton signals the user to fill it in.
-    """
-    from config import get_default_config
-
-    return json.dumps(get_default_config().to_dict(), indent=2)
+    cfg = CompassConfig(
+        backends={},
+        ollama_url=os.environ.get("OLLAMA_URL", "http://localhost:11434"),
+        auto_sync=True,
+        progressive_disclosure=True,
+    )
+    return json.dumps(cfg.to_public_dict(), indent=2)
 
 
 def _locate_example_config() -> Optional[Path]:
