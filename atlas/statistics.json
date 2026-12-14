@@ -303,7 +303,7 @@
       },
       {
         "commits": 18,
-        "lines": 525,
+        "lines": 498,
         "path": "atlas/README.md"
       },
       {
@@ -313,17 +313,17 @@
       },
       {
         "commits": 18,
-        "lines": 1870,
+        "lines": 1815,
         "path": "atlas/page.json"
       },
       {
         "commits": 18,
-        "lines": 4582,
+        "lines": 4597,
         "path": "atlas/statistics.json"
       },
       {
         "commits": 18,
-        "lines": 20164,
+        "lines": 20135,
         "path": "atlas/structure.json"
       },
       {
@@ -348,7 +348,7 @@
       },
       {
         "commits": 11,
-        "lines": 2368,
+        "lines": 2371,
         "path": "cli.py"
       },
       {
@@ -363,18 +363,8 @@
       },
       {
         "commits": 10,
-        "lines": 1022,
+        "lines": 1024,
         "path": "config.py"
-      },
-      {
-        "commits": 1,
-        "lines": 1,
-        "path": "db/chains.backend"
-      },
-      {
-        "commits": 1,
-        "lines": 1,
-        "path": "db/chains.dim"
       },
       {
         "commits": 1,
@@ -743,7 +733,7 @@
       },
       {
         "commits": 2,
-        "lines": 696,
+        "lines": 699,
         "path": "tests/test_v2_6_0_discovery_and_multimodal.py"
       },
       {
@@ -772,9 +762,9 @@
     "level": "low",
     "reason": "fewer than 25 source files reach 10 revisions in the window"
   },
-  "generatedAt": "2026-12-13T21:34:09.807Z",
+  "generatedAt": "2026-12-14T00:21:15.146Z",
   "generatedFrom": {
-    "commit": "c1e8a6f4d523b4489af6eb7d56d68f8894c227e1"
+    "commit": "22da525cd7adfc2e8373887a2e16c9976f33c216"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -1104,7 +1094,7 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "revision-depth",
-    "headDate": "2026-12-13T16:30:02-05:00",
+    "headDate": "2026-12-13T16:40:55-05:00",
     "inScopeFiles": 142,
     "pinnedStart": null,
     "priorFloor": "fallen",
@@ -1113,7 +1103,7 @@
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-16T21:30:02.000Z",
+    "since": "2026-06-16T21:40:55.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

@@ -1055,6 +1055,69 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+_LEXICAL_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "can",
+        "check",
+        "create",
+        "do",
+        "for",
+        "from",
+        "get",
+        "give",
+        "how",
+        "i",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "list",
+        "look",
+        "make",
+        "me",
+        "my",
+        "no",
+        "not",
+        "of",
+        "on",
+        "or",
+        "our",
+        "out",
+        "over",
+        "run",
+        "set",
+        "show",
+        "so",
+        "the",
+        "their",
+        "that",
+        "this",
+        "to",
+        "turn",
+        "up",
+        "use",
+        "using",
+        "we",
+        "what",
+        "when",
+        "which",
+        "with",
+        "without",
+        "you",
+        "your",
+    }
+)
+
+
 def _tokenize_search_terms(text: str) -> List[str]:
     """Split text on whitespace and snake/kebab/colon delimiters (>=2 alnum chars)."""
     if not text:
@@ -1121,9 +1184,19 @@ def _lexical_search_fallback(
     if not raw_tokens:
         raw_tokens = [q]
     sub_tokens = _tokenize_search_terms(q)
+    content_sub_tokens = [
+        st for st in sub_tokens if len(st) >= 3 and st.lower() not in _LEXICAL_STOPWORDS
+    ]
+    effective_sub_tokens = content_sub_tokens if content_sub_tokens else sub_tokens
+
     tokens: List[str] = []
     seen_toks = set()
-    for tok in [*raw_tokens, *sub_tokens]:
+    seed_tokens = (
+        content_sub_tokens
+        if content_sub_tokens
+        else [*raw_tokens, *sub_tokens]
+    )
+    for tok in seed_tokens:
         low = tok.lower()
         if low not in seen_toks:
             seen_toks.add(low)
@@ -1135,9 +1208,13 @@ def _lexical_search_fallback(
         q_low = q.lower()
         for srv_name in cfg.backends.keys():
             s_desc, s_kws, s_cat = _backend_meta_for_server(cfg, srv_name)
+            s_kw_tokens = set(_tokenize_search_terms(" ".join([srv_name, s_cat, *s_kws])))
+            s_desc_tokens = set(_tokenize_search_terms(s_desc))
+            meta_tokens = s_kw_tokens | s_desc_tokens
             meta_blob = " ".join([srv_name, s_desc, s_cat, *s_kws]).lower()
             if q_low in meta_blob or (
-                sub_tokens and any(st in meta_blob for st in sub_tokens)
+                effective_sub_tokens
+                and any(st.lower() in meta_tokens for st in effective_sub_tokens)
             ):
                 matching_meta_servers.append(srv_name)
 
@@ -1184,7 +1261,7 @@ def _lexical_search_fallback(
             else "name, description, category, server"
         )
         sql = f"SELECT {cols} FROM tools WHERE " + " AND ".join(where) + " LIMIT ?"
-        params.append(max(20, top_k * 5))
+        params.append(max(2000, top_k * 20))
         return index.db.execute(sql, params).fetchall()
 
     try:
@@ -1213,7 +1290,9 @@ def _lexical_search_fallback(
         srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
         srv_desc_lower = srv_desc.lower()
         srv_kws_lower = [k.lower() for k in srv_kws]
+        srv_kw_token_set = set(_tokenize_search_terms(" ".join([srv_lower, srv_cat, *srv_kws_lower])))
         name_tokens = set(_tokenize_search_terms(name_val))
+        desc_tokens = set(_tokenize_search_terms(desc_val))
 
         full_blob = " ".join(
             [
@@ -1228,7 +1307,16 @@ def _lexical_search_fallback(
                 *srv_kws_lower,
             ]
         )
-        matched_count = sum(1 for st in (sub_tokens or raw_tokens) if st.lower() in full_blob)
+        eval_tokens = effective_sub_tokens or raw_tokens
+        matched_count = sum(1 for st in eval_tokens if st.lower() in full_blob)
+        name_hits = sum(1 for st in eval_tokens if st.lower() in name_tokens)
+        desc_word_hits = sum(1 for st in eval_tokens if st.lower() in desc_tokens)
+        srv_kw_hits = sum(
+            1
+            for st in eval_tokens
+            if st.lower() in srv_kws_lower or st.lower() in srv_kw_token_set
+        )
+        weighted_hits = (4 * name_hits) + (3 * desc_word_hits) + (2 * srv_kw_hits) + matched_count
 
         if q_lower in name_lower:
             confidence = 0.6
@@ -1236,7 +1324,12 @@ def _lexical_search_fallback(
             st in name_tokens or st in name_lower for st in sub_tokens
         ):
             confidence = 0.55
-        elif q_lower == srv_lower or q_lower in srv_kws_lower:
+        elif (
+            q_lower == srv_lower
+            or q_lower in srv_kws_lower
+            or srv_kw_hits >= 2
+            or (srv_kw_hits >= 1 and (name_hits >= 1 or desc_word_hits >= 1))
+        ):
             confidence = 0.5
         elif q_lower in desc_lower or (srv_desc_lower and q_lower in srv_desc_lower):
             confidence = 0.4
@@ -1253,6 +1346,7 @@ def _lexical_search_fallback(
         scored.append(
             (
                 confidence,
+                weighted_hits,
                 matched_count,
                 name_val,
                 {
@@ -1266,8 +1360,8 @@ def _lexical_search_fallback(
             )
         )
 
-    scored.sort(key=lambda item: (-item[0], -item[1], item[2]))
-    return [item[3] for item in scored[:top_k]]
+    scored.sort(key=lambda item: (-item[0], -item[1], -item[2], item[3]))
+    return [item[4] for item in scored[:top_k]]
 
 
 def _rank_servers_for_query(
@@ -2112,7 +2206,7 @@ async def compass(
     results: List[SearchResult] = []
     fallback_matches: List[Dict[str, Any]] = []
     try:
-        search_k = max(top_k * 4, 20) if getattr(config, "hybrid_search", False) else top_k
+        search_k = max(top_k * 4, 40) if getattr(config, "hybrid_search", False) else top_k
         results = await index.search(
             query=intent, top_k=search_k, category_filter=category, server_filter=server
         )
@@ -2224,20 +2318,28 @@ async def compass(
                     matches = _rrf_fuse(semantic_matches, lexical, top_k)
                     # DISC-03: if high-signal server/keyword lexical matches (>=0.5
                     # and >=min_confidence) fell outside the semantic vector pool
-                    # and top_k still has room, append them so server-name and
-                    # configured-keyword searches never miss their server's tools.
-                    if len(matches) < top_k:
-                        existing_names = {m["tool"] for m in matches}
-                        rescue_floor = max(min_confidence, 0.5)
-                        for lm in lexical:
-                            if (
-                                lm["tool"] not in existing_names
-                                and lm.get("confidence", 0.0) >= rescue_floor
-                            ):
-                                matches.append(lm)
-                                existing_names.add(lm["tool"])
-                                if len(matches) >= top_k:
-                                    break
+                    # (e.g. offline hash embedder where random cosine scores sit at
+                    # ~0.05-0.15, or when top_k still has room), rescue them ahead of
+                    # strictly lower-confidence (<0.5) entries without displacing
+                    # high-confidence (>=0.5) neural semantic matches.
+                    existing_names = {m["tool"] for m in matches}
+                    rescue_floor = max(min_confidence, 0.5)
+                    top_sem_conf = matches[0].get("confidence", 0.0) if matches else 0.0
+                    rescued: List[Dict[str, Any]] = []
+                    for lm in lexical:
+                        if (
+                            lm["tool"] not in existing_names
+                            and lm.get("confidence", 0.0) >= rescue_floor
+                        ):
+                            rescued.append(lm)
+                            existing_names.add(lm["tool"])
+                            if len(rescued) >= top_k:
+                                break
+                    if rescued:
+                        if top_sem_conf < rescue_floor:
+                            matches = (rescued + matches)[:top_k]
+                        elif len(matches) < top_k:
+                            matches = (matches + rescued)[:top_k]
             except Exception as e:
                 # Fusion is best-effort polish; never let it break the healthy
                 # response. Fall back to the pure-semantic ordering.
@@ -3829,15 +3931,18 @@ async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Di
             trace_id=trace_id,
         ))
 
+    global _startup_sync_done
     await _report_progress(ctx, 10, 100, "sync starting")
     if force:
         await _report_progress(ctx, 40, 100, "full sync")
         result = await sync_manager.full_sync()
+        _startup_sync_done = True
         await _report_progress(ctx, 100, 100, "sync done")
         return _augment_with_health({"action": "full_sync", "result": result, "trace_id": trace_id})
     else:
         await _report_progress(ctx, 40, 100, "sync if needed")
         results = await sync_manager.sync_if_needed()
+        _startup_sync_done = True
         await _report_progress(ctx, 100, 100, "sync done")
         return _augment_with_health({
             "action": "sync_if_needed",

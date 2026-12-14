@@ -535,6 +535,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--preset",
         choices=(
             "jam-studio",
+            "audiobook-studio",
             "creative-worlds",
             "dev-bench",
             "full-studio",
@@ -542,9 +543,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         default=None,
         help=(
-            "Scaffold a curated multi-server preset (jam-studio, creative-worlds, "
-            "dev-bench, full-studio, or minimal) with server descriptions, keywords, "
-            "and tool timeouts."
+            "Scaffold a curated multi-server preset (jam-studio, audiobook-studio, "
+            "creative-worlds, dev-bench, full-studio, or minimal) with server "
+            "descriptions, keywords, and tool timeouts."
         ),
     )
     p_init.add_argument(
@@ -1484,6 +1485,10 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
             "voice",
             "tts",
             "speech",
+            "speak",
+            "aloud",
+            "dialogue",
+            "narration",
             "kokoro",
             "piper",
             "prosody",
@@ -1491,6 +1496,8 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
             "sfx",
             "audio",
             "lufs",
+            "loudness",
+            "broadcast",
         ],
         "default_timeout": 60.0,
         "tool_timeouts": {
@@ -1650,12 +1657,41 @@ _STUDIO_SERVER_CATALOG: Dict[str, Dict[str, Any]] = {
         ],
         "default_timeout": 180.0,
     },
+    "audiobooker": {
+        "type": "stdio",
+        "command": "uvx",
+        "args": ["--from", "audiobooker-ai", "audiobooker", "mcp"],
+        "env": {},
+        "category": "audio",
+        "description": (
+            "Audiobooker (7 tools): convert EPUB/TXT/MD/PDF/DOCX books into "
+            "multi-voice narrated audiobooks (M4B/MP3/Opus/FLAC/WAV) mastered to "
+            "the ACX spec via voice-soundboard."
+        ),
+        "keywords": [
+            "audiobook",
+            "audiobooker",
+            "epub",
+            "m4b",
+            "acx",
+            "narration",
+            "chapters",
+            "casting",
+            "multi-voice",
+            "dialogue",
+        ],
+        "default_timeout": 120.0,
+    },
 }
 
 _STUDIO_PRESETS: Dict[str, Dict[str, Any]] = {
     "jam-studio": {
-        "summary": "Music, neural TTS voice & comedic sidekick desk (~79 tools -> 13 gateway tools)",
+        "summary": "Music, neural TTS voice & comedic sidekick desk (~73 tools -> 13 gateway tools)",
         "servers": ("jam", "voice", "humor"),
+    },
+    "audiobook-studio": {
+        "summary": "EPUB-to-ACX multi-voice audiobook production, neural TTS soundboard & screenplay desk",
+        "servers": ("audiobooker", "voice", "storyboard", "humor"),
     },
     "creative-worlds": {
         "summary": "Screenplay storyboarding, RPG worldbuilding, voice & sidekick desk",

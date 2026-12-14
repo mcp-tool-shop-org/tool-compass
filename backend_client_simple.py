@@ -35,6 +35,7 @@ import contextvars
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -79,10 +80,14 @@ from mcp.client.streamable_http import (
 # headers/timeout/auth/httpx_client_factory) — handled at the call site in
 # connect(), keyed off which callable we bound here.
 try:
-    from mcp.client.streamable_http import streamable_http_client as streamablehttp_client
+    from mcp.client.streamable_http import (
+        streamable_http_client as streamablehttp_client,
+    )
+
     _MCP2_HTTP_CLIENT = True
 except ImportError:
     from mcp.client.streamable_http import streamablehttp_client
+
     _MCP2_HTTP_CLIENT = False
 
 try:
@@ -123,6 +128,25 @@ PER_REQUEST_TIMEOUT = 30.0  # Per-pending-future deadline.
 # Backwards-compat alias for callers that imported the old name.
 STDOUT_READ_TIMEOUT = PER_REQUEST_TIMEOUT
 
+
+def _resolve_stdio_command(command: str, env: Dict[str, str]) -> str:
+    """Resolve Windows PATHEXT batch shims (.cmd/.bat) for create_subprocess_exec.
+
+    Win32 CreateProcessW (used by ``asyncio.create_subprocess_exec``) does not
+    search PATHEXT for extensionless commands like ``npx``, ``npm``, ``pnpm``,
+    or ``yarn`` (which install on Windows as ``npx.CMD``, etc.), raising
+    ``[WinError 2] The system cannot find the file specified``. Resolving only
+    ``.cmd``/``.bat`` shims via ``shutil.which`` avoids ``shell=True`` while
+    leaving ``.exe`` commands and synthetic unit-test command names untouched.
+    """
+    if sys.platform != "win32" or not command or os.path.splitext(command)[1]:
+        return command
+    resolved = shutil.which(command, path=env.get("PATH"))
+    if resolved and os.path.splitext(resolved)[1].lower() in (".cmd", ".bat"):
+        return resolved
+    return command
+
+
 # F-c0d80e5e: execute_tool publishes the resolved deadline here so
 # _send_request / HttpBackendConnection.call_tool honour tool_timeouts
 # above PER_REQUEST_TIMEOUT without changing the call_tool(name, args)
@@ -145,6 +169,7 @@ def _effective_request_timeout(explicit: Optional[float] = None) -> float:
     if inherited is not None:
         return inherited
     return PER_REQUEST_TIMEOUT
+
 
 # BR-B-006: bound the in-flight queue per backend so a slow-loris backend
 # cannot accumulate unbounded Future objects. Pick a value comfortably above
@@ -209,9 +234,7 @@ class BackendNotConnectedError(RuntimeError):
     def __init__(self, backend_name: str, reason: Optional[str] = None):
         self.backend_name = backend_name
         self.reason = reason or "connection not established"
-        super().__init__(
-            f"Not connected to backend: {backend_name} ({self.reason})"
-        )
+        super().__init__(f"Not connected to backend: {backend_name} ({self.reason})")
 
 
 class BackendOverloadedError(RuntimeError):
@@ -340,10 +363,12 @@ def _bound_content_list(content: List[Any]) -> List[Any]:
         except (TypeError, ValueError):
             encoded = str(item).encode("utf-8", errors="replace")
         if total + len(encoded) > STDOUT_LINE_LIMIT:
-            out.append({
-                "type": "text",
-                "text": "[truncated: content exceeded STDOUT_LINE_LIMIT]",
-            })
+            out.append(
+                {
+                    "type": "text",
+                    "text": "[truncated: content exceeded STDOUT_LINE_LIMIT]",
+                }
+            )
             break
         out.append(item)
         total += len(encoded)
@@ -370,6 +395,7 @@ async def _invoke_progress(
 @dataclass
 class ToolInfo:
     """Normalized tool information from a backend."""
+
     name: str
     qualified_name: str
     description: str
@@ -478,12 +504,16 @@ class ConnectionStats:
         # problem. Shutdown-cancelled is operator action, never a failure.
         # Exception: the legacy boolean-API call records failed_calls for
         # any ``success=False`` so existing callers/tests keep working.
-        if outcome in (
-            OUTCOME_PROTOCOL_ERROR,
-            OUTCOME_TRANSPORT_ERROR,
-            OUTCOME_TIMEOUT,
-            OUTCOME_BACKEND_UNAVAILABLE,
-        ) or legacy_failed_call:
+        if (
+            outcome
+            in (
+                OUTCOME_PROTOCOL_ERROR,
+                OUTCOME_TRANSPORT_ERROR,
+                OUTCOME_TIMEOUT,
+                OUTCOME_BACKEND_UNAVAILABLE,
+            )
+            or legacy_failed_call
+        ):
             self.failed_calls += 1
 
         self.outcomes[outcome] = self.outcomes.get(outcome, 0) + 1
@@ -622,9 +652,7 @@ class SimpleBackendConnection:
             self._write_lock = asyncio.Lock()
             self._lock = self._write_lock
         if self._inflight_sem is None:
-            self._inflight_sem = asyncio.Semaphore(
-                MAX_INFLIGHT_REQUESTS_PER_BACKEND
-            )
+            self._inflight_sem = asyncio.Semaphore(MAX_INFLIGHT_REQUESTS_PER_BACKEND)
 
     def _next_id(self) -> int:
         self._request_id += 1
@@ -758,7 +786,17 @@ class SimpleBackendConnection:
         # same object) must be able to send initialize.
         self._shutting_down = False
 
-        timeout = timeout or CONNECTION_TIMEOUT
+        if timeout is None:
+            cfg_dt = getattr(self.backend, "default_timeout", None)
+            cmd_stem = os.path.splitext(os.path.basename(self.backend.command))[
+                0
+            ].lower()
+            if isinstance(cfg_dt, (int, float)) and cfg_dt > 0:
+                timeout = max(CONNECTION_TIMEOUT, float(cfg_dt))
+            elif cmd_stem in ("npx", "uvx", "bunx"):
+                timeout = max(CONNECTION_TIMEOUT, 30)
+            else:
+                timeout = CONNECTION_TIMEOUT
 
         try:
             logger.info(f"Connecting to backend: {self.name} (timeout={timeout}s)")
@@ -774,18 +812,18 @@ class SimpleBackendConnection:
             # canonical place to declare it lives in the config schema (see
             # cross-domain note in skipped[]).
             backend_env = dict(self.backend.env) if self.backend.env else {}
-            inheritance_policy = backend_env.pop(
-                "__env_inheritance__", "all"
-            )
+            inheritance_policy = backend_env.pop("__env_inheritance__", "all")
             if inheritance_policy == "none":
                 env: Dict[str, str] = {}
             else:
                 env = os.environ.copy()
             env.update(backend_env)
-            env.update({
-                "PYTHONIOENCODING": "utf-8",
-                "PYTHONUNBUFFERED": "1",
-            })
+            env.update(
+                {
+                    "PYTHONIOENCODING": "utf-8",
+                    "PYTHONUNBUFFERED": "1",
+                }
+            )
 
             # Windows-specific: use CREATE_NO_WINDOW to prevent console popups
             creationflags = 0
@@ -793,8 +831,9 @@ class SimpleBackendConnection:
                 creationflags = subprocess.CREATE_NO_WINDOW
 
             # Start subprocess (limit caps StreamReader buffer to prevent OOM)
+            resolved_cmd = _resolve_stdio_command(self.backend.command, env)
             self._process = await asyncio.create_subprocess_exec(
-                self.backend.command,
+                resolved_cmd,
                 *self.backend.args,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
@@ -829,12 +868,16 @@ class SimpleBackendConnection:
 
             # Initialize MCP session with timeout
             init_result = await asyncio.wait_for(
-                self._send_request("initialize", {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {},
-                    "clientInfo": {"name": "tool-compass", "version": __version__}
-                }, timeout=timeout),
-                timeout=timeout
+                self._send_request(
+                    "initialize",
+                    {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {},
+                        "clientInfo": {"name": "tool-compass", "version": __version__},
+                    },
+                    timeout=timeout,
+                ),
+                timeout=timeout,
             )
 
             if "error" in init_result:
@@ -982,24 +1025,18 @@ class SimpleBackendConnection:
                             ):
                                 pass
                         except Exception as e:
-                            logger.debug(
-                                f"stdin close for {self.name} failed: {e}"
-                            )
+                            logger.debug(f"stdin close for {self.name} failed: {e}")
                     try:
                         proc.terminate()
                     except (ProcessLookupError, OSError) as e:
-                        logger.debug(
-                            f"terminate() for {self.name} pid={pid}: {e}"
-                        )
+                        logger.debug(f"terminate() for {self.name} pid={pid}: {e}")
                     try:
                         await asyncio.wait_for(proc.wait(), timeout=2.0)
                     except asyncio.TimeoutError:
                         try:
                             proc.kill()
                         except (ProcessLookupError, OSError) as e:
-                            logger.debug(
-                                f"kill() for {self.name} pid={pid}: {e}"
-                            )
+                            logger.debug(f"kill() for {self.name} pid={pid}: {e}")
                         try:
                             # BR-B-008: bound the post-kill wait so a zombie
                             # cannot wedge disconnect_all forever.
@@ -1026,9 +1063,7 @@ class SimpleBackendConnection:
                     if transport is not None:
                         transport.close()
                 except Exception as e:
-                    logger.debug(
-                        f"Transport close for {self.name}: {e}"
-                    )
+                    logger.debug(f"Transport close for {self.name}: {e}")
 
                 # BR-B-003: feed EOF on the StreamReaders so any buffered
                 # chunk inside the reader does not pin the underlying pipe.
@@ -1039,9 +1074,7 @@ class SimpleBackendConnection:
                         if stream is not None:
                             stream.feed_eof()
                     except Exception as e:
-                        logger.debug(
-                            f"feed_eof on {self.name}: {e}"
-                        )
+                        logger.debug(f"feed_eof on {self.name}: {e}")
 
                 self._process = None
 
@@ -1147,9 +1180,7 @@ class SimpleBackendConnection:
                 logger.debug(f"catalog refresh schedule for {self.name} failed: {e}")
             return
 
-        logger.debug(
-            f"Backend {self.name} sent id-less message (method={method})"
-        )
+        logger.debug(f"Backend {self.name} sent id-less message (method={method})")
 
     async def _refresh_catalog(self, notification_method: str) -> None:
         """Re-list tools/prompts/resources after a list_changed notification."""
@@ -1211,18 +1242,14 @@ class SimpleBackendConnection:
                 if self._shutting_down or not self._connected:
                     break
                 try:
-                    await self._send_request(
-                        "ping", {}, timeout=HEALTH_PROBE_TIMEOUT
-                    )
+                    await self._send_request("ping", {}, timeout=HEALTH_PROBE_TIMEOUT)
                 except Exception:
                     try:
                         await self._send_request(
                             "tools/list", {}, timeout=HEALTH_PROBE_TIMEOUT
                         )
                     except Exception as e:
-                        logger.warning(
-                            f"Keepalive failed for {self.name}: {e}"
-                        )
+                        logger.warning(f"Keepalive failed for {self.name}: {e}")
                         self._connected = False
                         break
         except asyncio.CancelledError:
@@ -1294,9 +1321,7 @@ class SimpleBackendConnection:
         # at this moment (no other coroutine can change it without yielding
         # first, and we haven't yielded since the check).
         if self._inflight_sem.locked():
-            raise BackendOverloadedError(
-                self.name, MAX_INFLIGHT_REQUESTS_PER_BACKEND
-            )
+            raise BackendOverloadedError(self.name, MAX_INFLIGHT_REQUESTS_PER_BACKEND)
 
         await self._inflight_sem.acquire()
         self._stats.inflight_count += 1
@@ -1313,8 +1338,7 @@ class SimpleBackendConnection:
                 # disconnect() may have run while we were queued.
                 if self._shutting_down:
                     raise BackendShuttingDownError(
-                        f"Backend {self.name} is shutting down — "
-                        "request cancelled"
+                        f"Backend {self.name} is shutting down — " "request cancelled"
                     )
 
                 request_id = self._next_id()
@@ -1358,12 +1382,10 @@ class SimpleBackendConnection:
             except asyncio.TimeoutError:
                 if self._shutting_down:
                     raise BackendShuttingDownError(
-                        f"Backend {self.name} is shutting down — "
-                        "request cancelled"
+                        f"Backend {self.name} is shutting down — " "request cancelled"
                     )
                 raise asyncio.TimeoutError(
-                    f"Backend {self.name} did not respond within "
-                    f"{deadline}s"
+                    f"Backend {self.name} did not respond within " f"{deadline}s"
                 )
         finally:
             # Whether we succeeded or timed out, don't leak an entry.
@@ -1374,7 +1396,9 @@ class SimpleBackendConnection:
             self._stats.inflight_count = max(0, self._stats.inflight_count - 1)
             self._inflight_sem.release()
 
-    async def _send_notification(self, method: str, params: Optional[Dict[str, Any]] = None):
+    async def _send_notification(
+        self, method: str, params: Optional[Dict[str, Any]] = None
+    ):
         """Send a JSON-RPC notification (no response expected).
 
         BR-A-003: re-checks ``_shutting_down`` inside the write lock so a
@@ -1393,13 +1417,10 @@ class SimpleBackendConnection:
             # Re-check inside the lock for the same reason _send_request does.
             if self._shutting_down:
                 raise BackendShuttingDownError(
-                    f"Backend {self.name} is shutting down — "
-                    "notification cancelled"
+                    f"Backend {self.name} is shutting down — " "notification cancelled"
                 )
             if not self._process or not self._process.stdin:
-                raise BackendNotConnectedError(
-                    self.name, "process pipes missing"
-                )
+                raise BackendNotConnectedError(self.name, "process pipes missing")
 
             notification: Dict[str, Any] = {
                 "jsonrpc": "2.0",
@@ -1424,13 +1445,15 @@ class SimpleBackendConnection:
         """Get normalized tool info list."""
         tools = []
         for tool in self._tools:
-            tools.append(ToolInfo(
-                name=tool.get("name", ""),
-                qualified_name=f"{self.name}:{tool.get('name', '')}",
-                description=tool.get("description", ""),
-                server=self.name,
-                input_schema=tool.get("inputSchema", {}),
-            ))
+            tools.append(
+                ToolInfo(
+                    name=tool.get("name", ""),
+                    qualified_name=f"{self.name}:{tool.get('name', '')}",
+                    description=tool.get("description", ""),
+                    server=self.name,
+                    input_schema=tool.get("inputSchema", {}),
+                )
+            )
         return tools
 
     async def call_tool(
@@ -1465,10 +1488,15 @@ class SimpleBackendConnection:
         start_time = asyncio.get_event_loop().time()
 
         try:
-            result = await self._send_request("tools/call", {
-                "name": tool_name,
-                "arguments": arguments,
-            }, timeout=timeout, progress_callback=progress_callback)
+            result = await self._send_request(
+                "tools/call",
+                {
+                    "name": tool_name,
+                    "arguments": arguments,
+                },
+                timeout=timeout,
+                progress_callback=progress_callback,
+            )
 
             latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
 
@@ -1568,15 +1596,15 @@ class SimpleBackendConnection:
                         else:
                             text_parts.append(str(item))
 
-                self._stats.record_call(
-                    latency_ms=latency_ms, outcome=OUTCOME_SUCCESS
-                )
+                self._stats.record_call(latency_ms=latency_ms, outcome=OUTCOME_SUCCESS)
                 bounded = _bound_content_list(
                     content_list if isinstance(content_list, list) else []
                 )
                 return {
                     "success": True,
-                    "result": "\n".join(text_parts) if text_parts else "Tool executed successfully",
+                    "result": "\n".join(text_parts)
+                    if text_parts
+                    else "Tool executed successfully",
                     "content": bounded,
                 }
 
@@ -1615,9 +1643,7 @@ class SimpleBackendConnection:
             raise
         except asyncio.TimeoutError as e:
             latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
-            self._stats.record_call(
-                latency_ms=latency_ms, outcome=OUTCOME_TIMEOUT
-            )
+            self._stats.record_call(latency_ms=latency_ms, outcome=OUTCOME_TIMEOUT)
             # Distinct type so execute_tool does not record OUTCOME_TIMEOUT
             # a second time. Still a TimeoutError for direct callers.
             raise ToolCallTimeoutError(
@@ -1631,8 +1657,7 @@ class SimpleBackendConnection:
             if self._process and self._process.returncode is not None:
                 self._connected = False
                 logger.warning(
-                    f"Backend {self.name} process died, will reconnect "
-                    "on next call"
+                    f"Backend {self.name} process died, will reconnect " "on next call"
                 )
             raise
         except Exception:
@@ -1645,8 +1670,7 @@ class SimpleBackendConnection:
             if self._process and self._process.returncode is not None:
                 self._connected = False
                 logger.warning(
-                    f"Backend {self.name} process died, will reconnect "
-                    "on next call"
+                    f"Backend {self.name} process died, will reconnect " "on next call"
                 )
             raise
 
@@ -1712,7 +1736,9 @@ class SimpleBackendConnection:
             "backend": self.name,
         }
 
-    async def active_probe(self, timeout: float = HEALTH_PROBE_TIMEOUT) -> Dict[str, Any]:
+    async def active_probe(
+        self, timeout: float = HEALTH_PROBE_TIMEOUT
+    ) -> Dict[str, Any]:
         """Send a lightweight ``tools/list`` request and measure latency.
 
         BR-B-007: an active probe is the only way to detect a backend whose
@@ -1728,7 +1754,11 @@ class SimpleBackendConnection:
         Stats are NOT recorded for probes — probes must not corrupt the
         tool-call health signal.
         """
-        if not self._connected or not self._process or self._process.returncode is not None:
+        if (
+            not self._connected
+            or not self._process
+            or self._process.returncode is not None
+        ):
             return {
                 "ok": False,
                 "error_kind": OUTCOME_BACKEND_UNAVAILABLE,
@@ -1934,11 +1964,13 @@ class HttpBackendConnection:
                 _schema = getattr(tool, "inputSchema", None)
                 if _schema is None:
                     _schema = getattr(tool, "input_schema", None)
-                tools.append({
-                    "name": tool.name,
-                    "description": tool.description or "",
-                    "inputSchema": _schema if _schema is not None else {},
-                })
+                tools.append(
+                    {
+                        "name": tool.name,
+                        "description": tool.description or "",
+                        "inputSchema": _schema if _schema is not None else {},
+                    }
+                )
             cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
                 break
@@ -1955,12 +1987,16 @@ class HttpBackendConnection:
                 else await self._session.list_resources()
             )
             for res in result.resources:
-                dumped = res.model_dump(mode="json") if hasattr(res, "model_dump") else {
-                    "uri": str(getattr(res, "uri", "")),
-                    "name": getattr(res, "name", None),
-                    "description": getattr(res, "description", None),
-                    "mimeType": getattr(res, "mimeType", None),
-                }
+                dumped = (
+                    res.model_dump(mode="json")
+                    if hasattr(res, "model_dump")
+                    else {
+                        "uri": str(getattr(res, "uri", "")),
+                        "name": getattr(res, "name", None),
+                        "description": getattr(res, "description", None),
+                        "mimeType": getattr(res, "mimeType", None),
+                    }
+                )
                 items.append(dumped)
             cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
@@ -1978,11 +2014,15 @@ class HttpBackendConnection:
                 else await self._session.list_prompts()
             )
             for prompt in result.prompts:
-                dumped = prompt.model_dump(mode="json") if hasattr(prompt, "model_dump") else {
-                    "name": getattr(prompt, "name", ""),
-                    "description": getattr(prompt, "description", None),
-                    "arguments": getattr(prompt, "arguments", None),
-                }
+                dumped = (
+                    prompt.model_dump(mode="json")
+                    if hasattr(prompt, "model_dump")
+                    else {
+                        "name": getattr(prompt, "name", ""),
+                        "description": getattr(prompt, "description", None),
+                        "arguments": getattr(prompt, "arguments", None),
+                    }
+                )
                 items.append(dumped)
             cursor = _next_cursor(result)
             if not isinstance(cursor, str) or not cursor:
@@ -1991,7 +2031,11 @@ class HttpBackendConnection:
 
     async def _keepalive_loop(self) -> None:
         try:
-            while not self._shutting_down and self._connected and self._session is not None:
+            while (
+                not self._shutting_down
+                and self._connected
+                and self._session is not None
+            ):
                 await asyncio.sleep(KEEPALIVE_INTERVAL)
                 if self._shutting_down or not self._connected or self._session is None:
                     break
@@ -2134,15 +2178,11 @@ class HttpBackendConnection:
             self._shutting_down = False
             self._stats.connected_at = datetime.now()
             self._stats.last_used = datetime.now()
-            logger.info(
-                f"Connected to {self.name}: {len(self._tools)} tools available"
-            )
+            logger.info(f"Connected to {self.name}: {len(self._tools)} tools available")
             return True
 
         except asyncio.TimeoutError:
-            logger.error(
-                f"HTTP connection to {self.name} timed out after {timeout}s"
-            )
+            logger.error(f"HTTP connection to {self.name} timed out after {timeout}s")
             await self.disconnect()
             return False
         except Exception as e:
@@ -2176,9 +2216,7 @@ class HttpBackendConnection:
             try:
                 await self._exit_stack.aclose()
             except Exception as e:
-                logger.warning(
-                    f"Error closing HTTP connection to {self.name}: {e}"
-                )
+                logger.warning(f"Error closing HTTP connection to {self.name}: {e}")
             self._exit_stack = None
         self._session = None
         self._tools = []
@@ -2192,13 +2230,15 @@ class HttpBackendConnection:
         """
         tools = []
         for tool in self._tools:
-            tools.append(ToolInfo(
-                name=tool.get("name", ""),
-                qualified_name=f"{self.name}:{tool.get('name', '')}",
-                description=tool.get("description", ""),
-                server=self.name,
-                input_schema=tool.get("inputSchema", {}),
-            ))
+            tools.append(
+                ToolInfo(
+                    name=tool.get("name", ""),
+                    qualified_name=f"{self.name}:{tool.get('name', '')}",
+                    description=tool.get("description", ""),
+                    server=self.name,
+                    input_schema=tool.get("inputSchema", {}),
+                )
+            )
         return tools
 
     async def call_tool(
@@ -2229,9 +2269,7 @@ class HttpBackendConnection:
             if progress_callback is not None:
                 call_kw["progress_callback"] = progress_callback
             try:
-                call = self._session.call_tool(
-                    tool_name, arguments, **call_kw
-                )
+                call = self._session.call_tool(tool_name, arguments, **call_kw)
             except TypeError:
                 call = self._session.call_tool(tool_name, arguments)
             res = await asyncio.wait_for(call, timeout=deadline)
@@ -2260,9 +2298,7 @@ class HttpBackendConnection:
             # Success — join TextContent parts for ``result`` and dump the
             # full content array for ``content``.
             text = _join_text_content(content_list)
-            self._stats.record_call(
-                latency_ms=latency_ms, outcome=OUTCOME_SUCCESS
-            )
+            self._stats.record_call(latency_ms=latency_ms, outcome=OUTCOME_SUCCESS)
             return {
                 "success": True,
                 "result": text if text else "Tool executed successfully",
@@ -2288,9 +2324,7 @@ class HttpBackendConnection:
             )
         except asyncio.TimeoutError as e:
             latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
-            self._stats.record_call(
-                latency_ms=latency_ms, outcome=OUTCOME_TIMEOUT
-            )
+            self._stats.record_call(latency_ms=latency_ms, outcome=OUTCOME_TIMEOUT)
             raise ToolCallTimeoutError(
                 f"HTTP backend {self.name} tool call timed out"
             ) from e
@@ -2343,6 +2377,7 @@ class HttpBackendConnection:
         if not self._connected or self._session is None:
             raise BackendNotConnectedError(self.name)
         from pydantic import AnyUrl
+
         try:
             result = await self._session.read_resource(AnyUrl(uri))
         except McpError as e:
@@ -2359,12 +2394,14 @@ class HttpBackendConnection:
             if hasattr(item, "model_dump"):
                 contents.append(item.model_dump(mode="json"))
             else:
-                contents.append({
-                    "uri": str(getattr(item, "uri", uri)),
-                    "mimeType": getattr(item, "mimeType", None),
-                    "text": getattr(item, "text", None),
-                    "blob": getattr(item, "blob", None),
-                })
+                contents.append(
+                    {
+                        "uri": str(getattr(item, "uri", uri)),
+                        "mimeType": getattr(item, "mimeType", None),
+                        "text": getattr(item, "text", None),
+                        "blob": getattr(item, "blob", None),
+                    }
+                )
         return {
             "success": True,
             "uri": uri,
@@ -2413,7 +2450,9 @@ class HttpBackendConnection:
             "backend": self.name,
         }
 
-    async def active_probe(self, timeout: float = HEALTH_PROBE_TIMEOUT) -> Dict[str, Any]:
+    async def active_probe(
+        self, timeout: float = HEALTH_PROBE_TIMEOUT
+    ) -> Dict[str, Any]:
         """Lightweight liveness check via ``send_ping``.
 
         BR-B-007: returns the SAME probe dict shape as
@@ -2639,9 +2678,7 @@ class SimpleBackendManager:
                     # immediately, but actually disconnect / connect outside
                     # the lock.
                     old_conn = self._backends.pop(name, None)
-                    stale_keys = [
-                        k for k, v in self._tool_index.items() if v == name
-                    ]
+                    stale_keys = [k for k, v in self._tool_index.items() if v == name]
                     for k in stale_keys:
                         self._tool_index.pop(k, None)
 
@@ -2683,7 +2720,9 @@ class SimpleBackendManager:
             conn._on_catalog_changed = self._reindex_backend
             connected = False
             # Half-open: a single probe, not CONNECTION_TIMEOUT × retries.
-            attempts = 1 if stats.breaker_state == BREAKER_HALF_OPEN else (MAX_RETRIES + 1)
+            attempts = (
+                1 if stats.breaker_state == BREAKER_HALF_OPEN else (MAX_RETRIES + 1)
+            )
             for attempt in range(attempts):
                 success = await conn.connect(timeout=timeout)
                 if success:
@@ -2736,9 +2775,7 @@ class SimpleBackendManager:
                     try:
                         await extra.disconnect()
                     except Exception as e:
-                        logger.debug(
-                            f"Extra-connection disconnect for {name}: {e}"
-                        )
+                        logger.debug(f"Extra-connection disconnect for {name}: {e}")
             finally:
                 if slot is not None and not slot.done():
                     slot.set_result(result)
@@ -2771,7 +2808,9 @@ class SimpleBackendManager:
                 results[name] = False
         return results
 
-    async def disconnect_all(self, *, total_timeout: Optional[float] = None) -> Dict[str, Any]:
+    async def disconnect_all(
+        self, *, total_timeout: Optional[float] = None
+    ) -> Dict[str, Any]:
         """Disconnect from all backends gracefully.
 
         BR-B-002: the manager lock is held ONLY across the snapshot/clear
@@ -2877,7 +2916,10 @@ class SimpleBackendManager:
             return None
 
         for tool in conn.get_tools():
-            if tool.qualified_name == qualified_name or tool.name == qualified_name.split(":")[-1]:
+            if (
+                tool.qualified_name == qualified_name
+                or tool.name == qualified_name.split(":")[-1]
+            ):
                 return tool.to_dict()
 
         return None
@@ -2921,7 +2963,7 @@ class SimpleBackendManager:
             # splitting on ':'.
             prefix = f"{server_name}:"
             if qualified_name.startswith(prefix):
-                tool_name = qualified_name[len(prefix):]
+                tool_name = qualified_name[len(prefix) :]
             else:
                 tool_name = qualified_name
         elif ":" in qualified_name:
@@ -2942,7 +2984,10 @@ class SimpleBackendManager:
         # F-51e46b4c: fail fast when the breaker is OPEN so we do not pay
         # CONNECTION_TIMEOUT × retries on every call.
         breaker = self._stats_for(server_name)
-        if not self.is_backend_connected(server_name) and not breaker.breaker_can_attempt():
+        if (
+            not self.is_backend_connected(server_name)
+            and not breaker.breaker_can_attempt()
+        ):
             retry_after = breaker.breaker_retry_after()
             return make_error_envelope(
                 error_kind=OUTCOME_BACKEND_UNAVAILABLE,
@@ -3017,9 +3062,7 @@ class SimpleBackendManager:
             return result
         except ToolCallTimeoutError:
             # call_tool already recorded OUTCOME_TIMEOUT. Do not record again.
-            logger.error(
-                f"Tool execution timed out after {timeout}s: {qualified_name}"
-            )
+            logger.error(f"Tool execution timed out after {timeout}s: {qualified_name}")
             return make_error_envelope(
                 error_kind=OUTCOME_TIMEOUT,
                 error=f"Tool execution timed out after {timeout}s",
@@ -3027,9 +3070,7 @@ class SimpleBackendManager:
                 retryable=True,
             )
         except asyncio.TimeoutError:
-            logger.error(
-                f"Tool execution timed out after {timeout}s: {qualified_name}"
-            )
+            logger.error(f"Tool execution timed out after {timeout}s: {qualified_name}")
             # Outer wait_for cancelled a hanging call_tool that did not
             # itself record (e.g. a mock). Record here — the only layer.
             try:
@@ -3098,9 +3139,7 @@ class SimpleBackendManager:
             # TransportError subclass and is deliberately excluded, so a 4xx/
             # 5xx does not trigger a blind retry — it surfaces as a
             # transport_error envelope via the generic handler / call_tool.
-            logger.error(
-                f"Transport error executing {qualified_name}: {transport_err}"
-            )
+            logger.error(f"Transport error executing {qualified_name}: {transport_err}")
             logger.info(f"Attempting reconnect to {server_name}...")
             attempt = 2
             if await self.connect_backend(server_name):
@@ -3126,8 +3165,7 @@ class SimpleBackendManager:
                         return make_error_envelope(
                             error_kind=OUTCOME_TIMEOUT,
                             error=(
-                                f"Tool execution timed out after {timeout}s "
-                                "on retry"
+                                f"Tool execution timed out after {timeout}s " "on retry"
                             ),
                             backend=server_name,
                             retryable=False,
@@ -3143,8 +3181,7 @@ class SimpleBackendManager:
                         return make_error_envelope(
                             error_kind=OUTCOME_TIMEOUT,
                             error=(
-                                f"Tool execution timed out after {timeout}s "
-                                "on retry"
+                                f"Tool execution timed out after {timeout}s " "on retry"
                             ),
                             backend=server_name,
                             retryable=False,
@@ -3199,7 +3236,9 @@ class SimpleBackendManager:
                     note_iso = note_at.isoformat()
                 except Exception:
                     note_iso = None
-            if note_iso and (last_notification_at is None or note_iso > last_notification_at):
+            if note_iso and (
+                last_notification_at is None or note_iso > last_notification_at
+            ):
                 last_notification_at = note_iso
             connected_at = getattr(stats, "connected_at", None)
             last_used = getattr(stats, "last_used", None)
@@ -3240,11 +3279,15 @@ class SimpleBackendManager:
                 "inflight_count": stats.inflight_count,
                 "inflight_peak": stats.inflight_peak,
                 "inflight_cap": MAX_INFLIGHT_REQUESTS_PER_BACKEND,
-                "abandoned_pids": list(conn._abandoned_pids) if conn is not None else [],
+                "abandoned_pids": list(conn._abandoned_pids)
+                if conn is not None
+                else [],
                 "breaker_state": breaker_state,
                 "breaker_consecutive_failures": consecutive,
                 "breaker_retry_after": retry_after,
-                "breaker_transitions": dict(transitions) if isinstance(transitions, dict) else {},
+                "breaker_transitions": dict(transitions)
+                if isinstance(transitions, dict)
+                else {},
                 "last_notification_at": note_iso,
             }
 
@@ -3281,7 +3324,8 @@ class SimpleBackendManager:
         active_results: Dict[str, Dict[str, Any]] = {}
         if active:
             probe_targets = [
-                (name, conn) for name, conn in self._backends.items()
+                (name, conn)
+                for name, conn in self._backends.items()
                 if conn.is_connected
             ]
             if probe_targets:
@@ -3330,9 +3374,7 @@ class SimpleBackendManager:
                 health_signal_pct = round(
                     (1 - conn.stats.failed_calls / eff_denom) * 100, 1
                 )
-                tool_error_rate_pct = round(
-                    (tool_errors / max(total, 1)) * 100, 1
-                )
+                tool_error_rate_pct = round((tool_errors / max(total, 1)) * 100, 1)
                 entry: Dict[str, Any] = {
                     "status": "connected",
                     "tools": len(conn.get_tools()),
@@ -3362,9 +3404,7 @@ class SimpleBackendManager:
             return None
         return self._backends.get(server_name)
 
-    async def list_resources(
-        self, server_name: Optional[str] = None
-    ) -> Dict[str, Any]:
+    async def list_resources(self, server_name: Optional[str] = None) -> Dict[str, Any]:
         """Live-backend resources/list, qualified as server:uri (F-e126a298)."""
         names = [server_name] if server_name else list(self.config.backends.keys())
         resources: List[Dict[str, Any]] = []
@@ -3382,7 +3422,11 @@ class SimpleBackendManager:
                 errors[name] = str(e)
                 continue
             for item in items:
-                uri = item.get("uri") if isinstance(item, dict) else getattr(item, "uri", None)
+                uri = (
+                    item.get("uri")
+                    if isinstance(item, dict)
+                    else getattr(item, "uri", None)
+                )
                 qualified = f"{name}:{uri}" if uri else name
                 entry = dict(item) if isinstance(item, dict) else {"uri": str(uri)}
                 entry["server"] = name
@@ -3421,9 +3465,7 @@ class SimpleBackendManager:
             result.setdefault("server", server_name)
         return result
 
-    async def list_prompts(
-        self, server_name: Optional[str] = None
-    ) -> Dict[str, Any]:
+    async def list_prompts(self, server_name: Optional[str] = None) -> Dict[str, Any]:
         """Live-backend prompts/list, qualified as server:name (F-e126a298)."""
         names = [server_name] if server_name else list(self.config.backends.keys())
         prompts: List[Dict[str, Any]] = []
@@ -3441,7 +3483,11 @@ class SimpleBackendManager:
                 errors[name] = str(e)
                 continue
             for item in items:
-                pname = item.get("name") if isinstance(item, dict) else getattr(item, "name", None)
+                pname = (
+                    item.get("name")
+                    if isinstance(item, dict)
+                    else getattr(item, "name", None)
+                )
                 qualified = f"{name}:{pname}" if pname else name
                 entry = dict(item) if isinstance(item, dict) else {"name": str(pname)}
                 entry["server"] = name

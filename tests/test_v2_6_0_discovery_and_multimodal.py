@@ -27,7 +27,7 @@ import pytest
 
 import cli
 import gateway
-from backend_client_simple import SimpleBackendConnection
+from backend_client_simple import SimpleBackendConnection, _resolve_stdio_command
 from config import CompassConfig, HttpBackend, ImportBackend, StdioBackend
 from embedder import Embedder, HashEmbeddingProvider
 from indexer import CompassIndex
@@ -677,3 +677,113 @@ class TestCliPresetsAndServers:
         assert isinstance(idx.embedder._provider, HashEmbeddingProvider)
         vec = asyncio.run(idx.embedder.embed("scaffold a starter RPG dungeon"))
         assert len(vec) > 0
+
+    def test_windows_cmd_shim_resolution_preserves_exe_and_resolves_cmd(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr("backend_client_simple.sys.platform", "win32")
+        monkeypatch.setattr(
+            "backend_client_simple.shutil.which",
+            lambda cmd, path=None: (
+                r"C:\Program Files\nodejs\npx.CMD"
+                if cmd == "npx"
+                else (r"C:\Python312\python.EXE" if cmd == "python" else None)
+            ),
+        )
+        assert (
+            _resolve_stdio_command("npx", {"PATH": ""})
+            == r"C:\Program Files\nodejs\npx.CMD"
+        )
+        # .exe commands and synthetic test commands stay untouched
+        assert _resolve_stdio_command("python", {"PATH": ""}) == "python"
+        assert _resolve_stdio_command("fake-test-bin", {"PATH": ""}) == "fake-test-bin"
+
+    @pytest.mark.asyncio
+    async def test_large_multi_server_fleet_does_not_starve_later_servers_by_insertion_order(
+        self, tmp_path: Path
+    ):
+        cfg = CompassConfig(
+            backends={
+                "jam": StdioBackend(
+                    command="npx",
+                    description="AI Jam Sessions music practice and audio tools",
+                    keywords=["music", "midi", "piano"],
+                    category="audio",
+                ),
+                "world": StdioBackend(
+                    command="npx",
+                    description="World Forge 2D/2.5D RPG dungeon scaffolding and Godot/Unreal exporters",
+                    keywords=["world", "dungeon", "godot", "unreal", "rpg"],
+                    category="creative",
+                ),
+            },
+            embedding_provider="hash",
+            hybrid_search=True,
+            auto_sync=False,
+        )
+        idx = CompassIndex(
+            index_path=tmp_path / "fleet.hnsw",
+            db_path=tmp_path / "fleet.db",
+            embedder=Embedder(provider="hash"),
+            vector_backend="numpy",
+        )
+        # Insert 65 jam tools FIRST (exceeding the legacy LIMIT 50 cutoff), then world:export_world
+        tools = [
+            ToolDefinition(
+                name=f"jam:audio_helper_{i:02d}",
+                description=f"Analyze a musical groove or panel layout helper {i}",
+                category="audio",
+                server="jam",
+                server_description=cfg.backends["jam"].description,
+                keywords=cfg.backends["jam"].keywords,
+            )
+            for i in range(65)
+        ]
+        tools.append(
+            ToolDefinition(
+                name="world:export_world",
+                description="Export a validated RPG world layout bundle to Godot or Unreal",
+                category="creative",
+                server="world",
+                raw_schema={
+                    "type": "object",
+                    "properties": {"target": {"type": "string"}},
+                },
+                server_description=cfg.backends["world"].description,
+                keywords=cfg.backends["world"].keywords,
+            )
+        )
+        await idx.build_index(tools=tools, use_cache=False)
+
+        gateway._compass_index = idx
+        gateway._config = cfg
+        gateway._startup_sync_done = True
+        mgr = Mock()
+        mgr.config = cfg
+        mgr.is_backend_connected = Mock(return_value=True)
+        mgr.get_tool_schema = Mock(return_value=None)
+        gateway._backend_manager = mgr
+
+        res = await gateway.compass(
+            intent="turn a grid dungeon layout into a playable Godot or Unreal level bundle",
+            top_k=3,
+            min_confidence=0.05,
+            include_schemas=True,
+        )
+        assert res["matches"], "expected matches across 66-tool index"
+        assert res["matches"][0]["tool"] == "world:export_world"
+
+    def test_audiobook_studio_preset_includes_audiobooker_and_voice(
+        self, tmp_path: Path, monkeypatch, capsys
+    ):
+        cfg_path = tmp_path / "ab_compass_config.json"
+        monkeypatch.setenv("TOOL_COMPASS_CONFIG", str(cfg_path))
+        rc = cli.main(
+            ["init", "--preset", "audiobook-studio", "--embedder", "npu", "--json"]
+        )
+        assert rc == 0
+        capsys.readouterr()
+        loaded = CompassConfig.from_file(cfg_path)
+        assert "audiobooker" in loaded.backends
+        assert loaded.backends["audiobooker"].command == "uvx"
+        assert "loudness" in loaded.backends["voice"].keywords

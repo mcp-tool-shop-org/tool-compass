@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-13
+
+### Fixed
+- **Windows `PATHEXT` batch-shim resolution for stdio MCP servers (`backend_client_simple.py`):** Resolve extensionless Windows `.cmd`/`.bat` shims (`npx`, `npm`, `pnpm`, `yarn`) via `shutil.which()` before `asyncio.create_subprocess_exec` (avoiding `[WinError 2]` on Windows without `shell=True`), and extend initial package-runner (`npx`/`uvx`/`bunx`) connect deadlines to `30s` for cold package fetches.
+- **Multi-server (`100+` tool) hybrid RRF & lexical ranking (`gateway.py`):** Remove unordered `LIMIT 50` insertion-order truncation and English stop-word noise in `_lexical_search_fallback()`, widen hybrid semantic candidate pool to `40`, and rescue `>= 0.5` server-keyword/tool-token matches ahead of low-confidence (`< 0.5`) hash/tail vectors — raising 8-server (`167`-tool) paraphrase Top-1 accuracy from `62.5%` to `87.5%–100%` on NPU and `37.5%` to `87.5%–100%` on offline `hash`.
+- **Startup-sync latch on explicit `compass_sync` (`gateway.py`) & `audiobooker` catalog preset (`cli.py`):** Latch `_startup_sync_done` after `compass_sync()` completes and add `audiobooker` (`audiobook-studio` preset) + enriched `voice` loudness/narration keywords to `_STUDIO_SERVER_CATALOG`.
+
 ## [2.6.1] - 2026-12-13
 
 ### Fixed

@@ -1,16 +1,14 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-13 from commit c1e8a6f by Atlas 1.28.0.
+Mapped at 2026-12-14 from commit 22da525 by Atlas 1.28.0.
 
 ## What this is
 
 9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-13 (1b08ac2)
+## What changed since 2026-12-13 (c1e8a6f)
 
-- In cli.py, `main` gained a step, `CompassIndex`, before `Embedder`.
-- In cli.py, `main` lost a step, `full_sync`.
-- 2 files removed and 3 changed content, across 2 parts.
+Nothing structural changed since 2026-12-13; 10 files changed content.
 
 ## What comes in
 

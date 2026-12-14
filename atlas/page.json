@@ -48,38 +48,24 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 3,
+      "changed": 10,
       "moved": 0,
-      "parts": 2,
-      "removed": 2,
+      "parts": 4,
+      "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `CompassIndex`, before `Embedder`.",
-        "subjects": [
-          "cli.py"
-        ]
-      },
-      {
-        "kind": "sequence",
-        "sentence": "In cli.py, `main` lost a step, `full_sync`.",
-        "subjects": [
-          "cli.py"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "2 files removed and 3 changed content, across 2 parts.",
+        "sentence": "Nothing structural changed since 2026-12-13; 10 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "1b08ac2d68df7fe4dc895c1f10a75d4e8f1a6802",
-      "generatedAt": "2026-12-13T21:29:59.833Z"
+      "commit": "c1e8a6f4d523b4489af6eb7d56d68f8894c227e1",
+      "generatedAt": "2026-12-13T21:34:09.807Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [
     {
@@ -118,7 +104,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "c1e8a6f4d523b4489af6eb7d56d68f8894c227e1",
+  "commit": "22da525cd7adfc2e8373887a2e16c9976f33c216",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (50 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
@@ -475,7 +461,7 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-13T21:34:09.807Z",
+  "generatedAt": "2026-12-14T00:21:15.146Z",
   "limits": [
     "11 writes and 4 reads use paths built at run time and are not named here.",
     "5 writes and 37 reads go to a path their caller passes, not to this repository.",
