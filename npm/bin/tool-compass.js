@@ -7,8 +7,8 @@ process.env.MCPTOOLSHOP_LAUNCH_CONFIG = JSON.stringify({
   toolName: "tool-compass",
   owner: "mcp-tool-shop-org",
   repo: "tool-compass",
-  version: "2.6.3",
-  tag: "v2.6.3",
+  version: "2.6.4",
+  tag: "v2.6.4",
 });
 
 // Bare identity flags (no subcommand) must print locally. Requiring

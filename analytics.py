@@ -29,8 +29,18 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Database path
+# Database path (module constant preserved for test monkeypatching)
 ANALYTICS_DB_PATH = Path(__file__).parent / "db" / "compass_analytics.db"
+_DEFAULT_ANALYTICS_DB_PATH = ANALYTICS_DB_PATH
+
+
+def _resolve_default_analytics_db_path(cfg: Optional[Any] = None) -> Path:
+    """Resolve analytics DB path, honoring monkeypatched ANALYTICS_DB_PATH first."""
+    if ANALYTICS_DB_PATH != _DEFAULT_ANALYTICS_DB_PATH:
+        return Path(ANALYTICS_DB_PATH)
+    from config import resolve_analytics_db_path
+
+    return resolve_analytics_db_path(cfg)
 
 # Current analytics schema version. Bump + add a block to _run_migrations
 # whenever the table shape changes. See module docstring for the pattern.
@@ -86,11 +96,16 @@ class CompassAnalytics:
 
     def __init__(
         self,
-        db_path: Path = ANALYTICS_DB_PATH,
+        db_path: Optional[Path] = None,
         hot_cache_size: int = 10,
         chain_min_occurrences: int = 3,
+        config: Optional[Any] = None,
     ):
-        self.db_path = db_path
+        self.db_path = (
+            Path(db_path)
+            if db_path is not None
+            else _resolve_default_analytics_db_path(config)
+        )
         self.hot_cache_size = hot_cache_size
         self.chain_min_occurrences = chain_min_occurrences
 
@@ -1123,9 +1138,17 @@ class CompassAnalytics:
 _analytics_instance: Optional[CompassAnalytics] = None
 
 
-def get_analytics() -> CompassAnalytics:
+def get_analytics(
+    db_path: Optional[Path] = None,
+    config: Optional[Any] = None,
+) -> CompassAnalytics:
     """Get or create the analytics singleton."""
     global _analytics_instance
-    if _analytics_instance is None:
-        _analytics_instance = CompassAnalytics()
+    target_path = (
+        Path(db_path)
+        if db_path is not None
+        else _resolve_default_analytics_db_path(config)
+    )
+    if _analytics_instance is None or Path(_analytics_instance.db_path) != target_path:
+        _analytics_instance = CompassAnalytics(db_path=target_path)
     return _analytics_instance

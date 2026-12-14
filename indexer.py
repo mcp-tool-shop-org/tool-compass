@@ -13,7 +13,7 @@ import numpy as np
 from abc import ABC, abstractmethod
 from collections import deque
 from pathlib import Path
-from typing import List, Dict, Optional, Sequence
+from typing import Any, List, Dict, Optional, Sequence
 from dataclasses import dataclass
 import logging
 import time
@@ -445,10 +445,45 @@ def available_vector_backends() -> tuple:
     return tuple(names)
 
 
-# Configuration
+# Configuration (module constants preserved for test monkeypatching)
 DB_DIR = Path(__file__).parent / "db"
 HNSW_INDEX_PATH = DB_DIR / "compass.hnsw"
 SQLITE_DB_PATH = DB_DIR / "tools.db"
+_DEFAULT_DB_DIR = DB_DIR
+_DEFAULT_HNSW_INDEX_PATH = HNSW_INDEX_PATH
+_DEFAULT_SQLITE_DB_PATH = SQLITE_DB_PATH
+
+
+def resolve_runtime_hnsw_path(
+    index_path: Optional[Path] = None,
+    cfg: Optional[Any] = None,
+) -> Path:
+    """Resolve HNSW index path, honoring explicit arg and monkeypatched globals."""
+    if index_path is not None:
+        return Path(index_path)
+    if HNSW_INDEX_PATH != _DEFAULT_HNSW_INDEX_PATH:
+        return Path(HNSW_INDEX_PATH)
+    if DB_DIR != _DEFAULT_DB_DIR:
+        return Path(DB_DIR) / "compass.hnsw"
+    from config import resolve_hnsw_index_path
+
+    return resolve_hnsw_index_path(cfg)
+
+
+def resolve_runtime_tools_db_path(
+    db_path: Optional[Path] = None,
+    cfg: Optional[Any] = None,
+) -> Path:
+    """Resolve SQLite tools DB path, honoring explicit arg and monkeypatched globals."""
+    if db_path is not None:
+        return Path(db_path)
+    if SQLITE_DB_PATH != _DEFAULT_SQLITE_DB_PATH:
+        return Path(SQLITE_DB_PATH)
+    if DB_DIR != _DEFAULT_DB_DIR:
+        return Path(DB_DIR) / "tools.db"
+    from config import resolve_tools_db_path
+
+    return resolve_tools_db_path(cfg)
 
 # HNSW Parameters (tuned for ~100-1000 tools). Defaults preserved here;
 # CompassConfig (BE-B-008) overrides them at CompassIndex.__init__.
@@ -482,13 +517,14 @@ class CompassIndex:
 
     def __init__(
         self,
-        index_path: Path = HNSW_INDEX_PATH,
-        db_path: Path = SQLITE_DB_PATH,
+        index_path: Optional[Path] = None,
+        db_path: Optional[Path] = None,
         embedder: Optional[Embedder] = None,
         hnsw_m: Optional[int] = None,
         hnsw_ef_construction: Optional[int] = None,
         hnsw_ef_search: Optional[int] = None,
         vector_backend: Optional[str] = None,
+        config: Optional[Any] = None,
     ):
         """Initialize CompassIndex.
 
@@ -500,8 +536,8 @@ class CompassIndex:
         (hnswlib default, numpy fallback, optional sqlite-vec). None resolves
         via resolve_vector_backend() so a missing hnswlib still imports.
         """
-        self.index_path = Path(index_path)
-        self.db_path = Path(db_path)
+        self.index_path = resolve_runtime_hnsw_path(index_path, config)
+        self.db_path = resolve_runtime_tools_db_path(db_path, config)
         self.embedder = embedder or Embedder()
         self.hnsw_m = int(hnsw_m) if hnsw_m is not None else HNSW_M
         self.hnsw_ef_construction = (
@@ -552,8 +588,9 @@ class CompassIndex:
         # same thread. Do not await while holding this lock.
         self._db_write_lock = threading.RLock()
 
-        # Ensure db directory exists
+        # Ensure resolved db/index directories exist (never touch site-packages/db/)
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _embedding_dim(self) -> int:
         """Provider/embedder dim, falling back to the nomic 768 default.
@@ -856,6 +893,63 @@ class CompassIndex:
             cursor = self.db.execute("SELECT id, name FROM tools")
             self._id_to_name = {row["id"]: row["name"] for row in cursor.fetchall()}
 
+    def init_empty(self) -> Dict[str, Any]:
+        """Initialize an empty SQLite tools DB and empty VectorStore on disk.
+
+        Creates the schema, writes an empty index file atomically, and records
+        ``index_meta`` without invoking ``embedder.embed()`` or seeding static
+        demo manifest tools. Used on cold start when backends are configured so
+        ``SyncManager`` populates only configured backend tools cleanly.
+        """
+        start_time = time.time()
+        self._init_db()
+        dim = self._embedding_dim()
+        built_at = time.time()
+        tmp_path = self._hnsw_tmp_path()
+        with self._db_write_lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                self.db.execute("DELETE FROM tools")
+                new_index = self._new_vector_store(dim)
+                # BE-A2-001: allow_replace_deleted=True permits re-adding a
+                # previously-deleted label on the UPDATE path in
+                # add_single_tool. Without it, hnswlib raises on duplicate
+                # labels and silently breaks updates of changed tools.
+                new_index.init_index(
+                    max_elements=1000,
+                    ef_construction=self.hnsw_ef_construction,
+                    M=self.hnsw_m,
+                    allow_replace_deleted=True,
+                )
+                new_index.set_ef(self.hnsw_ef_search)
+                new_index.save_index(str(tmp_path))
+                # BE-A-013: persist a wall-clock timestamp so
+                # tool_compass_index_age_seconds can compute real age.
+                # F-5b5841c7: persist vector_backend so a backend switch
+                # forces a rebuild instead of a silent load.
+                self.db.execute(
+                    "INSERT OR REPLACE INTO index_meta (key, value) VALUES "
+                    "('built_at_unix', ?), ('tool_count', '0'), "
+                    "('embedding_dim', ?), ('vector_backend', ?)",
+                    (str(built_at), str(dim), self.vector_backend),
+                )
+                self.db.commit()
+            except Exception:
+                self.db.rollback()
+                self._unlink_quietly(tmp_path)
+                raise
+            self._publish_hnsw(new_index, tmp_path)
+        self._id_to_name = {}
+        logger.info("Initialized empty index with 0 tools")
+        # BE-A-012: return the same dict shape as the populated build_index branch.
+        return {
+            "tools_indexed": 0,
+            "embedding_time": 0.0,
+            "total_time": time.time() - start_time,
+            "index_path": str(self.index_path),
+            "db_path": str(self.db_path),
+        }
+
     async def build_index(
         self,
         tools: Optional[List[ToolDefinition]] = None,
@@ -876,62 +970,15 @@ class CompassIndex:
         logger.info(f"Building index for {len(tools)} tools...")
         start_time = time.time()
 
+        # Empty tool set: clear state and initialize an empty HNSW index so
+        # search() returns [] cleanly (see IDX-A-002 regression).
+        if not tools:
+            return self.init_empty()
+
         # Initialize database
         self._init_db()
 
         dim = self._embedding_dim()
-
-        # Empty tool set: clear state and initialize an empty HNSW index so
-        # search() returns [] cleanly (see IDX-A-002 regression).
-        if not tools:
-            built_at = time.time()
-            tmp_path = self._hnsw_tmp_path()
-            with self._db_write_lock:
-                self.db.execute("BEGIN IMMEDIATE")
-                try:
-                    self.db.execute("DELETE FROM tools")
-                    new_index = self._new_vector_store(dim)
-                    # BE-A2-001: allow_replace_deleted=True permits re-adding a
-                    # previously-deleted label on the UPDATE path in
-                    # add_single_tool. Without it, hnswlib raises on duplicate
-                    # labels and silently breaks updates of changed tools.
-                    new_index.init_index(
-                        max_elements=1000,
-                        ef_construction=self.hnsw_ef_construction,
-                        M=self.hnsw_m,
-                        allow_replace_deleted=True,
-                    )
-                    new_index.set_ef(self.hnsw_ef_search)
-                    new_index.save_index(str(tmp_path))
-                    # BE-A-013: persist a wall-clock timestamp so
-                    # tool_compass_index_age_seconds can compute real age.
-                    # F-5b5841c7: persist vector_backend so a backend switch
-                    # forces a rebuild instead of a silent load.
-                    self.db.execute(
-                        "INSERT OR REPLACE INTO index_meta (key, value) VALUES "
-                        "('built_at_unix', ?), ('tool_count', '0'), "
-                        "('embedding_dim', ?), ('vector_backend', ?)",
-                        (str(built_at), str(dim), self.vector_backend),
-                    )
-                    self.db.commit()
-                except Exception:
-                    self.db.rollback()
-                    self._unlink_quietly(tmp_path)
-                    raise
-                self._publish_hnsw(new_index, tmp_path)
-            self._id_to_name = {}
-            logger.info("build_index completed with 0 tools")
-            # BE-A-012: callers (gateway.sync_from_backends) read
-            # result['tools_indexed']; previously this branch returned None
-            # and the caller TypeError'd on subscription. Return the same
-            # dict shape as the populated branch.
-            return {
-                "tools_indexed": 0,
-                "embedding_time": 0.0,
-                "total_time": time.time() - start_time,
-                "index_path": str(self.index_path),
-                "db_path": str(self.db_path),
-            }
 
         # F-5ce336e7: embed FIRST (no tools-table txn), then take
         # _db_write_lock for a short DELETE+INSERT+add_items+save+commit.

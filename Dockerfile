@@ -83,8 +83,8 @@ RUN mkdir -p /app/tool_compass/db && \
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app \
-    # Tool Compass settings
-    TOOL_COMPASS_BASE_PATH=/app \
+    # Tool Compass settings (flat layout lives in /app/tool_compass)
+    TOOL_COMPASS_BASE_PATH=/app/tool_compass \
     OLLAMA_URL=http://host.docker.internal:11434
 # UI-DOCKER-BIND-001: the container UI bind is set explicitly on the CMD below
 # (--host 0.0.0.0), NOT via GRADIO_SERVER_NAME. ui.py calls

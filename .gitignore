@@ -63,6 +63,8 @@ compass_config.json
 # Database files (generated at runtime)
 db/*.db
 db/*.hnsw
+db/*.dim
+db/*.backend
 db/compass.hnsw
 db/tools.db
 db/compass_analytics.db

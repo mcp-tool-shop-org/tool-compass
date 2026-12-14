@@ -48,36 +48,48 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 4,
+      "changed": 19,
       "moved": 0,
-      "parts": 2,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `CompassConfig`, before `get_default_config`.",
+        "sentence": "In cli.py, `main` gained a step, `to_public_dict`, before `exists`.",
         "subjects": [
           "cli.py"
         ]
       },
       {
         "kind": "sequence",
-        "sentence": "In cli.py, `main` lost a step, `get_backends`.",
+        "sentence": "In cli.py, `main` gained a step, `resolve_runtime_hnsw_path`, before `resolve_runtime_tools_db_path`.",
         "subjects": [
           "cli.py"
         ]
       },
       {
+        "kind": "sequence",
+        "sentence": "In cli.py, `main` gained a step, `resolve_runtime_tools_db_path`, before `CompassIndex`.",
+        "subjects": [
+          "cli.py"
+        ]
+      },
+      {
+        "kind": "sequence",
+        "sentence": "And 10 more changes to the order of work.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "4 files changed content, across 2 parts.",
+        "sentence": "19 files changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "e3e2e12856389f800af509eab7d59f2e135e7029",
-      "generatedAt": "2026-12-14T01:41:38.464Z"
+      "commit": "3198b636ad37f0486e79954857a8cf213f94edfe",
+      "generatedAt": "2026-12-14T01:53:25.885Z"
     },
     "unchanged": false
   },
@@ -118,7 +130,7 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "3198b636ad37f0486e79954857a8cf213f94edfe",
+  "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c",
   "defaultBranch": "main",
   "derived": "9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
@@ -458,7 +470,7 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.28.0",
+  "engine": "1.29.0",
   "generated": [
     {
       "block": true,
@@ -475,10 +487,11 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-14T01:53:25.885Z",
+  "generatedAt": "2026-12-14T12:39:52.297Z",
   "limits": [
-    "10 writes and 4 reads use paths built at run time and are not named here.",
-    "7 writes and 38 reads go to a path their caller passes, not to this repository.",
+    "13 writes and 4 reads use paths built at run time and are not named here.",
+    "7 writes and 37 reads go to a path their caller passes, not to this repository.",
+    "1 write and 1 read go to the directory the command is run in (.config/, AppData/ and Library/), the home directory (.config/, AppData/, Library/ and 1 more place) or a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in or a path its caller passes, not to this repository.",
     "There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.",
     "Statistics confidence is low: fewer than 25 source files reach 10 revisions in the window."
@@ -576,6 +589,18 @@
           "phrase": "`ToolDefinition`"
         },
         {
+          "name": "resolve_runtime_hnsw_path",
+          "part": "root",
+          "partLabel": "the repository root",
+          "phrase": "`resolve_runtime_hnsw_path`"
+        },
+        {
+          "name": "resolve_runtime_tools_db_path",
+          "part": "root",
+          "partLabel": "the repository root",
+          "phrase": "`resolve_runtime_tools_db_path`"
+        },
+        {
           "name": "Embedder",
           "part": "root",
           "partLabel": "the repository root",
@@ -596,11 +621,16 @@
           "receiver": "SimpleBackendManager"
         },
         {
-          "count": 3,
-          "name": null,
+          "name": "resolve_runtime_hnsw_path",
           "part": "root",
           "partLabel": "the repository root",
-          "phrase": "`indexer.py`"
+          "phrase": "`resolve_runtime_hnsw_path`"
+        },
+        {
+          "name": "resolve_runtime_tools_db_path",
+          "part": "root",
+          "partLabel": "the repository root",
+          "phrase": "`resolve_runtime_tools_db_path`"
         }
       ]
     },
@@ -652,8 +682,8 @@
     {
       "files": [
         "backend_client_simple.py",
-        "embedder.py",
-        "indexer.py"
+        "indexer.py",
+        "embedder.py"
       ],
       "from": "gateway.py"
     }
@@ -678,7 +708,7 @@
     "npm"
   ],
   "testedCodeParts": 3,
-  "unnamedWrites": 10,
+  "unnamedWrites": 13,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

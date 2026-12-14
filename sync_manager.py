@@ -21,8 +21,23 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Use same analytics DB for sync state
+# Use same analytics DB for sync state (module constant preserved for tests)
 ANALYTICS_DB_PATH = Path(__file__).parent / "db" / "compass_analytics.db"
+_DEFAULT_ANALYTICS_DB_PATH = ANALYTICS_DB_PATH
+
+
+def _resolve_sync_analytics_db_path(
+    analytics_db_path: Optional[Path] = None,
+    config: Optional[Any] = None,
+) -> Path:
+    """Resolve sync analytics DB path, honoring explicit arg and monkeypatched global."""
+    if analytics_db_path is not None:
+        return Path(analytics_db_path)
+    if ANALYTICS_DB_PATH != _DEFAULT_ANALYTICS_DB_PATH:
+        return Path(ANALYTICS_DB_PATH)
+    from config import resolve_analytics_db_path
+
+    return resolve_analytics_db_path(config)
 
 
 class SyncManager:
@@ -36,11 +51,21 @@ class SyncManager:
     """
 
     def __init__(
-        self, config: "CompassConfig", index: "CompassIndex", backends: "BackendManager"
+        self,
+        config: "CompassConfig",
+        index: "CompassIndex",
+        backends: "BackendManager",
+        analytics_db_path: Optional[Path] = None,
     ):
         self.config = config
         self.index = index
         self.backends = backends
+        self._explicit_db_path = (
+            Path(analytics_db_path) if analytics_db_path is not None else None
+        )
+        self.analytics_db_path = _resolve_sync_analytics_db_path(
+            analytics_db_path, config
+        )
 
         self._sync_lock = asyncio.Lock()
         self._last_check: Dict[str, datetime] = {}
@@ -57,8 +82,8 @@ class SyncManager:
         self._incremental_cycles_since_rebuild = 0
         self._rebuild_after_incremental_cycles = 20
 
-        # Ensure db directory exists
-        ANALYTICS_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        # Ensure resolved state directory exists (never touch site-packages/db/)
+        self.analytics_db_path.parent.mkdir(parents=True, exist_ok=True)
 
     def _get_db(self) -> sqlite3.Connection:
         """Get or create database connection.
@@ -70,7 +95,14 @@ class SyncManager:
         without losing throughput.
         """
         if self._db is None:
-            self._db = sqlite3.connect(str(ANALYTICS_DB_PATH), check_same_thread=False)
+            db_path = (
+                Path(ANALYTICS_DB_PATH)
+                if self._explicit_db_path is None
+                and ANALYTICS_DB_PATH != _DEFAULT_ANALYTICS_DB_PATH
+                else self.analytics_db_path
+            )
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._db = sqlite3.connect(str(db_path), check_same_thread=False)
             self._db.row_factory = sqlite3.Row
             try:
                 self._db.execute("PRAGMA busy_timeout = 5000")
@@ -389,8 +421,34 @@ class SyncManager:
             results = {n: outcome_map.get(n, "unchanged") for n in names}
             changed_backends = [n for n in names if n in changed_set]
 
-            # If any backends changed, rebuild affected portions
-            if changed_backends:
+            unconfigured_servers = self._get_unconfigured_indexed_servers()
+            if unconfigured_servers or (
+                changed_backends and self._is_real_empty_index()
+            ):
+                if unconfigured_servers:
+                    logger.warning(
+                        f"Detected unconfigured server namespace(s) {unconfigured_servers} "
+                        f"in tool index (configured: {sorted(self.config.backends.keys())}); "
+                        f"performing clean full rebuild of configured backends only."
+                    )
+                else:
+                    logger.info(
+                        f"Cold empty index detected; performing batch rebuild for "
+                        f"configured backends: {changed_backends}"
+                    )
+                try:
+                    rebuilt_backends = await self._full_rebuild_configured_backends(
+                        unconfigured_servers=unconfigured_servers
+                    )
+                    for name in rebuilt_backends:
+                        results[name] = "synced"
+                except Exception as e:
+                    logger.error(f"Error rebuilding index: {e}")
+                    err_targets = changed_backends or list(self.config.backends.keys())
+                    for name in err_targets:
+                        results[name] = f"sync_error: {str(e)[:50]}"
+                        self._mark_backend_error(name, f"rebuild failed: {e}")
+            elif changed_backends:
                 logger.info(
                     f"Rebuilding index for changed backends: {changed_backends}"
                 )
@@ -406,6 +464,108 @@ class SyncManager:
                         self._mark_backend_error(name, f"rebuild failed: {e}")
 
             return results
+
+    def _is_real_empty_index(self) -> bool:
+        """True when self.index.db is a real SQLite connection with 0 indexed tools."""
+        idx_db = getattr(self.index, "db", None)
+        if not isinstance(idx_db, sqlite3.Connection):
+            return False
+        try:
+            with self._index_read_lock():
+                row = idx_db.execute("SELECT COUNT(*) AS c FROM tools").fetchone()
+            return bool(row is not None and int(row["c"]) == 0)
+        except Exception:
+            return False
+
+    def _get_unconfigured_indexed_servers(self) -> List[str]:
+        """Return sorted server namespaces in tools DB that are not in config.backends.
+
+        Returns [] when config.backends is empty (demo mode) or index DB is unavailable.
+        """
+        configured = set((getattr(self.config, "backends", None) or {}).keys())
+        if not configured:
+            return []
+        idx_db = getattr(self.index, "db", None)
+        if idx_db is None:
+            return []
+        try:
+            with self._index_read_lock():
+                rows = idx_db.execute("SELECT DISTINCT server FROM tools").fetchall()
+        except Exception as e:
+            logger.debug(f"_get_unconfigured_indexed_servers failed: {e}")
+            return []
+        if not isinstance(rows, (list, tuple)):
+            return []
+        stale: List[str] = []
+        for row in rows:
+            srv = self._row_get(row, "server")
+            if isinstance(srv, str) and srv and srv not in configured:
+                stale.append(srv)
+        return sorted(set(stale))
+
+    async def _full_rebuild_configured_backends(
+        self, unconfigured_servers: Optional[List[str]] = None
+    ) -> List[str]:
+        """Rebuild the entire index cleanly from ONLY configured backends.
+
+        Self-heals databases polluted with unconfigured namespaces (such as
+        legacy static ``bridge:*`` demo rows) and populates a cold empty index
+        via a single atomic ``build_index`` pass.
+        """
+        all_tools: List[Any] = []
+        staged_backends: List[str] = []
+        db = self._get_db()
+
+        for backend_name in self.config.backends.keys():
+            is_connected = getattr(self.backends, "is_backend_connected", None)
+            if callable(is_connected) and not is_connected(backend_name):
+                all_tools.extend(
+                    self._carry_forward_unreachable(
+                        backend_name, "unreachable during configured rebuild"
+                    )
+                )
+                continue
+
+            tools = self.backends.get_backend_tools(backend_name) or []
+            try:
+                definitions = self._tool_infos_to_definitions(tools)
+            except Exception as e:
+                logger.error(f"Tool conversion failed for backend {backend_name}: {e}")
+                self._mark_backend_error(backend_name, f"conversion failed: {e}")
+                continue
+
+            all_tools.extend(definitions)
+            tool_hash = self._compute_tool_hash(tools, backend_name)
+            db.execute(
+                """
+                INSERT INTO backend_sync_state (backend_name, tool_count, tool_hash, last_sync_at, sync_status)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP, 'rebuilding')
+                ON CONFLICT(backend_name) DO UPDATE SET
+                    tool_count = excluded.tool_count,
+                    tool_hash = excluded.tool_hash,
+                    last_sync_at = CURRENT_TIMESTAMP,
+                    sync_status = 'rebuilding'
+            """,
+                (backend_name, len(definitions), tool_hash),
+            )
+            staged_backends.append(backend_name)
+
+        if unconfigured_servers:
+            for stale_srv in unconfigured_servers:
+                db.execute(
+                    "DELETE FROM backend_sync_state WHERE backend_name = ?",
+                    (stale_srv,),
+                )
+        db.commit()
+
+        await self.index.build_index(all_tools)
+        self._incremental_cycles_since_rebuild = 0
+        self._mark_backends_synced(staged_backends)
+        logger.info(
+            f"Clean configured-backend rebuild complete: {len(all_tools)} tool(s) "
+            f"across {len(staged_backends)} connected backend(s)"
+        )
+        return staged_backends
 
     def _index_read_lock(self):
         """Return the indexer's DB write lock as a context manager.
@@ -1107,6 +1267,17 @@ class SyncManager:
                 )
                 staged_backends.append(backend_name)
 
+            unconfigured_servers = self._get_unconfigured_indexed_servers()
+            if unconfigured_servers:
+                logger.info(
+                    f"Full sync pruning unconfigured server namespace(s): {unconfigured_servers}"
+                )
+                for stale_srv in unconfigured_servers:
+                    db.execute(
+                        "DELETE FROM backend_sync_state WHERE backend_name = ?",
+                        (stale_srv,),
+                    )
+
             db.commit()
 
             # Emit diff summary per backend (IDX-FT-004).
@@ -1270,10 +1441,21 @@ _sync_manager_instance: Optional[SyncManager] = None
 
 
 def get_sync_manager(
-    config: "CompassConfig", index: "CompassIndex", backends: "BackendManager"
+    config: "CompassConfig",
+    index: "CompassIndex",
+    backends: "BackendManager",
+    *,
+    analytics_db_path: Optional[Path] = None,
 ) -> SyncManager:
     """Get or create the sync manager singleton."""
     global _sync_manager_instance
-    if _sync_manager_instance is None:
-        _sync_manager_instance = SyncManager(config, index, backends)
+    target_db_path = _resolve_sync_analytics_db_path(analytics_db_path, config)
+    if (
+        _sync_manager_instance is None
+        or _sync_manager_instance.analytics_db_path != target_db_path
+        or _sync_manager_instance.index is not index
+    ):
+        _sync_manager_instance = SyncManager(
+            config, index, backends, analytics_db_path=target_db_path
+        )
     return _sync_manager_instance

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.4] - 2026-12-14
+
+### Fixed
+- **Centralized writable state directory resolution & zero `site-packages/db/` writes (`config.py`, `indexer.py`, `analytics.py`, `chain_indexer.py`, `sync_manager.py`, `gateway.py`, `cli.py`, `ui.py`):** Added `resolve_state_dir`, `resolve_tools_db_path`, `resolve_hnsw_index_path`, `resolve_analytics_db_path`, and `resolve_chain_index_path` with precedence `TOOL_COMPASS_DB_PATH` > explicit `cfg.index_dir` > `TOOL_COMPASS_DATA_DIR` > user config directory guard for `site-packages`/`dist-packages` wheel installs (preserving checkout `base_path/db` locally). Wired all 7 call sites while maintaining full backward compatibility with monkeypatched module path constants.
+- **Eliminate 78 static `bridge:*` demo seeds on configured cold starts & auto-prune unconfigured namespaces (`gateway.py`, `indexer.py`, `sync_manager.py`):** `gateway.get_index()` now calls `CompassIndex.init_empty()` when backends are configured instead of seeding `tool_manifest.get_all_tools()` (reserving demo manifest seeding strictly for zero-backend demo mode), and `SyncManager.sync_if_needed()` / `full_sync()` detect and prune any indexed server namespaces outside `config.backends` via a clean full rebuild so Turn 1 sees only configured tools and polluted databases self-heal automatically.
+- **Short-verb enumeration ranking & continuous 3-decimal fused confidence (`gateway.py`):** Expanded `_META_QUERY_TOKENS` with `"browse"`, `"catalog"`, `"show"`, `"inspect"`, and `"enumerate"`, added Ordered Zone-1 Identifier-Stem Coverage scoring (plus leading-verb boost) across BM25F and 3-list RRF so direct verb+noun enumeration queries (e.g. `jam:list_songs`) outrank Zone 2/4 boilerplate mentions, and computed smooth monotonically-ordered 3-decimal confidences in `[max(min_confidence, 0.30), 0.95]` for lexically-rescued and `--embedder hash` matches while preserving real neural semantic confidence and `exact_name_boost` (`1.0`).
+
 ## [2.6.3] - 2026-12-13
 
 ### Added

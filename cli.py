@@ -784,6 +784,22 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _resolve_cli_tools_db_path(cfg: Optional[Any] = None) -> Path:
+    """Resolve tools.db path for CLI subcommands, honoring monkeypatched SQLITE_DB_PATH."""
+    import indexer as _indexer_mod
+
+    if _indexer_mod.SQLITE_DB_PATH != _indexer_mod._DEFAULT_SQLITE_DB_PATH:
+        return Path(_indexer_mod.SQLITE_DB_PATH)
+    from config import load_config, resolve_tools_db_path
+
+    if cfg is not None:
+        return resolve_tools_db_path(cfg)
+    try:
+        return resolve_tools_db_path(load_config())
+    except Exception:
+        return resolve_tools_db_path()
+
+
 def _build_cli_index(cfg: Optional[Any] = None):
     """Instantiate CompassIndex wired to the configured Embedder (ollama/npu/openai-compatible/hash).
 
@@ -792,7 +808,11 @@ def _build_cli_index(cfg: Optional[Any] = None):
     """
     from config import load_config
     from embedder import Embedder
-    from indexer import CompassIndex
+    from indexer import (
+        CompassIndex,
+        resolve_runtime_hnsw_path,
+        resolve_runtime_tools_db_path,
+    )
 
     resolved_cfg = cfg if cfg is not None else load_config()
     if not hasattr(resolved_cfg, "resolved_embedding_base_url"):
@@ -811,6 +831,8 @@ def _build_cli_index(cfg: Optional[Any] = None):
     )
     try:
         return CompassIndex(
+            index_path=resolve_runtime_hnsw_path(cfg=resolved_cfg),
+            db_path=resolve_runtime_tools_db_path(cfg=resolved_cfg),
             embedder=embedder,
             hnsw_m=resolved_cfg.hnsw_m,
             hnsw_ef_construction=resolved_cfg.hnsw_ef_construction,
@@ -1022,9 +1044,7 @@ def _cmd_describe(args: argparse.Namespace) -> int:
     err_console = _make_console(stderr=True, no_color_flag=_no_color(args))
     out_console = _make_console(no_color_flag=_no_color(args))
 
-    from indexer import SQLITE_DB_PATH
-
-    db_path = Path(SQLITE_DB_PATH)
+    db_path = _resolve_cli_tools_db_path()
     if not db_path.exists():
         return _print_error(
             err_console,
@@ -2275,9 +2295,7 @@ def _check_index_initialized() -> bool:
     keeps the CLI conversational rather than mysterious.
     """
     try:
-        from indexer import SQLITE_DB_PATH
-
-        return Path(SQLITE_DB_PATH).exists()
+        return _resolve_cli_tools_db_path().exists()
     except Exception:  # pragma: no cover — defensive
         return False
 
