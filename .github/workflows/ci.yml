@@ -282,9 +282,11 @@ jobs:
       # Now BLOCKING, in two parts. The core install (requirements.txt without
       # the Web UI lines) is audited strictly with zero ignores. The Web UI
       # extra (gradio + pillow) is audited next under a dated exception until
-      # 2027-01-13 (#194) for four unpatched upstream advisories on transitive
-      # orjson==3.13.0 (via gradio==6.33.0; no fix version on PyPI yet). The
-      # former Pillow exception (#157) remains retired via pillow>=13.0.0.
+      # 2027-01-13 (#194) for unpatched upstream advisories with no PyPI fix yet:
+      # four transitive orjson<=3.13.0 advisories (via gradio==6.33.0) and
+      # pillow==13.0.0 CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, ImageMath INT32_MIN/-1
+      # fixed in python-pillow/Pillow#10641, awaiting next PyPI release; core never
+      # imports PIL/orjson and ui.py has no upload surface per test_pillow_exception_guard.py).
       - name: Audit core dependencies for vulnerabilities
         if: matrix.python-version == '3.12' && matrix.os == 'ubuntu-latest'
         run: |
@@ -296,15 +298,17 @@ jobs:
         run: |
           grep -iE '^(gradio|pillow)' requirements.txt > "$RUNNER_TEMP/requirements-ui.txt"
           # Dated exception until 2027-01-13 (#194) for unpatched transitive
-          # orjson<=3.13.0 advisories pulled only by gradio==6.33.0 (core does
-          # not import or depend on orjson). Enforced mechanically below so CI
-          # fails automatically once the 2027-01-13 review window expires (#159).
+          # orjson<=3.13.0 (via gradio==6.33.0) and pillow==13.0.0 CVE-2026-137940
+          # (ImageMath SIGFPE fixed upstream in Pillow#10641, no PyPI release yet;
+          # PIL/orjson are never imported by shipped modules). Enforced mechanically
+          # below so CI fails automatically once the 2027-01-13 review window expires (#159).
           python scripts/check_pillow_exception_expiry.py
           pip-audit -r "$RUNNER_TEMP/requirements-ui.txt" \
             --ignore-vuln PYSEC-2026-4403 \
             --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 \
-            --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
 
   codecov:
     # Uploads what the test job saved, from a job of its own, so the OIDC

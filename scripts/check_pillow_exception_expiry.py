@@ -4,10 +4,10 @@ pip-audit exceptions (#194, formerly #157/#159) in .github/workflows/ci.yml.
 
 .github/workflows/ci.yml's "Audit Web UI extra for vulnerabilities" step
 carries a reviewed block of ``--ignore-vuln`` flags for unpatched upstream
-transitive Gradio dependencies (currently ``orjson<=3.13.0``, #194, until
-2027-01-13). A comment is not enforcement: this script fails loudly, naming
-the tracking issue and the expiry date, once the clock runs out while the
-flags are still present.
+optional ``[ui]`` dependencies (currently ``orjson<=3.13.0`` and
+``pillow==13.0.0`` ``CVE-2026-137940``, #194, until 2027-01-13). A comment is
+not enforcement: this script fails loudly, naming the tracking issue and the
+expiry date, once the clock runs out while the flags are still present.
 
 Usage:
     python scripts/check_pillow_exception_expiry.py [path/to/ci.yml]
