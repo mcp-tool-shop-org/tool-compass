@@ -326,11 +326,12 @@ class TestNoOrjsonImportInPackageSource:
 # =============================================================================
 
 
-REVIEWED_ORJSON_ADVISORIES = [
+REVIEWED_UI_ADVISORIES = [
     "PYSEC-2026-4403",
     "PYSEC-2026-4404",
     "PYSEC-2026-4405",
     "PYSEC-2026-4406",
+    "CVE-2026-137940",
 ]
 
 
@@ -476,9 +477,10 @@ class TestCiWorkflowWiresExpiryCheck:
         assert checker_call in text
         assert text.index(checker_call) < text.index(pip_audit_call)
 
-    def test_exact_reviewed_orjson_ignore_vuln_flags_only(self):
-        # Only the 4 reviewed transitive orjson<=3.13.0 advisories (#194) may
+    def test_exact_reviewed_ui_ignore_vuln_flags_only(self):
+        # Only the reviewed unpatched [ui] advisories (4 transitive orjson<=3.13.0
+        # advisories + pillow==13.0.0 CVE-2026-137940 awaiting PyPI release) may
         # appear in ci.yml. Adding any unreviewed flag fails immediately.
         text = CI_YAML_PATH.read_text(encoding="utf-8")
         flag_ids = re.findall(r"--ignore-vuln ([A-Za-z0-9-]+)", text)
-        assert flag_ids == REVIEWED_ORJSON_ADVISORIES
+        assert flag_ids == REVIEWED_UI_ADVISORIES
