@@ -48,9 +48,9 @@
     "fileCounts": {
       "added": 3,
       "assigned": 0,
-      "changed": 10,
+      "changed": 6,
       "moved": 0,
-      "parts": 5,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
@@ -86,13 +86,13 @@
       },
       {
         "kind": "counts",
-        "sentence": "3 files added and 10 changed content, across 5 parts.",
+        "sentence": "3 files added and 6 changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c",
-      "generatedAt": "2026-12-14T12:39:52.297Z"
+      "commit": "fc1fe202d37bd49eb6188abfe7baf0e44a416a9c",
+      "generatedAt": "2026-12-29T19:48:44.509Z"
     },
     "unchanged": false
   },
@@ -115,7 +115,7 @@
     {
       "a": "backend_client_simple.py",
       "b": "gateway.py",
-      "either": 13,
+      "either": 14,
       "partLabels": [
         "the repository root",
         "the repository root"
@@ -141,31 +141,17 @@
       ],
       "relation": "none",
       "shared": 5
-    },
-    {
-      "a": "config.py",
-      "b": "sync_manager.py",
-      "either": 8,
-      "partLabels": [
-        "the repository root",
-        "the repository root"
-      ],
-      "parts": [
-        "root",
-        "root"
-      ],
-      "relation": "inside",
-      "shared": 4
     }
   ],
   "changesTogetherNote": [
+    "1 file changed together with its own test, as expected.",
     "Confidence is low: fewer than 25 source files reach 10 revisions in the window.",
     "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
-  "changesTogetherWithTests": 0,
-  "commit": "fc1fe202d37bd49eb6188abfe7baf0e44a416a9c",
+  "changesTogetherWithTests": 1,
+  "commit": "ee966f53bdab7561e52ae32fc2297cee18e7d870",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (52 files), JavaScript (4), shell (4), Astro (3), CSS (2) and TypeScript (2). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
+  "derived": "9 parts, mostly Python (53 files), JavaScript (4), shell (4), Astro (3), CSS (2) and TypeScript (2). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
     {
       "checks": [
@@ -240,7 +226,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 37
+          "files": 38
         }
       ],
       "runs": [
@@ -256,7 +242,7 @@
         "tests/"
       ],
       "runsCount": 10,
-      "runsMore": 43,
+      "runsMore": 44,
       "sends": [
         "uploads coverage to Codecov",
         "runs the pre-commit hooks",
@@ -520,9 +506,9 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-29T19:43:57.738Z",
+  "generatedAt": "2026-12-29T19:52:58.822Z",
   "limits": [
-    "13 writes and 4 reads use paths built at run time and are not named here.",
+    "14 writes and 4 reads use paths built at run time and are not named here.",
     "7 writes and 38 reads go to a path their caller passes, not to this repository.",
     "1 write and 1 read go to the directory the command is run in (.config/, AppData/ and Library/), the home directory (.config/, AppData/, Library/ and 1 more place) or a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in or a path its caller passes, not to this repository.",
@@ -689,6 +675,12 @@
           "phrase": "`embedder.py`"
         },
         {
+          "name": "redact_url_credentials",
+          "part": "root",
+          "partLabel": "the repository root",
+          "phrase": "`redact_url_credentials`"
+        },
+        {
           "name": "load_config",
           "part": "root",
           "partLabel": "the repository root",
@@ -731,17 +723,17 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 39,
+  "testFiles": 40,
   "testedBy": {
     "npm": 1,
-    "root": 31,
+    "root": 32,
     "scripts": 1
   },
   "testedByScript": [
     "npm"
   ],
   "testedCodeParts": 3,
-  "unnamedWrites": 13,
+  "unnamedWrites": 14,
   "unread": [],
   "unreadFiles": 0,
   "unreadNote": [],

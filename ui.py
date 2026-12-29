@@ -35,7 +35,7 @@ from indexer import (
 )
 from analytics import CompassAnalytics, get_analytics
 from chain_indexer import ChainIndexer, get_chain_indexer
-from config import CompassConfig, load_config
+from config import CompassConfig, load_config, redact_url_credentials
 
 
 # =============================================================================
@@ -277,8 +277,9 @@ def _check_ollama_banner() -> str:
             run_async(embedder.close())
         if is_healthy:
             return ""
+        safe_ollama_url = redact_url_credentials(ollama_url)
         return (
-            f"⚠️ **Ollama unavailable** at {ollama_url}. "
+            f'<span aria-hidden="true">⚠️</span> **Ollama unavailable** at {safe_ollama_url}. '
             "Searches will fall back to keyword matching until you start it "
             "with `ollama serve`."
         )
@@ -287,8 +288,9 @@ def _check_ollama_banner() -> str:
         # down and warn rather than letting the UI crash.
         logger.debug(f"Ollama banner check failed: {e}")
         return (
-            "⚠️ **Ollama unavailable**. Searches will fall back to keyword "
-            "matching until you start it with `ollama serve`."
+            '<span aria-hidden="true">⚠️</span> **Ollama unavailable**. '
+            "Searches will fall back to keyword matching until you start it "
+            "with `ollama serve`."
         )
 
 
@@ -455,10 +457,10 @@ def search_tools(
     if not query.strip():
         return (
             """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" style="text-align: center; padding: 48px 24px; color: #b4b4c4;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔍</div>
             <p style="color: #e8e8f0; line-height: 1.5;">Enter a search query above to find tools.</p>
-            <p style="font-size: 0.9em; color: #a0a0b0;">Try: "generate an image", "read a file", "search documents"</p>
+            <p style="font-size: 0.9em; color: #b4b4c4;">Try: "generate an image", "read a file", "search documents"</p>
         </div>
         """,
             "{}",
@@ -467,7 +469,7 @@ def search_tools(
     # Sanitize input
     query = sanitize_query(query)
     if not query:
-        return "<p style='color: orange;'>Please enter a valid search query.</p>", "{}"
+        return "<p role='alert' style='color: #ffcc80;'>Please enter a valid search query.</p>", "{}"
 
     try:
         index = get_index()
@@ -566,15 +568,16 @@ def search_tools(
         + f' for "{safe_q}"'
     )
     html_parts.append(
-        f'<h2 id="search-results-count" tabindex="-1" '
+        '<div role="region" aria-label="Search results">'
+        f'<h2 id="search-results-count" role="status" tabindex="-1" '
         f'aria-live="polite" aria-atomic="true" '
-        f'style="color: #a0a0b0; font-size: 1em; font-weight: normal; '
+        f'style="color: #b4b4c4; font-size: 1em; font-weight: normal; '
         f'margin: 0 0 12px 0;">{count_text}</h2>'
     )
-    # FE-B-006: announce the results container as a listbox so SR users know
-    # the result cards are options associated with the search input.
+    # Semantic list of result cards: selectable card body and Run <button>
+    # are sibling controls (never nested <button> inside role="option").
     html_parts.append(
-        '<ul id="search-results-list" role="listbox" '
+        '<ul id="search-results-list" role="list" '
         'aria-label="Tool search results" '
         'style="list-style: none; padding: 0; margin: 0;">'
     )
@@ -589,9 +592,8 @@ def search_tools(
         )
 
         # Stars based on confidence
-        stars = "★" * min(5, int(r.score * 5 + 0.5)) + "☆" * (
-            5 - min(5, int(r.score * 5 + 0.5))
-        )
+        star_count = min(5, int(r.score * 5 + 0.5))
+        stars = "★" * star_count + "☆" * (5 - star_count)
 
         # Truncate long descriptions — escape every untrusted string that lands
         # in HTML to block <script>/style/attr injection from tool metadata.
@@ -611,7 +613,7 @@ def search_tools(
         if deprecated_since:
             safe_dep_ver = html.escape(str(deprecated_since), quote=True)
             deprecated_badge = (
-                f'<span class="deprecated" role="status" aria-label="deprecated" '
+                f'<span class="deprecated" role="status" '
                 f'style="background: #5c2c2c; color: #ffb4b4; padding: 2px 8px; '
                 f'border-radius: 4px; font-size: 0.8em;">'
                 f'Deprecated since v{safe_dep_ver}</span>'
@@ -625,24 +627,19 @@ def search_tools(
         )
         run_control = _run_button_html(safe_name, example_args)
 
-        # FE-B-005 + FE-B-006: each result is a listbox option with a stable
-        # id so future combobox wiring can set aria-activedescendant. The
-        # emoji + text-twin pattern (server name spoken, 📦 hidden from SR)
-        # — Léonie Watson 2023 recommendation.
-        # SD-V-002: tonal surface ladder — card base #22223e (raised one
-        # step from #1a1a2e page background) so cards lift in dark mode
-        # without box-shadow. SD-V-004: tool name uses the JetBrains-Mono
-        # fallback stack so identifiers like `comfy:comfy_generate` read as
-        # runnable code. Hierarchy (name → description → metadata) works
-        # in grayscale alone via weight + size + colour-step.
+        # Sibling selectable item + Run button inside role="listitem" so no
+        # interactive control is ever nested inside role="option" or another
+        # interactive role.
         html_parts.append(f"""
-        <li role="option" id="search-result-{idx_i}" aria-label="{safe_name_short}, {conf_label} match {confidence_pct} percent" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e; list-style: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-                <span style="font-size: 1.05em; font-weight: 600; color: #4fc3f7; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;" title="{safe_name}">{safe_name_short}</span>
-                <span style="color: {confidence_color}; font-size: 0.95em;" aria-label="{conf_label} match {confidence_pct} percent" title="{conf_label} match ({confidence_pct}%)">{stars} {conf_label} ({confidence_pct}%)</span>
+        <li class="tc-result-card" role="listitem" id="search-result-card-{idx_i}" data-result-index="{idx_i}" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e; list-style: none;">
+            <div class="tc-result-select" role="button" tabindex="{0 if idx_i == 0 else -1}" id="search-result-{idx_i}" data-result-index="{idx_i}" aria-label="{safe_name_short}, {conf_label} match {confidence_pct} percent" style="cursor: pointer; border-radius: 4px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <span style="font-size: 1.05em; font-weight: 600; color: #4fc3f7; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;" title="{safe_name}">{safe_name_short}</span>
+                    <span style="color: {confidence_color}; font-size: 0.95em;" title="{conf_label} match ({confidence_pct}%)"><span role="img" aria-label="{star_count} out of 5 stars">{stars}</span> {conf_label} ({confidence_pct}%)</span>
+                </div>
+                <p style="margin: 12px 0 8px 0; color: #e8e8f0; line-height: 1.5; max-width: 75ch;" title="{safe_desc}">{safe_desc_short}</p>
             </div>
-            <p style="margin: 12px 0 8px 0; color: #e8e8f0; line-height: 1.5; max-width: 75ch;" title="{safe_desc}">{safe_desc_short}</p>
-            <div style="display: flex; gap: 16px; font-size: 0.875em; color: #a0a0b0; flex-wrap: wrap; align-items: center;">
+            <div style="display: flex; gap: 16px; font-size: 0.875em; color: #b4b4c4; flex-wrap: wrap; align-items: center;">
                 <span><span aria-hidden="true">📦</span> Server: {safe_server}</span>
                 <span><span aria-hidden="true">🏷️</span> Category: {safe_category}</span>
                 {deprecated_badge}
@@ -663,7 +660,7 @@ def search_tools(
             }
         )
 
-    html_parts.append("</ul>")
+    html_parts.append("</ul></div>")
     return "".join(html_parts), json.dumps(json_results, indent=2)
 
 
@@ -722,7 +719,7 @@ def _render_empty_index() -> str:
     which can never produce a tool from a zero-row index.
     """
     return """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" style="text-align: center; padding: 48px 24px; color: #b4b4c4;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">📦</div>
             <p style="color: #ffb74d;">No tools indexed yet.</p>
             <p style="font-size: 0.9em; color: #e8e8f0;">Build the index first:</p>
@@ -743,7 +740,7 @@ def _render_no_results(query: str, suggestions: List[Dict]) -> str:
     mono = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace"
     safe_q = html.escape(truncate_text(query, 50), quote=True)
     parts = [
-        '<div style="text-align: center; padding: 48px 24px; color: #a0a0b0; max-width: 75ch; margin: 0 auto;">',
+        '<div role="status" aria-live="polite" style="text-align: center; padding: 48px 24px; color: #b4b4c4; max-width: 75ch; margin: 0 auto;">',
         '<div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔎</div>',
         f'<p style="color: #ffb74d;">No tools found matching "{safe_q}"</p>',
     ]
@@ -786,17 +783,17 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
     # Empty query
     if not query.strip():
         return """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" style="text-align: center; padding: 48px 24px; color: #b4b4c4;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔗</div>
             <p style="color: #e8e8f0; line-height: 1.5;">Enter a query to search for workflows.</p>
-            <p style="font-size: 0.9em; color: #a0a0b0;">Try: "modify a file", "commit changes", "generate and save image"</p>
+            <p style="font-size: 0.9em; color: #b4b4c4;">Try: "modify a file", "commit changes", "generate and save image"</p>
         </div>
         """
 
     # Sanitize input
     query = sanitize_query(query)
     if not query:
-        return "<p style='color: orange;'>Please enter a valid search query.</p>"
+        return "<p role='alert' style='color: #ffcc80;'>Please enter a valid search query.</p>"
 
     chain_indexer = get_chain_indexer_instance()
     if not chain_indexer:
@@ -834,7 +831,7 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
         """
 
     html_parts = [
-        f'<p style="color: #a0a0b0; margin-bottom: 12px;">Found {len(results)} workflow{"s" if len(results) != 1 else ""}</p>'
+        f'<div role="status" aria-live="polite"><p style="color: #b4b4c4; margin-bottom: 12px;">Found {len(results)} workflow{"s" if len(results) != 1 else ""}</p>'
     ]
 
     for cr in results:
@@ -864,16 +861,17 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
         <div role="article" aria-label="{safe_chain_name_short} workflow result" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                 <span style="font-size: 1.05em; font-weight: 600; color: #81c784; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;" title="{safe_chain_name}">{safe_chain_name_short}</span>
-                <span style="color: {confidence_color}; font-size: 0.95em;" aria-label="{conf_label} match {confidence_pct} percent" title="{conf_label} match ({confidence_pct}%)">{conf_label} ({confidence_pct}%)</span>
+                <span style="color: {confidence_color}; font-size: 0.95em;" title="{conf_label} match ({confidence_pct}%)">{conf_label} ({confidence_pct}%)</span>
             </div>
             <p style="margin: 12px 0 8px 0; color: #e8e8f0; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace; line-height: 1.5;" title="{safe_flow}">{safe_flow_short}</p>
-            <p style="margin: 4px 0; color: #a0a0b0; font-size: 0.9em; line-height: 1.5; max-width: 75ch;">{safe_desc}</p>
-            <div style="font-size: 0.875em; color: #a0a0b0; margin-top: 8px;">
+            <p style="margin: 4px 0; color: #b4b4c4; font-size: 0.9em; line-height: 1.5; max-width: 75ch;">{safe_desc}</p>
+            <div style="font-size: 0.875em; color: #b4b4c4; margin-top: 8px;">
                 Used {cr.chain.use_count} times &middot; {badge_html}
             </div>
         </div>
         """)
 
+    html_parts.append("</div>")
     return "".join(html_parts)
 
 
@@ -962,7 +960,7 @@ def filter_tools(server: str, category: str, search_text: str) -> str:
         by_server.setdefault(t["server"], []).append(t)
 
     html_parts = [
-        f'<p style="color: #a0a0b0; margin-bottom: 12px;">Showing {len(tools)} tool{"s" if len(tools) != 1 else ""}</p>'
+        f'<div role="status" aria-live="polite"><p style="color: #b4b4c4; margin-bottom: 12px;">Showing {len(tools)} tool{"s" if len(tools) != 1 else ""}</p>'
     ]
 
     # SD-V-002 + SD-V-004: browser rows use the raised tonal step
@@ -998,6 +996,7 @@ def filter_tools(server: str, category: str, search_text: str) -> str:
 
         html_parts.append("</div></details>")
 
+    html_parts.append("</div>")
     return "".join(html_parts)
 
 
@@ -1016,7 +1015,7 @@ def get_tool_details(tool_name: str) -> str:
     # Sanitize input
     tool_name = sanitize_query(tool_name)
     if not tool_name:
-        return "<p style='color: orange;'>Please enter a valid tool name.</p>"
+        return "<p role='alert' style='color: #ffcc80;'>Please enter a valid tool name.</p>"
 
     try:
         index = get_index()
@@ -1081,15 +1080,20 @@ def get_tool_details(tool_name: str) -> str:
     # parameter names use the JetBrains-Mono fallback stack — they are
     # identifiers, not prose. SD-V-001: body grey lifted to #e8e8f0.
     mono = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace"
+    safe_tool_name = html.escape(row["name"], quote=True)
     params_html = ""
     if params:
         params_html = f"""
-        <h4 style="color: #81c784; margin-top: 24px;">Parameters ({len(params)})</h4>
+        <h3 style="color: #81c784; margin-top: 24px; font-size: 1.05em;">Parameters ({len(params)})</h3>
         <table style="width: 100%; border-collapse: collapse;">
-            <tr style="background: #2a2a48;">
-                <th style="padding: 12px; text-align: left; border: 1px solid #3a3a52;">Name</th>
-                <th style="padding: 12px; text-align: left; border: 1px solid #3a3a52;">Type</th>
-            </tr>
+            <caption class="sr-only">Parameters for {safe_tool_name}</caption>
+            <thead>
+                <tr style="background: #2a2a48;">
+                    <th scope="col" style="padding: 12px; text-align: left; border: 1px solid #3a3a52;">Name</th>
+                    <th scope="col" style="padding: 12px; text-align: left; border: 1px solid #3a3a52;">Type</th>
+                </tr>
+            </thead>
+            <tbody>
         """
         for name, ptype in params.items():
             params_html += f"""
@@ -1098,23 +1102,23 @@ def get_tool_details(tool_name: str) -> str:
                 <td style="padding: 12px; border: 1px solid #3a3a52; color: #e8e8f0; font-family: {mono};">{html.escape(truncate_text(str(ptype), 50), quote=True)}</td>
             </tr>
             """
-        params_html += "</table>"
+        params_html += "</tbody></table>"
     else:
         params_html = """
-        <h4 style="color: #81c784; margin-top: 24px;">Parameters</h4>
-        <p style="color: #a0a0b0; font-style: italic;">No parameters required</p>
+        <h3 style="color: #81c784; margin-top: 24px; font-size: 1.05em;">Parameters</h3>
+        <p style="color: #b4b4c4; font-style: italic;">No parameters required</p>
         """
 
     # Build examples
     examples_html = ""
     if examples:
-        examples_html = f"<h4 style='color: #81c784; margin-top: 24px;'>Examples ({len(examples)})</h4>"
+        examples_html = f"<h3 style='color: #81c784; margin-top: 24px; font-size: 1.05em;'>Examples ({len(examples)})</h3>"
         for ex in examples:
             examples_html += f"<pre style='background: #22223e; color: #e8e8f0; padding: 16px; border-radius: 4px; overflow-x: auto; font-family: {mono}; line-height: 1.5;'>{html.escape(truncate_text(ex, 200), quote=True)}</pre>"
 
     return f"""
     <div style="padding: 16px;">
-        <h2 style="color: #4fc3f7; margin: 0; word-break: break-all; font-family: {mono};">{html.escape(row["name"], quote=True)}</h2>
+        <h2 style="color: #4fc3f7; margin: 0; word-break: break-all; font-family: {mono};">{safe_tool_name}</h2>
         <div style="color: #a0a0b0; margin: 8px 0; font-size: 0.9em;">
             <span aria-hidden="true">📦</span> {html.escape(row["server"], quote=True)} | <span aria-hidden="true">🏷️</span> {html.escape(row["category"], quote=True)}
         </div>
@@ -1539,7 +1543,7 @@ def get_analytics_dashboard(timeframe: str = "24h") -> str:
     # empty states) that tells the user how to populate the dashboard.
     if searches["total"] == 0 and calls["total"] == 0:
         return """
-    <div style="text-align: center; padding: 40px; color: #a0a0b0;">
+    <div role="status" aria-live="polite" style="text-align: center; padding: 40px; color: #b4b4c4;">
         <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">📊</div>
         <p style="color: #e8e8f0;">No activity recorded yet — run some searches and tool calls, then refresh to see usage analytics.</p>
     </div>
@@ -1547,22 +1551,23 @@ def get_analytics_dashboard(timeframe: str = "24h") -> str:
 
     # Local var named `out` (not `html`) to avoid shadowing the html module.
     out = f"""
+    <div role="status" aria-live="polite">
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;">
         <div style="background: #1a2e3a; padding: 16px; border-radius: 8px; text-align: center;">
             <div style="font-size: 2em; font-weight: bold; color: #4fc3f7;">{searches["total"]}</div>
-            <div style="color: #a0a0b0;">Searches ({timeframe})</div>
+            <div style="color: #d4d4e0;">Searches ({timeframe})</div>
         </div>
         <div style="background: #1a3a2a; padding: 16px; border-radius: 8px; text-align: center;">
             <div style="font-size: 2em; font-weight: bold; color: #81c784;">{calls["total"]}</div>
-            <div style="color: #a0a0b0;">Tool Calls</div>
+            <div style="color: #d4d4e0;">Tool Calls</div>
         </div>
         <div style="background: #3a2a1a; padding: 16px; border-radius: 8px; text-align: center;">
             <div style="font-size: 2em; font-weight: bold; color: #ffb74d;">{calls["success_rate"]}%</div>
-            <div style="color: #a0a0b0;">Success Rate</div>
+            <div style="color: #d4d4e0;">Success Rate</div>
         </div>
         <div style="background: #2a2a3a; padding: 16px; border-radius: 8px; text-align: center;">
-            <div style="font-size: 2em; font-weight: bold; color: #ba68c8;">{searches["avg_latency_ms"]}ms</div>
-            <div style="color: #a0a0b0;">Avg Search Latency</div>
+            <div style="font-size: 2em; font-weight: bold; color: #d8a0e6;">{searches["avg_latency_ms"]}ms</div>
+            <div style="color: #d4d4e0;">Avg Search Latency</div>
         </div>
     </div>
     """
@@ -1570,14 +1575,18 @@ def get_analytics_dashboard(timeframe: str = "24h") -> str:
     # Top tools
     if calls["top_tools"]:
         out += """
-        <h3 style="color: #4fc3f7;">Top Tools</h3>
+        <h2 style="color: #4fc3f7; font-size: 1.2em;">Top Tools</h2>
         <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
-            <tr style="background: #2a2a4a;">
-                <th style="padding: 8px; text-align: left; border: 1px solid #3a3a52;">Tool</th>
-                <th style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Calls</th>
-                <th style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Success</th>
-                <th style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Latency</th>
-            </tr>
+            <caption class="sr-only">Top tools by call volume</caption>
+            <thead>
+                <tr style="background: #2a2a4a;">
+                    <th scope="col" style="padding: 8px; text-align: left; border: 1px solid #3a3a52;">Tool</th>
+                    <th scope="col" style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Calls</th>
+                    <th scope="col" style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Success</th>
+                    <th scope="col" style="padding: 8px; text-align: right; border: 1px solid #3a3a52;">Latency</th>
+                </tr>
+            </thead>
+            <tbody>
         """
         for t in calls["top_tools"][:10]:
             out += f"""
@@ -1585,39 +1594,40 @@ def get_analytics_dashboard(timeframe: str = "24h") -> str:
                 <td style="padding: 8px; border: 1px solid #3a3a52; color: #4fc3f7;">{html.escape(t["tool"], quote=True)}</td>
                 <td style="padding: 8px; border: 1px solid #3a3a52; text-align: right;">{t["calls"]}</td>
                 <td style="padding: 8px; border: 1px solid #3a3a52; text-align: right; color: {"#81c784" if t["success_rate"] > 90 else "#ffb74d"};">{t["success_rate"]}%</td>
-                <td style="padding: 8px; border: 1px solid #3a3a52; text-align: right; color: #a0a0b0;">{t["avg_latency_ms"]}ms</td>
+                <td style="padding: 8px; border: 1px solid #3a3a52; text-align: right; color: #d4d4e0;">{t["avg_latency_ms"]}ms</td>
             </tr>
             """
-        out += "</table>"
+        out += "</tbody></table>"
 
     # Top queries
     if searches["top_queries"]:
         out += """
-        <h3 style="color: #81c784;">Top Queries</h3>
+        <h2 style="color: #81c784; font-size: 1.2em;">Top Queries</h2>
         <ul style="color: #e8e8f0;">
         """
         for q in searches["top_queries"][:10]:
-            out += f'<li>"{html.escape(q["query"], quote=True)}" <span style="color: #a0a0b0;">({q["count"]} times)</span></li>'
+            out += f'<li>"{html.escape(q["query"], quote=True)}" <span style="color: #d4d4e0;">({q["count"]} times)</span></li>'
         out += "</ul>"
 
     # Failures
     if summary.get("failures"):
         out += """
-        <h3 style="color: #ef5350;">Recent Failures</h3>
+        <h2 style="color: #ff8a80; font-size: 1.2em;">Recent Failures</h2>
         <ul style="color: #e8e8f0;">
         """
         for f in summary["failures"][:5]:
-            out += f'<li style="color: #ef5350;">{html.escape(f["tool"], quote=True)}: {html.escape(f["error"] or "Unknown error", quote=True)} ({f["count"]}x)</li>'
+            out += f'<li style="color: #ff8a80;">{html.escape(f["tool"], quote=True)}: {html.escape(f["error"] or "Unknown error", quote=True)} ({f["count"]}x)</li>'
         out += "</ul>"
 
     # Hot cache
     hot_cache = summary.get("hot_cache", {})
     if hot_cache.get("tools"):
         out += f"""
-        <h3 style="color: #ba68c8;">Hot Cache ({hot_cache["size"]} tools)</h3>
-        <p style="color: #a0a0b0; font-family: monospace;">{html.escape(", ".join(hot_cache["tools"]), quote=True)}</p>
+        <h2 style="color: #d8a0e6; font-size: 1.2em;">Hot Cache ({hot_cache["size"]} tools)</h2>
+        <p style="color: #d4d4e0; font-family: monospace;">{html.escape(", ".join(hot_cache["tools"]), quote=True)}</p>
         """
 
+    out += "</div>"
     return out
 
 
@@ -1653,16 +1663,16 @@ def get_chains_view() -> str:
     # No workflows
     if not chains:
         return """
-        <div style="text-align: center; padding: 40px; color: #b0b0b0;">
+        <div role="status" aria-live="polite" style="text-align: center; padding: 40px; color: #b4b4c4;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔗</div>
             <p>No workflows defined yet.</p>
-            <p style="font-size: 0.9em; color: #b0b0b0;">Workflows are auto-detected from usage patterns.</p>
-            <p style="font-size: 0.9em; color: #b0b0b0;">Use tools together to create workflows.</p>
+            <p style="font-size: 0.9em; color: #b4b4c4;">Workflows are auto-detected from usage patterns.</p>
+            <p style="font-size: 0.9em; color: #b4b4c4;">Use tools together to create workflows.</p>
         </div>
         """
 
     html_parts = [
-        f'<p style="color: #b0b0b0; margin-bottom: 12px;">{len(chains)} workflow{"s" if len(chains) != 1 else ""} available</p>'
+        f'<div role="status" aria-live="polite"><p style="color: #b4b4c4; margin-bottom: 12px;">{len(chains)} workflow{"s" if len(chains) != 1 else ""} available</p>'
     ]
 
     for chain in sorted(chains, key=lambda c: c.use_count, reverse=True):
@@ -1694,12 +1704,13 @@ def get_chains_view() -> str:
                 {safe_flow_short}
             </div>
             <p style="color: #e8e8f0; margin: 8px 0;">{safe_desc}</p>
-            <div style="color: #a0a0b0; font-size: 0.9em;">
+            <div style="color: #b4b4c4; font-size: 0.9em;">
                 Used {chain.use_count} time{"s" if chain.use_count != 1 else ""}
             </div>
         </div>
         """)
 
+    html_parts.append("</div>")
     return "".join(html_parts)
 
 
@@ -1779,24 +1790,29 @@ def get_system_status() -> str:
 
     safe_embedding_model = html.escape(str(_config.embedding_model), quote=True)
 
+    def _bool_status_html(enabled: bool) -> str:
+        if enabled:
+            return '<span aria-hidden="true">✅</span> Enabled'
+        return '<span aria-hidden="true">❌</span> Disabled'
+
     out = f"""
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+    <div role="status" aria-live="polite" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
         <div>
-            <h3 style="color: #4fc3f7;">System Health</h3>
+            <h2 style="color: #4fc3f7; font-size: 1.2em;">System Health</h2>
             <ul style="color: #e8e8f0; list-style: none; padding-left: 0;">
                 <li style="margin: 8px 0;">Index: {index_status}</li>
                 <li style="margin: 8px 0;">Analytics: {analytics_status}</li>
                 <li style="margin: 8px 0;">Ollama: {ollama_status}</li>
             </ul>
 
-            <h3 style="color: #4fc3f7;">Index Status</h3>
+            <h2 style="color: #4fc3f7; font-size: 1.2em;">Index Status</h2>
             <ul style="color: #e8e8f0;">
                 <li>Total tools: <strong>{stats.get("total_tools", 0)}</strong></li>
                 <li>Core tools: {stats.get("core_tools", 0)}</li>
                 <li>Index path: <code style="font-size: 0.85em;">{truncate_text(index_path, 40)}</code></li>
             </ul>
 
-            <h4 style="color: #81c784;">By Server</h4>
+            <h3 style="color: #81c784; font-size: 1.05em;">By Server</h3>
     """
 
     if stats.get("by_server"):
@@ -1806,9 +1822,9 @@ def get_system_status() -> str:
             out += f"<li>{safe_server}: {count}</li>"
         out += "</ul>"
     else:
-        out += "<p style='color: #a0a0b0; font-style: italic;'>No data</p>"
+        out += "<p style='color: #b4b4c4; font-style: italic;'>No data</p>"
 
-    out += "<h4 style='color: #81c784;'>By Category</h4>"
+    out += "<h3 style='color: #81c784; font-size: 1.05em;'>By Category</h3>"
 
     if stats.get("by_category"):
         out += "<ul style='color: #e8e8f0;'>"
@@ -1817,23 +1833,23 @@ def get_system_status() -> str:
             out += f"<li>{safe_category}: {count}</li>"
         out += "</ul>"
     else:
-        out += "<p style='color: #a0a0b0; font-style: italic;'>No data</p>"
+        out += "<p style='color: #b4b4c4; font-style: italic;'>No data</p>"
 
     out += f"""
         </div>
 
         <div>
-            <h3 style="color: #4fc3f7;">Configuration</h3>
+            <h2 style="color: #4fc3f7; font-size: 1.2em;">Configuration</h2>
             <ul style="color: #e8e8f0;">
-                <li>Progressive disclosure: {"✅" if _config.progressive_disclosure else "❌"}</li>
-                <li>Auto sync: {"✅" if _config.auto_sync else "❌"}</li>
-                <li>Analytics: {"✅" if _config.analytics_enabled else "❌"}</li>
-                <li>Chain indexing: {"✅" if _config.chain_indexing_enabled else "❌"}</li>
+                <li>Progressive disclosure: {_bool_status_html(_config.progressive_disclosure)}</li>
+                <li>Auto sync: {_bool_status_html(_config.auto_sync)}</li>
+                <li>Analytics: {_bool_status_html(_config.analytics_enabled)}</li>
+                <li>Chain indexing: {_bool_status_html(_config.chain_indexing_enabled)}</li>
                 <li>Embedding model: <code>{safe_embedding_model}</code></li>
                 <li>Hot cache: {hot_cache_size}/{_config.hot_cache_size}</li>
             </ul>
 
-            <h3 style="color: #4fc3f7;">Backends ({len(_config.backends)})</h3>
+            <h2 style="color: #4fc3f7; font-size: 1.2em;">Backends ({len(_config.backends)})</h2>
             <ul style="color: #e8e8f0;">
     """
 
@@ -1844,8 +1860,8 @@ def get_system_status() -> str:
     out += """
             </ul>
 
-            <h3 style="color: #4fc3f7;">Quick Commands</h3>
-            <div style="font-size: 0.9em; color: #a0a0b0;">
+            <h2 style="color: #4fc3f7; font-size: 1.2em;">Quick Commands</h2>
+            <div style="font-size: 0.9em; color: #b4b4c4;">
                 <p style="margin: 4px 0;"><code>tool-compass sync</code> &mdash; Rebuild index</p>
                 <p style="margin: 4px 0;"><code>tool-compass doctor</code> &mdash; Print diagnostic info</p>
                 <p style="margin: 4px 0;"><code>ollama serve</code> &mdash; Start Ollama</p>
@@ -1926,12 +1942,23 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         css="""
         .gradio-container { max-width: 1400px !important; }
         .tool-result { border: 1px solid #444; border-radius: 8px; padding: 12px; margin: 8px 0; }
-        .tc-run-tool {
-            background: #1e3a5f; color: #e8e8f0; border: 1px solid #38bdf8;
-            border-radius: 4px; padding: 2px 10px; cursor: pointer; font-size: 0.85em;
+        .sr-only {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
         }
-        .tc-run-tool:hover { background: #2563eb; }
-        .tc-run-tool:focus { outline: 2px solid #38bdf8; outline-offset: 2px; }
+        .tc-result-select:focus,
+        .tc-result-select:focus-visible {
+            outline: 2px solid #38bdf8; outline-offset: 4px;
+        }
+        .tc-run-tool {
+            background: #1e3a5f; color: #ffffff; border: 1px solid #38bdf8;
+            border-radius: 4px; padding: 4px 12px; min-height: 28px; min-width: 44px;
+            display: inline-flex; align-items: center; justify-content: center;
+            line-height: 1.2; cursor: pointer; font-size: 0.85em; font-weight: 600;
+        }
+        .tc-run-tool:hover { background: #1d4ed8; color: #ffffff; }
+        .tc-run-tool:focus,
+        .tc-run-tool:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
         """,
     ) as demo:
         # FE-B-016: pull the count from the indexer's O(1) COUNT(*) via
@@ -1945,6 +1972,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         if _logo.is_file():
             gr.Image(
                 value=str(_logo),
+                label="Tool Compass logo",
                 show_label=False,
                 container=False,
                 height=96,
@@ -1973,7 +2001,10 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
                 # is non-empty (FE-B-008) — the chrome banner explains the
                 # global state, the inline banner explains the current
                 # results region.
-                ollama_banner = gr.Markdown(value=_check_ollama_banner())
+                ollama_banner = gr.Markdown(
+                    value=_check_ollama_banner(),
+                    elem_id="tc-ollama-banner",
+                )
                 refresh_status_btn = gr.Button(
                     "Re-check Ollama", size="sm", variant="secondary"
                 )
@@ -2063,7 +2094,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
 
                 # Search for chains
                 gr.Markdown("---")
-                gr.Markdown("### 🔗 Workflow Search")
+                gr.Markdown("## 🔗 Workflow Search")
 
                 with gr.Row():
                     chain_query = gr.Textbox(
@@ -2075,7 +2106,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
 
                 chain_results = gr.HTML(
                     value="""
-                    <div style="text-align: center; padding: 40px; color: #b0b0b0;">
+                    <div role="status" aria-live="polite" style="text-align: center; padding: 40px; color: #b4b4c4;">
                         <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔗</div>
                         <p>Enter a query to search for workflows.</p>
                         <p style="font-size: 0.9em;">Try: "modify a file", "commit changes", "generate and save image"</p>
@@ -2144,7 +2175,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
                 browser_results = gr.HTML(value=filter_tools("All", "All", ""))
 
                 gr.Markdown("---")
-                gr.Markdown("### 🔎 Tool Details")
+                gr.Markdown("## 🔎 Tool Details")
 
                 with gr.Row():
                     tool_name_input = gr.Textbox(
@@ -2273,22 +2304,34 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
 (function() {
     'use strict';
 
-    // ----- FE-B-003: roving tabindex for the tab bar -----
+    // ----- FE-B-003: roving tabindex + aria-controls/tabpanel linkage -----
     function enhanceTabs() {
         const tabBars = document.querySelectorAll('.tab-nav, [role="tablist"]');
-        tabBars.forEach((bar) => {
-            if (bar.dataset.tcEnhanced) return;
-            const tabs = bar.querySelectorAll('button');
+        tabBars.forEach((bar, barIdx) => {
+            const tabs = Array.from(bar.querySelectorAll('button'));
             if (!tabs.length) return;
             bar.setAttribute('role', 'tablist');
+            const container = bar.closest('.tabs') || bar.parentElement;
+            const panels = container
+                ? Array.from(container.querySelectorAll(':scope > .tabitem, :scope > [role="tabpanel"]'))
+                : [];
             tabs.forEach((tab, i) => {
+                if (!tab.id) tab.id = 'tc-tab-' + barIdx + '-' + i;
                 tab.setAttribute('role', 'tab');
-                tab.setAttribute('tabindex', i === 0 ? '0' : '-1');
-                if (!tab.getAttribute('aria-selected')) {
-                    tab.setAttribute(
-                        'aria-selected', i === 0 ? 'true' : 'false'
-                    );
+                const isSelected = tab.classList.contains('selected')
+                    || (i === 0 && !tabs.some((t) => t.classList.contains('selected')));
+                tab.setAttribute('tabindex', isSelected ? '0' : '-1');
+                tab.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+                const panel = panels[i];
+                if (panel) {
+                    if (!panel.id) panel.id = 'tc-tabpanel-' + barIdx + '-' + i;
+                    panel.setAttribute('role', 'tabpanel');
+                    panel.setAttribute('aria-labelledby', tab.id);
+                    tab.setAttribute('aria-controls', panel.id);
                 }
+            });
+            if (bar.dataset.tcEnhanced) return;
+            tabs.forEach((tab, i) => {
                 tab.addEventListener('keydown', (e) => {
                     let next = null;
                     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
@@ -2317,6 +2360,25 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
             });
             bar.dataset.tcEnhanced = '1';
         });
+    }
+
+    // Ensure logo <img> has meaningful alt text and Ollama banner has role="alert".
+    function enhanceMediaAndAlerts() {
+        const logoImg = document.querySelector('#tc-logo img');
+        if (logoImg && (!logoImg.getAttribute('alt') || !logoImg.getAttribute('alt').trim())) {
+            logoImg.setAttribute('alt', 'Tool Compass logo');
+        }
+        const banner = document.getElementById('tc-ollama-banner');
+        if (banner) {
+            const text = (banner.textContent || '').trim();
+            if (text) {
+                banner.setAttribute('role', 'alert');
+                banner.setAttribute('aria-live', 'assertive');
+            } else {
+                banner.removeAttribute('role');
+                banner.removeAttribute('aria-live');
+            }
+        }
     }
 
     // ----- FE-B-004: focus search-results-count after async results land
@@ -2357,6 +2419,64 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         }
     }
 
+    function wireResultKeyboardNav() {
+        const list = document.getElementById('search-results-list');
+        if (!list) return;
+        const items = Array.from(list.querySelectorAll('.tc-result-select'));
+        if (!items.length) return;
+        items.forEach((item, idx) => {
+            if (item.dataset.tcNav) return;
+            item.dataset.tcNav = '1';
+            const activateItem = () => {
+                const card = item.closest('.tc-result-card');
+                const runBtn = card ? card.querySelector('.tc-run-tool') : null;
+                if (runBtn) runBtn.click();
+            };
+            item.addEventListener('click', activateItem);
+            item.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    const next = items[(idx + 1) % items.length];
+                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
+                    next.setAttribute('tabindex', '0');
+                    next.focus();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (idx === 0) {
+                        const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
+                        if (input) input.focus();
+                        return;
+                    }
+                    const prev = items[idx - 1];
+                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
+                    prev.setAttribute('tabindex', '0');
+                    prev.focus();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
+                    items[0].setAttribute('tabindex', '0');
+                    items[0].focus();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    const last = items[items.length - 1];
+                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
+                    last.setAttribute('tabindex', '0');
+                    last.focus();
+                } else if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    activateItem();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
+                    if (input) {
+                        input.setAttribute('aria-expanded', 'false');
+                        input.focus();
+                    }
+                }
+            });
+        });
+    }
+
     function enhanceCombobox() {
         const wrapper = document.getElementById('tc-search-input');
         if (!wrapper) return;
@@ -2365,24 +2485,28 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         // Keep aria-controls/aria-expanded in sync on every tick even after
         // the one-time wiring below has run.
         syncComboboxState();
+        wireResultKeyboardNav();
         if (input.dataset.tcCombobox) return;
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-autocomplete', 'list');
         input.dataset.tcCombobox = '1';
-        // ArrowDown into the listbox focuses the first option, ArrowUp
-        // focuses the last — matches W3C APG editable combobox.
+        // ArrowDown focuses the first result card, ArrowUp focuses the last,
+        // Escape collapses aria-expanded cleanly.
         input.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 const list = document.getElementById('search-results-list');
                 if (!list) return;
-                const opts = list.querySelectorAll('[role="option"]');
-                if (!opts.length) return;
+                const items = Array.from(list.querySelectorAll('.tc-result-select'));
+                if (!items.length) return;
                 e.preventDefault();
+                items.forEach((el) => el.setAttribute('tabindex', '-1'));
                 const target = e.key === 'ArrowDown'
-                    ? opts[0]
-                    : opts[opts.length - 1];
+                    ? items[0]
+                    : items[items.length - 1];
                 target.setAttribute('tabindex', '0');
                 target.focus();
+            } else if (e.key === 'Escape') {
+                input.setAttribute('aria-expanded', 'false');
             }
         });
     }
@@ -2424,10 +2548,11 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         });
     }
 
-    // MutationObserver wakes all three enhancements as Gradio swaps HTML.
+    // MutationObserver wakes all enhancements as Gradio swaps HTML.
     const target = document.body;
     const obs = new MutationObserver(() => {
         enhanceTabs();
+        enhanceMediaAndAlerts();
         enhanceCombobox();
         focusResultsCount();
         wireRunButtons();
@@ -2436,6 +2561,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
 
     // Run once on load.
     enhanceTabs();
+    enhanceMediaAndAlerts();
     enhanceCombobox();
     wireRunButtons();
 })();

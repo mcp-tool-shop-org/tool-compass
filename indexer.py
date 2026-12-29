@@ -562,6 +562,14 @@ class CompassIndex:
         self._cache_hits = 0
         self._cache_misses = 0
 
+        # Lightweight ranking/exact-name caches (invalidated on write via
+        # _invalidate_search_caches() and guarded by total_changes + data_version).
+        self._cache_generation = 0
+        self._catalog_cache_key: Optional[tuple] = None
+        self._catalog_cache: Optional[List[Dict[str, Any]]] = None
+        self._exact_name_cache_key: Optional[tuple] = None
+        self._exact_name_cache: Optional[tuple] = None
+
         # IDX-COMPOSED-002: while build_index holds its BEGIN IMMEDIATE
         # rebuild transaction, embedding-cache mutations must NOT commit the
         # shared connection (a mid-rebuild commit prematurely persists the
@@ -823,6 +831,30 @@ class CompassIndex:
             "hit_rate": hit_rate,
         }
 
+    def _invalidate_search_caches(self) -> None:
+        """Invalidate cached lightweight catalog and exact-name lookup maps."""
+        self._cache_generation = getattr(self, "_cache_generation", 0) + 1
+        self._catalog_cache_key = None
+        self._catalog_cache = None
+        self._exact_name_cache_key = None
+        self._exact_name_cache = None
+
+    def _search_cache_version_key(self) -> Optional[tuple]:
+        """Return a cheap O(1) version key for self.db, or None if unavailable."""
+        db = self.db
+        if not isinstance(db, sqlite3.Connection):
+            return None
+        try:
+            data_ver = db.execute("PRAGMA data_version").fetchone()[0]
+        except sqlite3.Error:
+            data_ver = None
+        return (
+            id(db),
+            getattr(db, "total_changes", None),
+            getattr(self, "_cache_generation", 0),
+            data_ver,
+        )
+
     def _init_db(self):
         """Initialize SQLite database for tool metadata."""
         # BE-A-003: check_same_thread=False allows the connection to be used
@@ -851,6 +883,7 @@ class CompassIndex:
                 CREATE INDEX IF NOT EXISTS idx_tools_category ON tools(category);
                 CREATE INDEX IF NOT EXISTS idx_tools_server ON tools(server);
                 CREATE INDEX IF NOT EXISTS idx_tools_name ON tools(name);
+                CREATE INDEX IF NOT EXISTS idx_tools_name_nocase ON tools(name COLLATE NOCASE);
 
                 CREATE TABLE IF NOT EXISTS index_meta (
                     key TEXT PRIMARY KEY,
@@ -940,6 +973,7 @@ class CompassIndex:
                 raise
             self._publish_hnsw(new_index, tmp_path)
         self._id_to_name = {}
+        self._invalidate_search_caches()
         logger.info("Initialized empty index with 0 tools")
         # BE-A-012: return the same dict shape as the populated build_index branch.
         return {
@@ -1156,6 +1190,7 @@ class CompassIndex:
                 raise
             self._publish_hnsw(new_index, tmp_path)
             self._load_id_mapping()
+            self._invalidate_search_caches()
             pending = self._deferred_cache_ops
             self._deferred_cache_ops = None
 
@@ -1266,25 +1301,10 @@ class CompassIndex:
             logger.error(f"Failed to load index: {e}")
             return False
 
-    def _get_tool_by_id(self, tool_id: int) -> Optional[ToolDefinition]:
-        """Retrieve tool definition by ID."""
-        with self._db_write_lock:
-            cursor = self.db.execute(
-                """
-                SELECT name, description, category, server, parameters, examples, is_core
-                FROM tools WHERE id = ?
-            """,
-                (tool_id,),
-            )
-            row = cursor.fetchone()
-        if row is None:
-            return None
-
+    def _row_to_tool_definition(self, row: sqlite3.Row) -> ToolDefinition:
+        """Convert a tools-table row to ToolDefinition with safe JSON parsing."""
         # GW-A-002 sibling: guard json.loads on possibly-corrupt tools-table
-        # rows. _get_tool_by_id runs per-result inside search(); without this a
-        # single malformed row raised JSONDecodeError and poisoned the ENTIRE
-        # result set (everything degraded to lexical) instead of dropping the
-        # one bad field. Fall back to empty defaults for the corrupt column.
+        # rows so a single malformed row never poisons the whole result set.
         try:
             parameters = json.loads(row["parameters"]) if row["parameters"] else {}
         except (json.JSONDecodeError, TypeError):
@@ -1304,6 +1324,47 @@ class CompassIndex:
             examples=examples,
             is_core=bool(row["is_core"]),
         )
+
+    def _get_tool_by_id(self, tool_id: int) -> Optional[ToolDefinition]:
+        """Retrieve tool definition by ID."""
+        with self._db_write_lock:
+            cursor = self.db.execute(
+                """
+                SELECT name, description, category, server, parameters, examples, is_core
+                FROM tools WHERE id = ?
+            """,
+                (tool_id,),
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        return self._row_to_tool_definition(row)
+
+    def _get_tools_by_ids(self, tool_ids: Sequence[int]) -> Dict[int, ToolDefinition]:
+        """Batch-retrieve tool definitions by ID using chunked IN clauses.
+
+        Chunks at 900 parameters to stay well below SQLite's variable limit
+        while eliminating N+1 queries during vector search hydration.
+        """
+        if self.db is None or not tool_ids:
+            return {}
+        unique_ids = list(dict.fromkeys(int(tid) for tid in tool_ids))
+        chunk_size = 900
+        tools_by_id: Dict[int, ToolDefinition] = {}
+        with self._db_write_lock:
+            for start in range(0, len(unique_ids), chunk_size):
+                chunk = unique_ids[start : start + chunk_size]
+                placeholders = ",".join("?" for _ in chunk)
+                cursor = self.db.execute(
+                    f"""
+                    SELECT id, name, description, category, server, parameters, examples, is_core
+                    FROM tools WHERE id IN ({placeholders})
+                    """,
+                    chunk,
+                )
+                for row in cursor.fetchall():
+                    tools_by_id[int(row["id"])] = self._row_to_tool_definition(row)
+        return tools_by_id
 
     async def search(
         self,
@@ -1370,9 +1431,12 @@ class CompassIndex:
                 except Exception:
                     pass
 
+            candidate_ids = [int(label) for label in labels[0]]
+            tools_by_id = self._get_tools_by_ids(candidate_ids)
+
             results = []
-            for label, similarity in zip(labels[0], similarities):
-                tool = self._get_tool_by_id(int(label))
+            for tool_id, similarity in zip(candidate_ids, similarities):
+                tool = tools_by_id.get(tool_id)
                 if tool is None:
                     continue
 
@@ -1698,6 +1762,7 @@ class CompassIndex:
 
             # Update ID mapping (post-commit, in-memory only)
             self._id_to_name[tool_id] = tool.name
+            self._invalidate_search_caches()
 
             logger.info(f"Added tool to index: {tool.name}")
             return True
@@ -1705,6 +1770,218 @@ class CompassIndex:
         except Exception as e:
             logger.error(f"Failed to add tool {tool.name}: {e}")
             return False
+
+    async def add_tools_batch(self, tools: Sequence[ToolDefinition]) -> List[bool]:
+        """Upsert multiple tools in one batched embed, SQLite commit, and HNSW save.
+
+        Uses ``embedder.embed_batch`` for all cache misses outside the DB lock,
+        then applies all SQLite upserts + embedding-cache writes inside a single
+        ``BEGIN IMMEDIATE`` transaction and saves/replaces the HNSW index once.
+
+        Returns:
+            Per-tool boolean status list aligned with ``tools``.
+        """
+        tools_list = list(tools)
+        if not tools_list:
+            return []
+        if self.index is None or self.db is None:
+            logger.error("Index not initialized. Call load_index() first.")
+            return [False] * len(tools_list)
+
+        try:
+            expected_dim = self._embedding_dim()
+            provider = getattr(self.embedder, "base_url", "unknown")
+
+            embedding_texts = [tool.embedding_text() for tool in tools_list]
+            hashes: List[str] = []
+            vectors: List[Optional[np.ndarray]] = [None] * len(tools_list)
+            miss_indices: List[int] = []
+            miss_texts: List[str] = []
+
+            for i, text in enumerate(embedding_texts):
+                h = self._compute_text_hash(text)
+                hashes.append(h)
+                hit = self._cache_get(h)
+                if hit is not None:
+                    self._cache_hits += 1
+                    vectors[i] = np.asarray(hit, dtype=np.float32).reshape(-1)
+                else:
+                    self._cache_misses += 1
+                    miss_indices.append(i)
+                    miss_texts.append(text)
+
+            deferred_cache_puts: List[tuple] = []
+            if miss_texts:
+                miss_embeddings = await self.embedder.embed_batch(miss_texts)
+                miss_arr = np.asarray(miss_embeddings, dtype=np.float32)
+                if miss_arr.ndim == 1 and len(miss_texts) == 1:
+                    miss_arr = miss_arr.reshape(1, -1)
+                if miss_arr.shape != (len(miss_texts), expected_dim):
+                    raise RuntimeError(
+                        f"Embedding batch shape mismatch: got {miss_arr.shape}, "
+                        f"expected ({len(miss_texts)}, {expected_dim}). "
+                        f"Rebuild the index after setting embedding_dim."
+                    )
+                for j, mi in enumerate(miss_indices):
+                    vec = miss_arr[j].reshape(-1)
+                    vectors[mi] = vec
+                    deferred_cache_puts.append(
+                        (hashes[mi], vec.tobytes(), expected_dim, provider)
+                    )
+
+            for i, vec in enumerate(vectors):
+                if vec is None or vec.shape[-1] != expected_dim:
+                    raise RuntimeError(
+                        f"Embedding dim mismatch for tool {tools_list[i].name}."
+                    )
+
+            # Deduplicate by name so the final occurrence wins cleanly in one batch.
+            dedup_by_name: Dict[str, tuple] = {}
+            for tool, emb_text, vec in zip(tools_list, embedding_texts, vectors):
+                dedup_by_name[tool.name] = (tool, emb_text, vec)
+            entries = list(dedup_by_name.values())
+            names = [e[0].name for e in entries]
+
+            tmp_path = self._hnsw_tmp_path()
+            upserted_map: Dict[int, str] = {}
+            with self._db_write_lock:
+                self.db.execute("BEGIN IMMEDIATE")
+                try:
+                    existing_ids: Dict[str, int] = {}
+                    chunk_size = 900
+                    for start in range(0, len(names), chunk_size):
+                        chunk = names[start : start + chunk_size]
+                        placeholders = ",".join("?" for _ in chunk)
+                        cursor = self.db.execute(
+                            f"SELECT id, name FROM tools WHERE name IN ({placeholders})",
+                            chunk,
+                        )
+                        for row in cursor.fetchall():
+                            existing_ids[row["name"]] = int(row["id"])
+
+                    update_ids: List[int] = []
+                    update_vecs: List[np.ndarray] = []
+                    new_ids: List[int] = []
+                    new_vecs: List[np.ndarray] = []
+
+                    for tool, emb_text, vec in entries:
+                        raw_schema = getattr(tool, "raw_schema", None)
+                        raw_schema_json = (
+                            json.dumps(raw_schema) if raw_schema is not None else None
+                        )
+                        existing_id = existing_ids.get(tool.name)
+                        if existing_id is not None:
+                            tool_id = existing_id
+                            self.db.execute(
+                                """
+                                UPDATE tools SET
+                                    description = ?, category = ?, server = ?,
+                                    parameters = ?, examples = ?, is_core = ?,
+                                    embedding_text = ?, raw_schema = ?
+                                WHERE id = ?
+                                """,
+                                (
+                                    tool.description,
+                                    tool.category,
+                                    tool.server,
+                                    json.dumps(tool.parameters),
+                                    json.dumps(tool.examples),
+                                    1 if tool.is_core else 0,
+                                    emb_text,
+                                    raw_schema_json,
+                                    tool_id,
+                                ),
+                            )
+                            update_ids.append(tool_id)
+                            update_vecs.append(vec)
+                        else:
+                            cursor = self.db.execute(
+                                """
+                                INSERT INTO tools (name, description, category, server, parameters, examples, is_core, embedding_text, raw_schema)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                """,
+                                (
+                                    tool.name,
+                                    tool.description,
+                                    tool.category,
+                                    tool.server,
+                                    json.dumps(tool.parameters),
+                                    json.dumps(tool.examples),
+                                    1 if tool.is_core else 0,
+                                    emb_text,
+                                    raw_schema_json,
+                                ),
+                            )
+                            tool_id = int(cursor.lastrowid)
+                            new_ids.append(tool_id)
+                            new_vecs.append(vec)
+                        upserted_map[tool_id] = tool.name
+
+                    if deferred_cache_puts:
+                        self.db.executemany(
+                            """
+                            INSERT OR REPLACE INTO embedding_cache
+                                (text_hash, vector, dim, provider)
+                            VALUES (?, ?, ?, ?)
+                            """,
+                            deferred_cache_puts,
+                        )
+
+                    needed = self.index.get_current_count() + len(new_ids) + 1
+                    max_el = self.index.get_max_elements()
+                    if needed >= max_el:
+                        new_max = max(max_el * 2, needed * 2)
+                        self.index.resize_index(new_max)
+                        logger.info(f"Resized HNSW index to {new_max} elements")
+
+                    if update_ids:
+                        for tid in update_ids:
+                            try:
+                                self.index.mark_deleted(tid)
+                            except RuntimeError as mark_err:
+                                logger.debug(
+                                    f"mark_deleted({tid}) skipped: {mark_err}"
+                                )
+                        self.index.add_items(
+                            np.stack(update_vecs).astype(np.float32),
+                            update_ids,
+                            replace_deleted=True,
+                        )
+                    if new_ids:
+                        self.index.add_items(
+                            np.stack(new_vecs).astype(np.float32),
+                            new_ids,
+                        )
+
+                    self.index.save_index(str(tmp_path))
+                    self.db.commit()
+                except Exception:
+                    self.db.rollback()
+                    self._unlink_quietly(tmp_path)
+                    try:
+                        self._reload_hnsw_from_disk()
+                    except Exception as reload_err:
+                        logger.error(
+                            "add_tools_batch rollback: failed to reload HNSW: %s",
+                            reload_err,
+                        )
+                    raise
+                else:
+                    try:
+                        os.replace(str(tmp_path), str(self.index_path))
+                    except OSError as e:
+                        logger.error(
+                            "sqlite committed but HNSW os.replace failed: %s",
+                            e,
+                        )
+
+            self._id_to_name.update(upserted_map)
+            self._invalidate_search_caches()
+            logger.info(f"Batch-added {len(entries)} tool(s) to index")
+            return [True] * len(tools_list)
+        except Exception as e:
+            logger.error(f"Failed to batch-add {len(tools_list)} tool(s): {e}")
+            return [False] * len(tools_list)
 
     async def remove_tool(self, tool_name: str) -> bool:
         """
@@ -1749,6 +2026,7 @@ class CompassIndex:
 
             # Remove from ID mapping
             self._id_to_name.pop(tool_id, None)
+            self._invalidate_search_caches()
 
             logger.info(f"Removed tool from index: {tool_name}")
             return True
@@ -1801,6 +2079,7 @@ class CompassIndex:
                 self.db.commit()
                 self._publish_hnsw(new_index, tmp_path)
                 self._id_to_name = {}
+            self._invalidate_search_caches()
             logger.info("compact_index cleared empty catalog")
             return {
                 "tools_compacted": 0,
@@ -1880,6 +2159,7 @@ class CompassIndex:
             self.db.commit()
             self._publish_hnsw(new_index, tmp_path)
             self._id_to_name = {i: names[i] for i in ids}
+        self._invalidate_search_caches()
         after = 0
         try:
             after = int(self.get_stats().get("orphaned_vector_count") or 0)
