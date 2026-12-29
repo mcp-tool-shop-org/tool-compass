@@ -1,0 +1,40 @@
+---
+import '@astrojs/starlight/style/markdown.css';
+
+const rendered = await Astro.slots.render('default');
+
+function stripTags(html: string): string {
+  return html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
+const seenLabels = new Map<string, number>();
+
+function uniqueLabel(base: string): string {
+  const count = (seenLabels.get(base) ?? 0) + 1;
+  seenLabels.set(base, count);
+  return count === 1 ? base : `${base} (${count})`;
+}
+
+// Wrap each Markdown <table> in a keyboard-focusable horizontal scroll region (SC 2.1.1)
+// with a page-unique aria-label (landmark-unique).
+const wrappedTables = rendered.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (tableHtml) => {
+  const firstThMatch = tableHtml.match(/<th\b[^>]*>([\s\S]*?)<\/th>/i);
+  const label = firstThMatch ? stripTags(firstThMatch[1]) : '';
+  const baseLabel = label ? `Scrollable table: ${label}` : 'Scrollable table';
+  const ariaLabel = escapeAttr(uniqueLabel(baseLabel));
+  return `<div class="sl-table-scroll" tabindex="0" role="region" aria-label="${ariaLabel}">${tableHtml}</div>`;
+});
+
+// Ensure Expressive Code <pre> region landmarks also have page-unique aria-labels.
+const wrapped = wrappedTables.replace(
+  /(<pre\b[^>]*\brole="region"[^>]*\baria-label=")([^"]+)(")/gi,
+  (_match, prefix: string, label: string, suffix: string) =>
+    `${prefix}${escapeAttr(uniqueLabel(label))}${suffix}`,
+);
+---
+
+<div class="sl-markdown-content"><Fragment set:html={wrapped} /></div>
