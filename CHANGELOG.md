@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.6] - 2026-12-29
+
+### Performance
+- **Vectorized NumPy cosine search & batched SQLite hydration ([#206](https://github.com/mcp-tool-shop-org/tool-compass/pull/206)):** Replaced Python per-vector cosine loops with vectorized NumPy matrix operations (`52.8x` faster, `~0.140ms/query`) and streamlined sync/query paths across the gateway and index.
+
+### Accessibility & Site
+- **Gradio UI & docs site WCAG 2.2 AA polish ([#205](https://github.com/mcp-tool-shop-org/tool-compass/pull/205), [#206](https://github.com/mcp-tool-shop-org/tool-compass/pull/206)):** Upgraded `site/` to `@mcptoolshop/site-theme@^2.4.2` and closed all remaining Round-2 Gradio UI keyboard, contrast, and semantic markup accessibility findings.
+
 ## [2.6.5] - 2026-12-29
 
 ### Performance
