@@ -1295,6 +1295,157 @@ def _backend_meta_for_server(
     )
 
 
+def _get_lightweight_catalog_snapshot(
+    index: Optional[CompassIndex],
+) -> Optional[Dict[str, Any]]:
+    """Build or reuse a lightweight, pre-tokenized catalog snapshot on ``index``.
+
+    Avoids repeated full-table SQLite scans, repeated ``raw_schema`` JSON blob
+    reads, and duplicate Python tokenization across ``_lexical_search_fallback``,
+    ``_rank_servers_for_query``, and ``_exact_name_boost_lookup``.
+
+    Automatically invalidates on any ``CompassIndex`` write mutation, direct
+    same-connection SQLite write (``total_changes``), or cross-connection write
+    (``PRAGMA data_version``). Returns ``None`` for non-real/mock DB handles so
+    callers fall back to their existing SQL paths.
+    """
+    if index is None or not isinstance(getattr(index, "db", None), sqlite3.Connection):
+        return None
+    version_key_fn = getattr(index, "_search_cache_version_key", None)
+    if not callable(version_key_fn):
+        return None
+    version_key = version_key_fn()
+    if version_key is None:
+        return None
+
+    cached_key = getattr(index, "_catalog_cache_key", None)
+    cached_snapshot = getattr(index, "_catalog_cache", None)
+    if cached_snapshot is not None and cached_key == version_key:
+        return cached_snapshot
+
+    lock = getattr(index, "_db_write_lock", None)
+    try:
+        if lock is not None:
+            lock.acquire()
+        try:
+            try:
+                db_rows = index.db.execute(
+                    "SELECT name, description, category, server, is_core, "
+                    "parameters, examples, raw_schema FROM tools"
+                ).fetchall()
+            except sqlite3.OperationalError:
+                try:
+                    db_rows = index.db.execute(
+                        "SELECT name, description, category, server, is_core, "
+                        "parameters, examples FROM tools"
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    db_rows = index.db.execute(
+                        "SELECT name, description, category, server FROM tools"
+                    ).fetchall()
+        finally:
+            if lock is not None:
+                lock.release()
+    except sqlite3.Error as e:
+        logger.debug(f"[catalog_snapshot] sqlite read failed: {e}")
+        return None
+
+    rows: List[Dict[str, Any]] = []
+    rows_by_server: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    full_name_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    bare_name_map: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+
+    for row in db_rows:
+        row_keys = set(row.keys()) if hasattr(row, "keys") else set()
+        name_val = row["name"] or ""
+        desc_val = row["description"] or ""
+        srv_val = row["server"] or ""
+        cat_val = row["category"] or ""
+        is_core = bool(row["is_core"]) if "is_core" in row_keys else False
+        params_val = (row["parameters"] or "") if "parameters" in row_keys else ""
+        examples_val = (row["examples"] or "") if "examples" in row_keys else ""
+        # Read raw_schema once only to extract compact Zone 4 tokens; never
+        # retain the large JSON blob on the cached entry.
+        raw_schema_val = row["raw_schema"] if "raw_schema" in row_keys else None
+
+        bare_name = name_val.split(":", 1)[-1]
+        z1_raw = _tokenize_search_terms(bare_name)
+        z1_ordered = [_norm_stem(t) for t in z1_raw if t]
+        z1_stems = set(z1_ordered)
+
+        relay_parts = _RELAY_SPLIT_RE.split(desc_val, maxsplit=1)
+        primary_desc = relay_parts[0]
+        relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
+        z2_tokens = _tokenize_search_terms(primary_desc)
+        z2_stems = {_norm_stem(t) for t in z2_tokens}
+        z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
+        schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
+        z4_tokens = _tokenize_search_terms(schema_txt)
+        z4_stems = {_norm_stem(t) for t in z4_tokens}
+        z5_stems = {_norm_stem(t) for t in _tokenize_search_terms(relay_desc)}
+        all_tool_stems = z1_stems | z2_stems | z3_stems | z4_stems | z5_stems
+
+        name_lower = name_val.lower()
+        bare_lower = bare_name.lower()
+        desc_lower = desc_val.lower()
+        srv_lower = srv_val.lower()
+        cat_lower = cat_val.lower()
+        params_lower = str(params_val).lower()
+        examples_lower = str(examples_val).lower()
+
+        t_blob = " ".join([name_lower, desc_lower, cat_lower, params_lower, examples_lower])
+        t_tokens_set = set(_tokenize_search_terms(t_blob))
+        t_stems_set = {_norm_stem(tok) for tok in t_tokens_set}
+
+        entry: Dict[str, Any] = {
+            "name_val": name_val,
+            "name_lower": name_lower,
+            "name_tokens": set(_tokenize_search_terms(name_val)),
+            "bare_name_raw_set": set(z1_raw),
+            "bare_lower": bare_lower,
+            "z1_raw": z1_raw,
+            "z1_ordered": z1_ordered,
+            "desc_val": desc_val,
+            "desc_lower": desc_lower,
+            "srv_val": srv_val,
+            "srv_lower": srv_lower,
+            "cat_val": cat_val,
+            "cat_lower": cat_lower,
+            "is_core": is_core,
+            "params_val": params_val,
+            "params_lower": params_lower,
+            "examples_val": examples_val,
+            "examples_lower": examples_lower,
+            "schema_txt": schema_txt,
+            "z1": z1_stems,
+            "z2": z2_stems,
+            "z2_len": max(1, len(z2_tokens)),
+            "z3": z3_stems,
+            "z4": z4_stems,
+            "z4_len": max(1, len(z4_tokens)),
+            "z5": z5_stems,
+            "all_stems": all_tool_stems,
+            "t_tokens_set": t_tokens_set,
+            "t_stems_set": t_stems_set,
+        }
+        rows.append(entry)
+        rows_by_server[srv_val or "unknown"].append(entry)
+        if name_lower:
+            full_name_map[name_lower].append(entry)
+        if bare_lower:
+            bare_name_map[bare_lower].append(entry)
+
+    snapshot: Dict[str, Any] = {
+        "rows": rows,
+        "rows_by_server": dict(rows_by_server),
+        "full_name_map": dict(full_name_map),
+        "bare_name_map": dict(bare_name_map),
+    }
+    index._catalog_cache_key = version_key
+    index._catalog_cache = snapshot
+    return snapshot
+
+
 def _lexical_search_fallback(
     index: CompassIndex,
     query: str,
@@ -1419,48 +1570,6 @@ def _lexical_search_fallback(
         params.append(max(2000, top_k * 20))
         return index.db.execute(sql, params).fetchall()
 
-    try:
-        rows = _run_query(extended_cols=True)
-    except sqlite3.OperationalError:
-        # Older schema without raw_schema or parameters/examples
-        try:
-            def _run_mid():
-                where_m: List[str] = []
-                params_m: List[Any] = []
-                if not content_sub_tokens:
-                    t_clauses: List[str] = []
-                    for tok in tokens:
-                        needle = f"%{_escape_like(tok)}%"
-                        t_clauses.append(
-                            "lower(name) LIKE lower(?) ESCAPE '\\' "
-                            "OR lower(description) LIKE lower(?) ESCAPE '\\' "
-                            "OR lower(server) LIKE lower(?) ESCAPE '\\' "
-                            "OR lower(category) LIKE lower(?) ESCAPE '\\' "
-                            "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
-                            "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
-                        )
-                        params_m.extend([needle, needle, needle, needle, needle, needle])
-                    if matching_meta_servers:
-                        ph = ",".join("?" for _ in matching_meta_servers)
-                        t_clauses.append(f"server IN ({ph})")
-                        params_m.extend(matching_meta_servers)
-                    where_m.append("(" + " OR ".join(t_clauses) + ")")
-                if category:
-                    where_m.append("category = ?")
-                    params_m.append(category)
-                if server:
-                    where_m.append("server = ?")
-                    params_m.append(server)
-                w_sql = (" WHERE " + " AND ".join(where_m)) if where_m else ""
-                params_m.append(max(2000, top_k * 20))
-                return index.db.execute(
-                    f"SELECT name, description, category, server, parameters, examples FROM tools{w_sql} LIMIT ?",
-                    params_m,
-                ).fetchall()
-            rows = _run_mid()
-        except sqlite3.OperationalError:
-            rows = _run_query(extended_cols=False)
-
     q_lower = q.lower()
     q_raw_token_set = {t.lower() for t in sub_tokens}
     wants_meta = bool(q_raw_token_set & _META_QUERY_TOKENS)
@@ -1479,64 +1588,132 @@ def _lexical_search_fallback(
         )
     ) or eval_stems
 
-    # Pre-extract 5 structural BM25F-lite zones per row and compute corpus IDF
-    # across the candidate rows so rare domain nouns ('lufs', 'screenplay',
-    # 'godot', 'stack', 'japanese') outweigh common words ('tool', 'json').
-    parsed_rows: List[Dict[str, Any]] = []
-    df_counts: Dict[str, int] = defaultdict(int)
-    for row in rows:
-        row_keys = set(row.keys()) if hasattr(row, "keys") else set()
-        name_val = row["name"] or ""
-        desc_val = row["description"] or ""
-        srv_val = row["server"] or ""
-        cat_val = row["category"] or ""
-        params_val = (row["parameters"] or "") if "parameters" in row_keys else ""
-        examples_val = (row["examples"] or "") if "examples" in row_keys else ""
-        raw_schema_val = row["raw_schema"] if "raw_schema" in row_keys else None
+    snapshot = _get_lightweight_catalog_snapshot(index) if content_sub_tokens else None
 
-        bare_name = name_val.split(":", 1)[-1]
-        z1_raw = _tokenize_search_terms(bare_name)
-        z1_ordered = [_norm_stem(t) for t in z1_raw if t]
-        z1_stems = set(z1_ordered)
+    if snapshot is not None:
+        filtered_entries = [
+            pr
+            for pr in snapshot["rows"]
+            if (not category or pr["cat_val"] == category)
+            and (not server or pr["srv_val"] == server)
+        ]
+        # Respect the historical cap of max(2000, top_k * 20).
+        parsed_rows = filtered_entries[: max(2000, top_k * 20)]
+        df_counts: Dict[str, int] = defaultdict(int)
+        eval_stem_set = set(eval_stems)
+        for pr in parsed_rows:
+            all_st = pr["all_stems"]
+            for st in eval_stem_set:
+                if st in all_st:
+                    df_counts[st] += 1
+    else:
+        try:
+            rows = _run_query(extended_cols=True)
+        except sqlite3.OperationalError:
+            # Older schema without raw_schema or parameters/examples
+            try:
+                def _run_mid():
+                    where_m: List[str] = []
+                    params_m: List[Any] = []
+                    if not content_sub_tokens:
+                        t_clauses: List[str] = []
+                        for tok in tokens:
+                            needle = f"%{_escape_like(tok)}%"
+                            t_clauses.append(
+                                "lower(name) LIKE lower(?) ESCAPE '\\' "
+                                "OR lower(description) LIKE lower(?) ESCAPE '\\' "
+                                "OR lower(server) LIKE lower(?) ESCAPE '\\' "
+                                "OR lower(category) LIKE lower(?) ESCAPE '\\' "
+                                "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
+                                "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
+                            )
+                            params_m.extend([needle, needle, needle, needle, needle, needle])
+                        if matching_meta_servers:
+                            ph = ",".join("?" for _ in matching_meta_servers)
+                            t_clauses.append(f"server IN ({ph})")
+                            params_m.extend(matching_meta_servers)
+                        where_m.append("(" + " OR ".join(t_clauses) + ")")
+                    if category:
+                        where_m.append("category = ?")
+                        params_m.append(category)
+                    if server:
+                        where_m.append("server = ?")
+                        params_m.append(server)
+                    w_sql = (" WHERE " + " AND ".join(where_m)) if where_m else ""
+                    params_m.append(max(2000, top_k * 20))
+                    return index.db.execute(
+                        f"SELECT name, description, category, server, parameters, examples FROM tools{w_sql} LIMIT ?",
+                        params_m,
+                    ).fetchall()
+                rows = _run_mid()
+            except sqlite3.OperationalError:
+                rows = _run_query(extended_cols=False)
 
-        relay_parts = _RELAY_SPLIT_RE.split(desc_val, maxsplit=1)
-        primary_desc = relay_parts[0]
-        relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
-        z2_tokens = _tokenize_search_terms(primary_desc)
-        z2_stems = {_norm_stem(t) for t in z2_tokens}
-        z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
-        schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
-        z4_tokens = _tokenize_search_terms(schema_txt)
-        z4_stems = {_norm_stem(t) for t in z4_tokens}
-        z5_stems = {_norm_stem(t) for t in _tokenize_search_terms(relay_desc)}
+        # Pre-extract 5 structural BM25F-lite zones per row and compute corpus IDF
+        # across the candidate rows so rare domain nouns ('lufs', 'screenplay',
+        # 'godot', 'stack', 'japanese') outweigh common words ('tool', 'json').
+        parsed_rows = []
+        df_counts = defaultdict(int)
+        for row in rows:
+            row_keys = set(row.keys()) if hasattr(row, "keys") else set()
+            name_val = row["name"] or ""
+            desc_val = row["description"] or ""
+            srv_val = row["server"] or ""
+            cat_val = row["category"] or ""
+            params_val = (row["parameters"] or "") if "parameters" in row_keys else ""
+            examples_val = (row["examples"] or "") if "examples" in row_keys else ""
+            raw_schema_val = row["raw_schema"] if "raw_schema" in row_keys else None
 
-        all_tool_stems = z1_stems | z2_stems | z3_stems | z4_stems | z5_stems
-        for st in set(eval_stems):
-            if st in all_tool_stems:
-                df_counts[st] += 1
+            bare_name = name_val.split(":", 1)[-1]
+            z1_raw = _tokenize_search_terms(bare_name)
+            z1_ordered = [_norm_stem(t) for t in z1_raw if t]
+            z1_stems = set(z1_ordered)
 
-        parsed_rows.append(
-            {
-                "name_val": name_val,
-                "bare_name_raw_set": set(z1_raw),
-                "z1_raw": z1_raw,
-                "z1_ordered": z1_ordered,
-                "desc_val": desc_val,
-                "srv_val": srv_val,
-                "cat_val": cat_val,
-                "params_val": params_val,
-                "examples_val": examples_val,
-                "schema_txt": schema_txt,
-                "z1": z1_stems,
-                "z2": z2_stems,
-                "z2_len": max(1, len(z2_tokens)),
-                "z3": z3_stems,
-                "z4": z4_stems,
-                "z4_len": max(1, len(z4_tokens)),
-                "z5": z5_stems,
-                "all_stems": all_tool_stems,
-            }
-        )
+            relay_parts = _RELAY_SPLIT_RE.split(desc_val, maxsplit=1)
+            primary_desc = relay_parts[0]
+            relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
+            z2_tokens = _tokenize_search_terms(primary_desc)
+            z2_stems = {_norm_stem(t) for t in z2_tokens}
+            z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
+            schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
+            z4_tokens = _tokenize_search_terms(schema_txt)
+            z4_stems = {_norm_stem(t) for t in z4_tokens}
+            z5_stems = {_norm_stem(t) for t in _tokenize_search_terms(relay_desc)}
+
+            all_tool_stems = z1_stems | z2_stems | z3_stems | z4_stems | z5_stems
+            for st in set(eval_stems):
+                if st in all_tool_stems:
+                    df_counts[st] += 1
+
+            parsed_rows.append(
+                {
+                    "name_val": name_val,
+                    "name_lower": name_val.lower(),
+                    "name_tokens": set(_tokenize_search_terms(name_val)),
+                    "bare_name_raw_set": set(z1_raw),
+                    "z1_raw": z1_raw,
+                    "z1_ordered": z1_ordered,
+                    "desc_val": desc_val,
+                    "desc_lower": desc_val.lower(),
+                    "srv_val": srv_val,
+                    "srv_lower": srv_val.lower(),
+                    "cat_val": cat_val,
+                    "cat_lower": cat_val.lower(),
+                    "params_val": params_val,
+                    "params_lower": str(params_val).lower(),
+                    "examples_val": examples_val,
+                    "examples_lower": str(examples_val).lower(),
+                    "schema_txt": schema_txt,
+                    "z1": z1_stems,
+                    "z2": z2_stems,
+                    "z2_len": max(1, len(z2_tokens)),
+                    "z3": z3_stems,
+                    "z4": z4_stems,
+                    "z4_len": max(1, len(z4_tokens)),
+                    "z5": z5_stems,
+                    "all_stems": all_tool_stems,
+                }
+            )
 
     n_docs = max(1, len(parsed_rows))
     avg_z2_len = max(
@@ -1560,12 +1737,12 @@ def _lexical_search_fallback(
         params_val = pr["params_val"]
         examples_val = pr["examples_val"]
 
-        name_lower = name_val.lower()
-        desc_lower = desc_val.lower()
-        srv_lower = srv_val.lower()
-        cat_lower = cat_val.lower()
-        params_lower = str(params_val).lower()
-        examples_lower = str(examples_val).lower()
+        name_lower = pr.get("name_lower") if "name_lower" in pr else name_val.lower()
+        desc_lower = pr.get("desc_lower") if "desc_lower" in pr else desc_val.lower()
+        srv_lower = pr.get("srv_lower") if "srv_lower" in pr else srv_val.lower()
+        cat_lower = pr.get("cat_lower") if "cat_lower" in pr else cat_val.lower()
+        params_lower = pr.get("params_lower") if "params_lower" in pr else str(params_val).lower()
+        examples_lower = pr.get("examples_lower") if "examples_lower" in pr else str(examples_val).lower()
 
         srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
         srv_desc_lower = srv_desc.lower()
@@ -1575,7 +1752,7 @@ def _lexical_search_fallback(
             for t in _tokenize_search_terms(" ".join([srv_lower, srv_cat, *srv_kws_lower]))
         }
         srv_desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(srv_desc_lower)}
-        name_tokens = set(_tokenize_search_terms(name_val))
+        name_tokens = pr.get("name_tokens") if "name_tokens" in pr else set(_tokenize_search_terms(name_val))
 
         # 5-Zone BM25F-lite score with Okapi per-zone length normalization
         # (b=0.65 on description & schema zones, clamped [0.8, 3.5]) so verbose
@@ -1772,7 +1949,25 @@ def _rank_servers_for_query(
     for backends that omitted explicit metadata.
     """
     rows_by_server: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
-    if index is not None and getattr(index, "db", None) is not None:
+    snapshot = _get_lightweight_catalog_snapshot(index)
+    if snapshot is not None:
+        for srv_key, srv_entries in snapshot["rows_by_server"].items():
+            for pr in srv_entries:
+                rows_by_server[srv_key].append(
+                    {
+                        "name": pr["name_val"],
+                        "name_lower": pr["name_lower"],
+                        "description": pr["desc_val"],
+                        "desc_lower": pr["desc_lower"],
+                        "category": pr["cat_val"] or "other",
+                        "is_core": pr["is_core"],
+                        "parameters": pr["params_val"],
+                        "examples": pr["examples_val"],
+                        "t_tokens_set": pr["t_tokens_set"],
+                        "t_stems_set": pr["t_stems_set"],
+                    }
+                )
+    elif index is not None and getattr(index, "db", None) is not None:
         try:
             try:
                 db_rows = index.db.execute(
@@ -1928,23 +2123,29 @@ def _rank_servers_for_query(
             for t in srv_tools:
                 if category and t["category"] != category and cfg_cat != category:
                     continue
-                t_blob = " ".join(
-                    [
-                        t["name"].lower(),
-                        t["description"].lower(),
-                        t["category"].lower(),
-                        str(t["parameters"]).lower(),
-                        str(t["examples"]).lower(),
-                    ]
-                )
+                t_name_low = t.get("name_lower") if "name_lower" in t else t["name"].lower()
+                t_desc_low = t.get("desc_lower") if "desc_lower" in t else t["description"].lower()
                 t_score = 0.0
-                if q_lower in t["name"].lower():
+                if q_lower in t_name_low:
                     t_score = 0.9
-                elif q_lower in t["description"].lower():
+                elif q_lower in t_desc_low:
                     t_score = 0.72
                 elif q_content_tokens:
-                    t_tokens_set = set(_tokenize_search_terms(t_blob))
-                    t_stems_set = {_norm_stem(tok) for tok in t_tokens_set}
+                    if "t_tokens_set" in t and "t_stems_set" in t:
+                        t_tokens_set = t["t_tokens_set"]
+                        t_stems_set = t["t_stems_set"]
+                    else:
+                        t_blob = " ".join(
+                            [
+                                t_name_low,
+                                t_desc_low,
+                                t["category"].lower(),
+                                str(t["parameters"]).lower(),
+                                str(t["examples"]).lower(),
+                            ]
+                        )
+                        t_tokens_set = set(_tokenize_search_terms(t_blob))
+                        t_stems_set = {_norm_stem(tok) for tok in t_tokens_set}
                     thits = sum(
                         1
                         for qt in q_content_tokens
@@ -2065,6 +2266,7 @@ def _hierarchical_rrf_fuse(
     min_confidence: float = 0.0,
     category: Optional[str] = None,
     server: Optional[str] = None,
+    ranked_servers_out: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """3-List Intra-Server-Neutral Server-Prior RRF + Non-Meta Guard.
 
@@ -2130,6 +2332,10 @@ def _hierarchical_rrf_fuse(
         semantic_matches=None if is_hash else semantic,
         include_sample_tools=False,
     )
+    if ranked_servers_out is not None:
+        ranked_servers_out["ranked_srvs"] = ranked_srvs
+        ranked_servers_out["query"] = primary_intent
+        ranked_servers_out["is_hash"] = is_hash
     srv_score_map: Dict[str, float] = {}
     for entry in ranked_srvs:
         sname = entry["server"]
@@ -2275,24 +2481,50 @@ def _exact_name_boost_lookup(
     probe = (intent or "").strip()
     if not probe:
         return None
-    where = [
-        "(lower(name)=lower(?) "
-        "OR lower(substr(name, instr(name,':')+1))=lower(?))"
-    ]
-    params: List[Any] = [probe, probe]
-    # Mirror indexer.py:816-819 — apply each filter only when it is set.
+
+    snapshot = _get_lightweight_catalog_snapshot(index)
+    if snapshot is not None:
+        probe_low = probe.lower()
+        for bucket in (
+            snapshot["full_name_map"].get(probe_low, ()),
+            snapshot["bare_name_map"].get(probe_low, ()),
+        ):
+            for entry in bucket:
+                if category and entry["cat_val"] != category:
+                    continue
+                if server and entry["srv_val"] != server:
+                    continue
+                return {
+                    "tool": entry["name_val"],
+                    "description": entry["desc_val"],
+                    "server": entry["srv_val"],
+                    "category": entry["cat_val"],
+                }
+        return None
+
+    # Fallback for mock DB doubles: use indexable COLLATE NOCASE predicate first
+    # (backed by idx_tools_name_nocase) instead of LOWER(name) expression scans.
+    filter_where: List[str] = []
+    filter_params: List[Any] = []
     if category:
-        where.append("category = ?")
-        params.append(category)
+        filter_where.append("category = ?")
+        filter_params.append(category)
     if server:
-        where.append("server = ?")
-        params.append(server)
-    sql = (
-        "SELECT name, description, category, server FROM tools "
-        "WHERE " + " AND ".join(where) + " LIMIT 1"
-    )
+        filter_where.append("server = ?")
+        filter_params.append(server)
+    extra_sql = (" AND " + " AND ".join(filter_where)) if filter_where else ""
     try:
-        row = index.db.execute(sql, params).fetchone()
+        row = index.db.execute(
+            "SELECT name, description, category, server FROM tools "
+            "WHERE name = ? COLLATE NOCASE" + extra_sql + " LIMIT 1",
+            [probe, *filter_params],
+        ).fetchone()
+        if not row and ":" not in probe:
+            row = index.db.execute(
+                "SELECT name, description, category, server FROM tools "
+                "WHERE name LIKE ? ESCAPE '\\'" + extra_sql + " LIMIT 5",
+                [f"%:{_escape_like(probe)}", *filter_params],
+            ).fetchone()
     except sqlite3.Error as e:
         logger.warning(
             f"[compass] exact-name boost probe failed "
@@ -2917,6 +3149,7 @@ async def compass(
         # still surfaces. We reuse _lexical_search_fallback on the HEALTHY path
         # (Ollama is fine here); it stamps degraded:True per match, so strip
         # that key before fusing — these responses are NOT degraded.
+        _server_rank_cache: Dict[str, Any] = {}
         if config.hybrid_search:
             try:
                 lexical = _lexical_search_fallback(
@@ -2940,6 +3173,7 @@ async def compass(
                         min_confidence=min_confidence,
                         category=category,
                         server=server,
+                        ranked_servers_out=_server_rank_cache,
                     )
             except Exception as e:
                 # Fusion is best-effort polish; never let it break the healthy
@@ -3024,16 +3258,33 @@ async def compass(
                     m["schema"] = full_s
 
     # DISC-03: rank matching MCP servers for this intent/keyword query.
+    # Reuse the ranking already computed inside _hierarchical_rrf_fuse when
+    # the query matches verbatim and semantic matches are neural, eliminating
+    # the duplicate full-catalog server ranking pass per search.
     matched_servers: List[Dict[str, Any]] = []
     try:
-        ranked_srvs = _rank_servers_for_query(
-            index=index,
-            config=config,
-            manager=_backend_manager,
-            query=intent,
-            category=category,
-            semantic_matches=matches,
-            include_sample_tools=False,
+        reused_srvs = None
+        if (
+            not degraded
+            and not fallback_matches
+            and "_server_rank_cache" in locals()
+            and _server_rank_cache.get("ranked_srvs") is not None
+            and _server_rank_cache.get("query") == intent.strip()
+            and not _server_rank_cache.get("is_hash")
+        ):
+            reused_srvs = _server_rank_cache["ranked_srvs"]
+        ranked_srvs = (
+            reused_srvs
+            if reused_srvs is not None
+            else _rank_servers_for_query(
+                index=index,
+                config=config,
+                manager=_backend_manager,
+                query=intent,
+                category=category,
+                semantic_matches=matches,
+                include_sample_tools=False,
+            )
         )
         if server:
             ranked_srvs = [s for s in ranked_srvs if s["server"] == server]

@@ -1,22 +1,19 @@
 # tool-compass: how it works
 
-Mapped at 2026-12-14 from commit c49d8a1 by Atlas 1.29.0.
+Mapped at 2026-12-29 from commit fc1fe20 by Atlas 1.28.0.
 
 ## What this is
 
-9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
+9 parts, mostly Python (52 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.
 
-## What changed since 2026-12-14 (3198b63)
+## What changed since 2026-12-14 (c49d8a1)
 
-- In cli.py, `main` gained a step, `to_public_dict`, before `exists`.
-- In cli.py, `main` gained a step, `resolve_runtime_hnsw_path`, before `resolve_runtime_tools_db_path`.
-- In cli.py, `main` gained a step, `resolve_runtime_tools_db_path`, before `CompassIndex`.
-- And 10 more changes to the order of work.
-- 19 files changed content, across 4 parts.
+- In ui.py, `main` gained a step, `redact_url_credentials`, before `load_config`.
+- 1 file added and 12 changed content, across 5 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request to main; on a push to main touching 17 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 42 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 15 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
+1. **CI.** On a pull request to main; on a push to main touching 17 paths; on a schedule (`0 9 * * 1`), Monday at 09:00 UTC; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 43 more; checks requirements.txt; packs LICENSE, README.md, _version.py and 15 more into an image. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
 2. **Publish.** When a tag matching `v*` is pushed; when a release is published; or by hand. Runs cli.py, docker-entrypoint.sh, gateway.py and 1 more; packs LICENSE, README.md, _version.py and 16 more into an image.
 3. **Release.** When a tag matching `v*` is pushed; or by hand. Runs ui.py.
 4. **Release Binaries.** When a release is published; on a `workflow_call` event; or by hand. Runs ui.py; builds cli.py.
@@ -43,7 +40,7 @@ Mapped at 2026-12-14 from commit c49d8a1 by Atlas 1.29.0.
    3. Or, when `_is_ollama_embedding_provider(cfg)`, `main` does `redact_url_credentials` instead.
    4. Or, when `not tools`, `main` does `disconnect_all` (SimpleBackendManager) instead.
    5. `main` returns early 1 more way.
-   6. Inside ui.py, `main` does, in order: `load_config`, `embedder.py` (3 steps), `load_config` and `embedder.py` (3 steps).
+   6. Inside ui.py, `main` does, in order: `load_config`, `embedder.py` (3 steps), `redact_url_credentials`, `load_config` and `embedder.py` (3 steps).
 2. Except on a schedule or when run by hand, it also runs site/astro.config.mjs and site/src/.
 3. It uploads coverage to Codecov.
 4. It runs the pre-commit hooks.
@@ -78,8 +75,10 @@ CI writes nothing this map can see.
 
 ## What tends to change together
 
-- **backend_client_simple.py** and **gateway.py** changed together in 7 of 12 commits, inside the repository root.
-- **cli.py** and **config.py** changed together in 5 of 9 commits, inside the repository root.
+- **cli.py** and **config.py** changed together in 6 of 10 commits, inside the repository root.
+- **backend_client_simple.py** and **gateway.py** changed together in 7 of 13 commits, inside the repository root.
+- **cli.py** and **site/src/site-config.ts** changed together in 5 of 10 commits, though neither part imports the other.
+- **config.py** and **sync_manager.py** changed together in 4 of 8 commits, inside the repository root.
 
 Confidence is low: fewer than 25 source files reach 10 revisions in the window.
 
@@ -106,7 +105,7 @@ No two parts export a helper that looks alike.
 
 ## Hand-authored
 
-People write .github/, requirements/ and site/. The data in assets/ and docs/ is written by no code this map names; 13 writes with paths built at run time may land here.
+People write .github/, requirements/ and site/. The data in assets/ and docs/ is written by no code this map names; 14 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -118,7 +117,7 @@ Beside the path, cli.py also calls indexer.py and embedder.py. Beside the path, 
 
 ## What this map cannot see
 
-- 13 writes and 4 reads use paths built at run time and are not named here.
+- 14 writes and 4 reads use paths built at run time and are not named here.
 - 7 writes and 37 reads go to a path their caller passes, not to this repository.
 - 1 write and 1 read go to the directory the command is run in (.config/, AppData/ and Library/), the home directory (.config/, AppData/, Library/ and 1 more place) or a path their caller passes, not to this repository.
 - 1 read goes to the directory the command is run in or a path its caller passes, not to this repository.

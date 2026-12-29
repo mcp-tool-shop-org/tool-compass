@@ -56,6 +56,7 @@ def mock_index():
     index = Mock(spec=CompassIndex)
     index.build_index = AsyncMock(return_value={"tools_indexed": 5})
     index.add_single_tool = AsyncMock(return_value=True)
+    index.add_tools_batch = AsyncMock(side_effect=lambda tools: [True] * len(tools))
 
     # Sync .db handle — mirrors sqlite3.Connection.execute(...).fetchall().
     # _get_backend_tool_names iterates the rows; default to no prior tools.
@@ -799,12 +800,13 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_single_tool = AsyncMock()
+        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
-        # Should have added tools to index
-        assert sync_manager.index.add_single_tool.call_count == 2
+        # Should have added tools to index in a single batch
+        assert sync_manager.index.add_tools_batch.call_count == 1
+        assert len(sync_manager.index.add_tools_batch.call_args.args[0]) == 2
 
         # Should have updated database
         db = sync_manager._get_db()
@@ -820,12 +822,12 @@ class TestRebuildForBackends:
         """Should handle backend with no tools."""
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=[])
-        sync_manager.index.add_single_tool = AsyncMock()
+        sync_manager.index.add_tools_batch = AsyncMock(return_value=[])
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
-        # Should not call add_single_tool
-        sync_manager.index.add_single_tool.assert_not_called()
+        # Should not call add_tools_batch
+        sync_manager.index.add_tools_batch.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_rebuild_with_list_param_type(self, sync_manager):
@@ -844,12 +846,13 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_single_tool = AsyncMock()
+        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
         # Should have added tool
-        sync_manager.index.add_single_tool.assert_called_once()
+        sync_manager.index.add_tools_batch.assert_called_once()
+        assert len(sync_manager.index.add_tools_batch.call_args.args[0]) == 1
 
     @pytest.mark.asyncio
     async def test_rebuild_without_qualified_name(self, sync_manager):
@@ -859,11 +862,12 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_single_tool = AsyncMock()
+        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
-        sync_manager.index.add_single_tool.assert_called_once()
+        sync_manager.index.add_tools_batch.assert_called_once()
+        assert len(sync_manager.index.add_tools_batch.call_args.args[0]) == 1
 
 
 class TestOrphanVectorCompaction:
@@ -892,14 +896,14 @@ class TestOrphanVectorCompaction:
             ]
         )
         sync_manager.index.remove_tool = AsyncMock(return_value=True)
-        sync_manager.index.add_single_tool = AsyncMock(return_value=True)
+        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
         sync_manager.index.build_index = AsyncMock(return_value={"tools_indexed": 1})
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
         # One removal happened, but threshold not reached -> incremental.
         sync_manager.index.remove_tool.assert_awaited_once_with("backend1:gone")
-        sync_manager.index.add_single_tool.assert_awaited()
+        sync_manager.index.add_tools_batch.assert_awaited()
         sync_manager.index.build_index.assert_not_called()
         assert sync_manager._incremental_cycles_since_rebuild == 1
 
@@ -1340,7 +1344,7 @@ class TestPersistedBackendHealthDEG02:
             ]
         )
         # Every add fails — embedder/index unavailable.
-        sync_manager.index.add_single_tool = AsyncMock(return_value=False)
+        sync_manager.index.add_tools_batch = AsyncMock(return_value=[False])
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
@@ -1356,7 +1360,7 @@ class TestPersistedBackendHealthDEG02:
                 ToolInfo("tool1", "backend1:tool1", "Tool 1", "backend1", {}),
             ]
         )
-        sync_manager.index.add_single_tool = AsyncMock(return_value=True)
+        sync_manager.index.add_tools_batch = AsyncMock(return_value=[True])
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
@@ -1400,7 +1404,7 @@ class TestAddFailureLoggingDEG01:
             ]
         )
         # First add succeeds, second fails.
-        sync_manager.index.add_single_tool = AsyncMock(side_effect=[True, False])
+        sync_manager.index.add_tools_batch = AsyncMock(return_value=[True, False])
 
         with caplog.at_level(logging.WARNING, logger="sync_manager"):
             await sync_manager._rebuild_for_backends(["backend1"])
@@ -1421,7 +1425,7 @@ class TestAddFailureLoggingDEG01:
                 ToolInfo("tool1", "backend1:tool1", "Tool 1", "backend1", {}),
             ]
         )
-        sync_manager.index.add_single_tool = AsyncMock(return_value=True)
+        sync_manager.index.add_tools_batch = AsyncMock(return_value=[True])
 
         with caplog.at_level(logging.INFO, logger="sync_manager"):
             await sync_manager._rebuild_for_backends(["backend1"])

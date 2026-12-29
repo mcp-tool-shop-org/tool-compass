@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import fnmatch
 import hashlib
+import inspect
 import json
 import sqlite3
 import logging
@@ -1025,15 +1026,26 @@ class SyncManager:
             # DEG-02: rebuild succeeded — promote staged backends to 'synced'.
             self._mark_backends_synced(staged_backends)
         elif all_tools:
-            # Normal incremental path — HNSW supports dynamic add.
-            # DEG-01: add_single_tool swallows exceptions and returns False on
-            # Ollama-down / breaker-open. Count failures instead of discarding
-            # the bool, so we don't claim a clean 'Added N' on a partial add.
-            failed = 0
-            for tool in all_tools:
-                ok = await self.index.add_single_tool(tool)
-                if not ok:
-                    failed += 1
+            # Normal incremental path — prefer batched upsert (single
+            # embed_batch + single SQLite commit + single HNSW save_index).
+            # Keep the per-tool fallback for legacy mocks that only patch
+            # add_single_tool as an AsyncMock.
+            batch_fn = getattr(self.index, "add_tools_batch", None)
+            if inspect.iscoroutinefunction(batch_fn):
+                batch_results = await batch_fn(all_tools)
+                if isinstance(batch_results, (list, tuple)):
+                    failed = sum(1 for ok in batch_results if not ok)
+                else:
+                    failed = 0 if batch_results else len(all_tools)
+            else:
+                # DEG-01: add_single_tool swallows exceptions and returns False on
+                # Ollama-down / breaker-open. Count failures instead of discarding
+                # the bool, so we don't claim a clean 'Added N' on a partial add.
+                failed = 0
+                for tool in all_tools:
+                    ok = await self.index.add_single_tool(tool)
+                    if not ok:
+                        failed += 1
 
             if failed:
                 # DEG-01: do NOT emit the unconditional success line — be

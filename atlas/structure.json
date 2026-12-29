@@ -21,7 +21,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "f984c468e9477ec219fd44fcd6572bfda684aa3c0930583d89a873e61dd426f3",
+          "hash": "71c46c0d57cdf391199375db7cf38f6edad55026298026e008124191cf4d59be",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -281,7 +281,7 @@
       "dynamicReads": 4,
       "dynamicSpawns": 0,
       "dynamicSpawnsInTests": 0,
-      "dynamicWrites": 13,
+      "dynamicWrites": 14,
       "entryPoints": [
         "cli.py",
         "ui.py"
@@ -325,7 +325,7 @@
           "path": "CONTRIBUTING.md"
         },
         {
-          "hash": "215572881bbe37da6f44118c8c62a4c1d60b173aa8cfd7e9e6dede4ec8da5086",
+          "hash": "4240e80d7b22ed0656ba36386d2384ec0802b344085300a4841914e27237619d",
           "path": "Dockerfile"
         },
         {
@@ -3123,7 +3123,7 @@
                 {
                   "inner": [
                     {
-                      "line": 5124,
+                      "line": 5375,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -3131,7 +3131,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 5131,
+                      "line": 5382,
                       "name": "exists",
                       "target": {
                         "file": "config.py"
@@ -3165,7 +3165,7 @@
                       "via": "_embedding_endpoint_display"
                     },
                     {
-                      "line": 5144,
+                      "line": 5395,
                       "name": "redact_url_credentials",
                       "target": {
                         "file": "config.py"
@@ -3173,7 +3173,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 5157,
+                      "line": 5408,
                       "name": "_redact_structural",
                       "target": {
                         "file": "config.py"
@@ -3181,7 +3181,7 @@
                       "via": "show_config"
                     },
                     {
-                      "line": 4879,
+                      "line": 5130,
                       "name": "load_config",
                       "target": {
                         "file": "config.py"
@@ -3189,7 +3189,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 4884,
+                      "line": 5135,
                       "name": "SimpleBackendManager",
                       "target": {
                         "file": "backend_client_simple.py"
@@ -3197,7 +3197,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 4886,
+                      "line": 5137,
                       "name": "connect_all",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -3206,7 +3206,7 @@
                       "via": "sync_from_backends"
                     },
                     {
-                      "line": 4903,
+                      "line": 5154,
                       "name": "get_all_tools",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -3216,7 +3216,7 @@
                     },
                     {
                       "branch": "not tools",
-                      "line": 4908,
+                      "line": 5159,
                       "name": "disconnect_all",
                       "receiver": "SimpleBackendManager",
                       "target": {
@@ -4158,412 +4158,427 @@
               "line": 1273
             },
             {
-              "in": "_lexical_search_fallback",
+              "in": "_get_lightweight_catalog_snapshot",
               "kind": "except",
-              "line": 1424
+              "line": 1336
+            },
+            {
+              "in": "_get_lightweight_catalog_snapshot",
+              "kind": "except",
+              "line": 1342
+            },
+            {
+              "in": "_get_lightweight_catalog_snapshot",
+              "kind": "except",
+              "line": 1349
             },
             {
               "in": "_lexical_search_fallback",
               "kind": "except",
-              "line": 1461
+              "line": 1612
+            },
+            {
+              "in": "_lexical_search_fallback",
+              "kind": "except",
+              "line": 1649
             },
             {
               "in": "_rank_servers_for_query",
               "kind": "except",
-              "line": 1782
+              "line": 1977
             },
             {
               "in": "_rank_servers_for_query",
               "kind": "except",
-              "line": 1798
+              "line": 1993
             },
             {
               "in": "_rank_servers_for_query",
               "kind": "except",
-              "line": 1885
+              "line": 2080
             },
             {
               "in": "_exact_name_boost_lookup",
               "kind": "except",
-              "line": 2296
+              "line": 2528
             },
             {
               "in": "_load_raw_schema",
               "kind": "except",
-              "line": 2399
+              "line": 2631
             },
             {
               "in": "_load_raw_schema",
               "kind": "except",
-              "line": 2407
+              "line": 2639
             },
             {
               "in": "_load_raw_schema",
-              "kind": "except",
-              "line": 2421
-            },
-            {
-              "in": "_report_progress",
-              "kind": "except",
-              "line": 2495
-            },
-            {
-              "in": "_lookup_tool_schema",
-              "kind": "except",
-              "line": 2587
-            },
-            {
-              "in": "_lookup_tool_schema",
-              "kind": "except",
-              "line": 2592
-            },
-            {
-              "in": "_lookup_tool_schema",
-              "kind": "except",
-              "line": 2601
-            },
-            {
-              "in": "_resolve_json_pointer",
-              "kind": "except",
-              "line": 2627
-            },
-            {
-              "in": "_resolve_chain_ref",
               "kind": "except",
               "line": 2653
             },
             {
-              "in": "compass",
+              "in": "_report_progress",
               "kind": "except",
-              "line": 2806
+              "line": 2727
+            },
+            {
+              "in": "_lookup_tool_schema",
+              "kind": "except",
+              "line": 2819
+            },
+            {
+              "in": "_lookup_tool_schema",
+              "kind": "except",
+              "line": 2824
+            },
+            {
+              "in": "_lookup_tool_schema",
+              "kind": "except",
+              "line": 2833
+            },
+            {
+              "in": "_resolve_json_pointer",
+              "kind": "except",
+              "line": 2859
+            },
+            {
+              "in": "_resolve_chain_ref",
+              "kind": "except",
+              "line": 2885
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 2826
+              "line": 3038
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 2870
+              "line": 3058
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 2944
+              "line": 3102
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 3017
+              "line": 3178
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 3041
+              "line": 3251
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 3055
+              "line": 3292
             },
             {
               "in": "compass",
               "kind": "except",
-              "line": 3061
+              "line": 3306
+            },
+            {
+              "in": "compass",
+              "kind": "except",
+              "line": 3312
             },
             {
               "in": "_describe_single_tool",
-              "kind": "except",
-              "line": 3158
-            },
-            {
-              "in": "_describe_single_tool",
-              "kind": "except",
-              "line": 3172
-            },
-            {
-              "in": "describe",
-              "kind": "except",
-              "line": 3284
-            },
-            {
-              "in": "execute",
-              "kind": "except",
-              "line": 3383
-            },
-            {
-              "in": "execute",
               "kind": "except",
               "line": 3409
             },
             {
-              "in": "execute",
+              "in": "_describe_single_tool",
               "kind": "except",
-              "line": 3424
+              "line": 3423
+            },
+            {
+              "in": "describe",
+              "kind": "except",
+              "line": 3535
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3457
+              "line": 3634
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3479
+              "line": 3660
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3529
+              "line": 3675
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3539
+              "line": 3708
+            },
+            {
+              "in": "execute",
+              "kind": "except",
+              "line": 3730
+            },
+            {
+              "in": "execute",
+              "kind": "except",
+              "line": 3780
+            },
+            {
+              "in": "execute",
+              "kind": "except",
+              "line": 3790
             },
             {
               "in": "_forward_progress",
               "kind": "except",
-              "line": 3573
+              "line": 3824
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3584
+              "line": 3835
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3598
+              "line": 3849
             },
             {
               "in": "execute",
               "kind": "except",
-              "line": 3641
+              "line": 3892
             },
             {
               "in": "_build_multimodal_call_tool_result",
               "kind": "except",
-              "line": 3750
+              "line": 4001
             },
             {
               "in": "_build_multimodal_call_tool_result",
               "kind": "except",
-              "line": 3775
+              "line": 4026
             },
             {
               "in": "compass_categories",
               "kind": "except",
-              "line": 3819
+              "line": 4070
             },
             {
               "in": "compass_servers",
               "kind": "except",
-              "line": 3877
+              "line": 4128
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 3975
+              "line": 4226
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 3994
+              "line": 4245
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 4002
+              "line": 4253
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 4046
+              "line": 4297
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 4061
+              "line": 4312
             },
             {
               "in": "compass_status",
               "kind": "except",
-              "line": 4075
+              "line": 4326
             },
             {
               "in": "compass_analytics",
               "kind": "except",
-              "line": 4123
+              "line": 4374
             },
             {
               "in": "compass_analytics",
               "kind": "except",
-              "line": 4145
+              "line": 4396
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4216
+              "line": 4467
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4280
+              "line": 4531
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4310
+              "line": 4561
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4333
+              "line": 4584
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4414
+              "line": 4665
             },
             {
               "in": "compass_chains",
               "kind": "except",
-              "line": 4447
+              "line": 4698
             },
             {
               "in": "compass_sync",
               "kind": "except",
-              "line": 4515
+              "line": 4766
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4728
+              "line": 4979
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4737
+              "line": 4988
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4778
+              "line": 5029
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4801
+              "line": 5052
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4812
+              "line": 5063
             },
             {
               "in": "compass_audit",
               "kind": "except",
-              "line": 4837
+              "line": 5088
             },
             {
               "in": "run_tests",
               "kind": "except",
-              "line": 5041
+              "line": 5292
             },
             {
               "in": "run_tests",
               "kind": "except",
-              "line": 5046
+              "line": 5297
             },
             {
               "in": "ready",
-              "kind": "except",
-              "line": 5251
-            },
-            {
-              "in": "ready",
-              "kind": "except",
-              "line": 5264
-            },
-            {
-              "in": "ready",
-              "kind": "except",
-              "line": 5284
-            },
-            {
-              "in": "_int_fmt",
-              "kind": "except",
-              "line": 5333
-            },
-            {
-              "in": "_float_fmt",
-              "kind": "except",
-              "line": 5339
-            },
-            {
-              "in": "metrics",
-              "kind": "except",
-              "line": 5359
-            },
-            {
-              "in": "metrics",
-              "kind": "except",
-              "line": 5372
-            },
-            {
-              "in": "metrics",
-              "kind": "except",
-              "line": 5417
-            },
-            {
-              "in": "metrics",
-              "kind": "except",
-              "line": 5424
-            },
-            {
-              "in": "metrics",
-              "kind": "except",
-              "line": 5433
-            },
-            {
-              "in": "metrics",
               "kind": "except",
               "line": 5502
             },
             {
+              "in": "ready",
+              "kind": "except",
+              "line": 5515
+            },
+            {
+              "in": "ready",
+              "kind": "except",
+              "line": 5535
+            },
+            {
+              "in": "_int_fmt",
+              "kind": "except",
+              "line": 5584
+            },
+            {
+              "in": "_float_fmt",
+              "kind": "except",
+              "line": 5590
+            },
+            {
               "in": "metrics",
               "kind": "except",
-              "line": 5580
+              "line": 5610
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5623
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5668
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5675
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5684
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5753
+            },
+            {
+              "in": "metrics",
+              "kind": "except",
+              "line": 5831
             },
             {
               "in": "build_http_app",
               "kind": "except",
-              "line": 5635
+              "line": 5886
             },
             {
               "in": "_extract_bearer_token",
               "kind": "except",
-              "line": 5694
+              "line": 5945
             },
             {
               "in": "_make_bearer_auth_middleware",
               "kind": "raise",
-              "line": 5713
+              "line": 5964
             },
             {
               "in": "_run_http",
               "kind": "except",
-              "line": 5856
+              "line": 6107
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 5961
+              "line": 6212
             }
           ],
-          "hash": "45ee740329c253c599617976b32345c21bb8a028c6a4ab65da184b5d3fb65429",
+          "hash": "56e0d9c14126a4fca06be6a686eca76e3d439071e84c97fdbf3727da539c4f3d",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -5523,7 +5538,7 @@
             {
               "calls": [
                 {
-                  "line": 1884,
+                  "line": 2079,
                   "name": "is_backend_connected",
                   "target": null
                 }
@@ -5536,7 +5551,7 @@
             {
               "calls": [
                 {
-                  "line": 1884,
+                  "line": 2079,
                   "name": "is_backend_connected",
                   "target": null,
                   "via": "_rank_servers_for_query"
@@ -5556,7 +5571,7 @@
             {
               "calls": [
                 {
-                  "line": 2600,
+                  "line": 2832,
                   "name": "get_tool_schema",
                   "target": null
                 }
@@ -5569,7 +5584,7 @@
             {
               "calls": [
                 {
-                  "line": 2617,
+                  "line": 2849,
                   "name": "lstrip",
                   "target": null
                 }
@@ -5583,7 +5598,7 @@
               "calls": [
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 2617,
+                  "line": 2849,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
@@ -5598,7 +5613,7 @@
               "calls": [
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 2617,
+                  "line": 2849,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
@@ -5750,7 +5765,7 @@
                   "via": "get_chain_indexer_instance"
                 },
                 {
-                  "line": 1884,
+                  "line": 2079,
                   "name": "is_backend_connected",
                   "target": null,
                   "via": "_rank_servers_for_query"
@@ -5933,7 +5948,7 @@
                   "via": "get_analytics_instance"
                 },
                 {
-                  "line": 2600,
+                  "line": 2832,
                   "name": "get_tool_schema",
                   "target": null,
                   "via": "_lookup_tool_schema"
@@ -6137,7 +6152,7 @@
                   "via": "get_index"
                 },
                 {
-                  "line": 1884,
+                  "line": 2079,
                   "name": "is_backend_connected",
                   "target": null,
                   "via": "_rank_servers_for_query"
@@ -6414,7 +6429,7 @@
                 },
                 {
                   "branch": "expr.startswith(\"$prev\")",
-                  "line": 2617,
+                  "line": 2849,
                   "name": "lstrip",
                   "target": null,
                   "via": "_resolve_json_pointer"
@@ -6428,7 +6443,7 @@
                   "via": "get_backends"
                 },
                 {
-                  "line": 2600,
+                  "line": 2832,
                   "name": "get_tool_schema",
                   "target": null,
                   "via": "_lookup_tool_schema"
@@ -6760,21 +6775,21 @@
             {
               "calls": [
                 {
-                  "line": 4879,
+                  "line": 5130,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 4884,
+                  "line": 5135,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
                   }
                 },
                 {
-                  "line": 4886,
+                  "line": 5137,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6782,7 +6797,7 @@
                   }
                 },
                 {
-                  "line": 4903,
+                  "line": 5154,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6791,7 +6806,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 4908,
+                  "line": 5159,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6799,21 +6814,21 @@
                   }
                 },
                 {
-                  "line": 4932,
+                  "line": 5183,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
                   }
                 },
                 {
-                  "line": 4948,
+                  "line": 5199,
                   "name": "resolve_runtime_hnsw_path",
                   "target": {
                     "file": "indexer.py"
                   }
                 },
                 {
-                  "line": 4949,
+                  "line": 5200,
                   "name": "resolve_runtime_tools_db_path",
                   "target": {
                     "file": "indexer.py"
@@ -6834,7 +6849,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 4947,
+                  "line": 5198,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -6868,7 +6883,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 4977,
+                  "line": 5228,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -6876,7 +6891,7 @@
                   }
                 },
                 {
-                  "line": 4982,
+                  "line": 5233,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6884,7 +6899,7 @@
                   }
                 },
                 {
-                  "line": 4985,
+                  "line": 5236,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -6892,7 +6907,7 @@
                   }
                 },
                 {
-                  "line": 4986,
+                  "line": 5237,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7007,14 +7022,14 @@
             {
               "calls": [
                 {
-                  "line": 5124,
+                  "line": 5375,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 5131,
+                  "line": 5382,
                   "name": "exists",
                   "target": {
                     "file": "config.py"
@@ -7047,14 +7062,14 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 5144,
+                  "line": 5395,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 5157,
+                  "line": 5408,
                   "name": "_redact_structural",
                   "target": {
                     "file": "config.py"
@@ -7069,7 +7084,7 @@
             {
               "calls": [
                 {
-                  "line": 4879,
+                  "line": 5130,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -7077,7 +7092,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4884,
+                  "line": 5135,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -7085,7 +7100,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4886,
+                  "line": 5137,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7094,7 +7109,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4903,
+                  "line": 5154,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7104,7 +7119,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 4908,
+                  "line": 5159,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7113,7 +7128,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4932,
+                  "line": 5183,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
@@ -7121,7 +7136,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4948,
+                  "line": 5199,
                   "name": "resolve_runtime_hnsw_path",
                   "target": {
                     "file": "indexer.py"
@@ -7129,7 +7144,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4949,
+                  "line": 5200,
                   "name": "resolve_runtime_tools_db_path",
                   "target": {
                     "file": "indexer.py"
@@ -7151,7 +7166,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 4947,
+                  "line": 5198,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -7186,7 +7201,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 4977,
+                  "line": 5228,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7195,7 +7210,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4982,
+                  "line": 5233,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -7204,7 +7219,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4985,
+                  "line": 5236,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -7213,7 +7228,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4986,
+                  "line": 5237,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7306,7 +7321,7 @@
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 5124,
+                  "line": 5375,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -7314,7 +7329,7 @@
                   "via": "show_config"
                 },
                 {
-                  "line": 5131,
+                  "line": 5382,
                   "name": "exists",
                   "target": {
                     "file": "config.py"
@@ -7357,7 +7372,7 @@
                   "via": "_embedding_endpoint_display"
                 },
                 {
-                  "line": 5144,
+                  "line": 5395,
                   "name": "redact_url_credentials",
                   "target": {
                     "file": "config.py"
@@ -7365,7 +7380,7 @@
                   "via": "show_config"
                 },
                 {
-                  "line": 5157,
+                  "line": 5408,
                   "name": "_redact_structural",
                   "target": {
                     "file": "config.py"
@@ -7382,7 +7397,7 @@
                       "via": "apply_env_overrides"
                     }
                   ],
-                  "line": 4879,
+                  "line": 5130,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
@@ -7390,7 +7405,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4884,
+                  "line": 5135,
                   "name": "SimpleBackendManager",
                   "target": {
                     "file": "backend_client_simple.py"
@@ -7398,7 +7413,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4886,
+                  "line": 5137,
                   "name": "connect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7407,7 +7422,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4903,
+                  "line": 5154,
                   "name": "get_all_tools",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7417,7 +7432,7 @@
                 },
                 {
                   "branch": "not tools",
-                  "line": 4908,
+                  "line": 5159,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7426,7 +7441,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4932,
+                  "line": 5183,
                   "name": "ToolDefinition",
                   "target": {
                     "file": "tool_manifest.py"
@@ -7443,7 +7458,7 @@
                       }
                     }
                   ],
-                  "line": 4948,
+                  "line": 5199,
                   "name": "resolve_runtime_hnsw_path",
                   "target": {
                     "file": "indexer.py"
@@ -7460,7 +7475,7 @@
                       }
                     }
                   ],
-                  "line": 4949,
+                  "line": 5200,
                   "name": "resolve_runtime_tools_db_path",
                   "target": {
                     "file": "indexer.py"
@@ -7482,7 +7497,7 @@
                   "via": "_embedder_from_config"
                 },
                 {
-                  "line": 4947,
+                  "line": 5198,
                   "name": "CompassIndex",
                   "target": {
                     "file": "indexer.py"
@@ -7491,7 +7506,7 @@
                 },
                 {
                   "branch": "not await index.embedder.health_check()",
-                  "line": 4977,
+                  "line": 5228,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7500,7 +7515,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4982,
+                  "line": 5233,
                   "name": "build_index",
                   "receiver": "CompassIndex",
                   "target": {
@@ -7509,7 +7524,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4985,
+                  "line": 5236,
                   "name": "close",
                   "receiver": "CompassIndex",
                   "target": {
@@ -7518,7 +7533,7 @@
                   "via": "sync_from_backends"
                 },
                 {
-                  "line": 4986,
+                  "line": 5237,
                   "name": "disconnect_all",
                   "receiver": "SimpleBackendManager",
                   "target": {
@@ -7683,200 +7698,245 @@
             {
               "in": "_unlink_quietly",
               "kind": "except",
-              "line": 612
+              "line": 620
             },
             {
               "in": "_publish_hnsw",
               "kind": "except",
-              "line": 631
+              "line": 639
             },
             {
               "in": "_cache_get",
               "kind": "except",
-              "line": 691
+              "line": 699
             },
             {
               "in": "_cache_put",
               "kind": "except",
-              "line": 767
+              "line": 775
             },
             {
               "in": "_flush_deferred_cache_ops_list",
               "kind": "except",
-              "line": 802
+              "line": 810
             },
             {
               "in": "get_cache_stats",
               "kind": "except",
-              "line": 815
+              "line": 823
+            },
+            {
+              "in": "_search_cache_version_key",
+              "kind": "except",
+              "line": 849
             },
             {
               "in": "_init_db",
               "kind": "except",
-              "line": 878
+              "line": 911
             },
             {
               "in": "init_empty",
               "kind": "except",
-              "line": 937
+              "line": 970
             },
             {
               "in": "init_empty",
               "kind": "raise",
-              "line": 940
+              "line": 973
             },
             {
               "in": "build_index",
               "kind": "raise",
-              "line": 1019
+              "line": 1053
             },
             {
               "in": "build_index",
               "kind": "raise",
-              "line": 1046
+              "line": 1080
             },
             {
               "in": "build_index",
               "kind": "except",
-              "line": 1149
+              "line": 1183
             },
             {
               "in": "build_index",
               "kind": "raise",
-              "line": 1156
+              "line": 1190
             },
             {
               "in": "load_index",
               "kind": "except",
-              "line": 1214
+              "line": 1249
             },
             {
               "in": "load_index",
               "kind": "raise",
-              "line": 1224
+              "line": 1259
             },
             {
               "in": "load_index",
               "kind": "raise",
-              "line": 1234
+              "line": 1269
             },
             {
               "in": "load_index",
               "kind": "except",
-              "line": 1262
+              "line": 1297
             },
             {
               "in": "load_index",
               "kind": "raise",
-              "line": 1264
+              "line": 1299
             },
             {
               "in": "load_index",
               "kind": "except",
-              "line": 1265
+              "line": 1300
             },
             {
-              "in": "_get_tool_by_id",
+              "in": "_row_to_tool_definition",
               "kind": "except",
-              "line": 1290
+              "line": 1310
             },
             {
-              "in": "_get_tool_by_id",
+              "in": "_row_to_tool_definition",
               "kind": "except",
-              "line": 1295
+              "line": 1315
             },
             {
               "in": "search",
               "kind": "raise",
-              "line": 1328
+              "line": 1389
             },
             {
               "in": "search",
               "kind": "raise",
-              "line": 1340
+              "line": 1401
             },
             {
               "in": "search",
               "kind": "except",
-              "line": 1370
+              "line": 1431
             },
             {
               "in": "search_sync",
               "kind": "except",
-              "line": 1412
+              "line": 1476
             },
             {
               "in": "get_stats",
               "kind": "except",
-              "line": 1478
+              "line": 1542
             },
             {
               "in": "get_stats",
               "kind": "except",
-              "line": 1530
+              "line": 1594
             },
             {
               "in": "add_single_tool",
               "kind": "raise",
-              "line": 1572
+              "line": 1636
             },
             {
               "in": "add_single_tool",
               "kind": "except",
-              "line": 1655
+              "line": 1719
             },
             {
               "in": "add_single_tool",
               "kind": "except",
-              "line": 1679
+              "line": 1743
             },
             {
               "in": "add_single_tool",
               "kind": "except",
-              "line": 1684
+              "line": 1748
             },
             {
               "in": "add_single_tool",
               "kind": "raise",
-              "line": 1689
+              "line": 1753
             },
             {
               "in": "add_single_tool",
               "kind": "except",
-              "line": 1693
+              "line": 1757
             },
             {
               "in": "add_single_tool",
               "kind": "except",
-              "line": 1705
+              "line": 1770
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "raise",
+              "line": 1820
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "raise",
+              "line": 1834
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "except",
+              "line": 1941
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "except",
+              "line": 1958
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "except",
+              "line": 1963
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "raise",
+              "line": 1968
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "except",
+              "line": 1972
+            },
+            {
+              "in": "add_tools_batch",
+              "kind": "except",
+              "line": 1982
             },
             {
               "in": "remove_tool",
               "kind": "except",
-              "line": 1745
+              "line": 2022
             },
             {
               "in": "remove_tool",
               "kind": "except",
-              "line": 1756
+              "line": 2034
             },
             {
               "in": "compact_index",
               "kind": "except",
-              "line": 1774
+              "line": 2052
             },
             {
               "in": "compact_index",
               "kind": "except",
-              "line": 1825
+              "line": 2104
             },
             {
               "in": "compact_index",
               "kind": "except",
-              "line": 1886
+              "line": 2166
             }
           ],
-          "hash": "fa6230bac8bd8443dd382da242e9478587e7a92ff8d65ec06232adcfe5d5d80b",
+          "hash": "e33965be6b9a43ffddde44053dd48b550a84ccd2aac1c865c42e09e6b8c5ac99",
           "importOrder": [
             "embedder.py",
             "tool_manifest.py",
@@ -7951,145 +8011,145 @@
             {
               "in": "_get_db",
               "kind": "except",
-              "line": 111
+              "line": 112
             },
             {
               "in": "_init_sync_table",
               "kind": "except",
-              "line": 139
+              "line": 140
             },
             {
               "in": "_mark_backend_error",
               "kind": "except",
-              "line": 171
+              "line": 172
             },
             {
               "in": "_mark_backends_synced",
               "kind": "except",
-              "line": 199
+              "line": 200
             },
             {
               "in": "_compute_tool_hash",
               "kind": "except",
-              "line": 301
+              "line": 302
             },
             {
               "in": "_compute_tool_hash",
               "kind": "except",
-              "line": 310
+              "line": 311
             },
             {
               "in": "_probe_one",
               "kind": "except",
-              "line": 391
+              "line": 392
             },
             {
               "in": "sync_if_needed",
               "kind": "except",
-              "line": 416
+              "line": 417
             },
             {
               "in": "sync_if_needed",
               "kind": "except",
-              "line": 445
+              "line": 446
             },
             {
               "in": "sync_if_needed",
               "kind": "except",
-              "line": 459
+              "line": 460
             },
             {
               "in": "_is_real_empty_index",
               "kind": "except",
-              "line": 477
+              "line": 478
             },
             {
               "in": "_get_unconfigured_indexed_servers",
               "kind": "except",
-              "line": 494
+              "line": 495
             },
             {
               "in": "_full_rebuild_configured_backends",
               "kind": "except",
-              "line": 532
+              "line": 533
             },
             {
               "in": "_get_backend_tool_names",
               "kind": "except",
-              "line": 607
+              "line": 608
             },
             {
               "in": "_tool_infos_to_definitions",
               "kind": "except",
-              "line": 746
+              "line": 747
             },
             {
               "in": "_row_get",
               "kind": "except",
-              "line": 759
+              "line": 760
             },
             {
               "in": "_parse_json_field",
               "kind": "except",
-              "line": 770
+              "line": 771
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 796
+              "line": 797
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 804
+              "line": 805
             },
             {
               "in": "_load_indexed_definitions_for_backend",
               "kind": "except",
-              "line": 843
+              "line": 844
             },
             {
               "in": "_collect_all_connected_tools",
               "kind": "except",
-              "line": 896
+              "line": 897
             },
             {
               "in": "_rebuild_for_backends",
               "kind": "except",
-              "line": 931
+              "line": 932
             },
             {
               "in": "full_sync",
               "kind": "except",
-              "line": 1194
+              "line": 1206
             },
             {
               "in": "full_sync",
               "kind": "except",
-              "line": 1231
+              "line": 1243
             },
             {
               "in": "poll_loop",
               "kind": "except",
-              "line": 1412
+              "line": 1424
             },
             {
               "in": "poll_loop",
               "kind": "raise",
-              "line": 1414
+              "line": 1426
             },
             {
               "in": "poll_loop",
               "kind": "except",
-              "line": 1415
+              "line": 1427
             },
             {
               "in": "stop_background_polling",
               "kind": "except",
-              "line": 1427
+              "line": 1439
             }
           ],
-          "hash": "b9f15a73cef64b160fb74fcb0612cf8dde2f2d77aa1f8f53b6bc6fd77bc820c0",
+          "hash": "55e9a01dd7b2a3f200e2bfff836407776b43d55b0b4b8c95cd8aa1dbf66aba16",
           "importsFiles": [
             "backend_client_simple.py",
             "config.py",
@@ -8101,7 +8161,7 @@
             {
               "calls": [
                 {
-                  "line": 40,
+                  "line": 41,
                   "name": "resolve_analytics_db_path",
                   "target": {
                     "file": "config.py"
@@ -8116,7 +8176,7 @@
             {
               "calls": [
                 {
-                  "line": 40,
+                  "line": 41,
                   "name": "resolve_analytics_db_path",
                   "target": {
                     "file": "config.py"
@@ -8204,92 +8264,87 @@
             {
               "in": "_check_ollama_banner",
               "kind": "except",
-              "line": 285
+              "line": 286
             },
             {
               "in": "_lexical_fallback_for_ui",
               "kind": "except",
-              "line": 311
+              "line": 313
             },
             {
               "in": "_lexical_fallback_for_ui",
               "kind": "except",
-              "line": 340
+              "line": 342
             },
             {
               "in": "search_tools",
               "kind": "except",
-              "line": 474
+              "line": 476
             },
             {
               "in": "search_tools",
               "kind": "except",
-              "line": 485
+              "line": 487
             },
             {
               "in": "search_tools",
               "kind": "except",
-              "line": 509
+              "line": 511
             },
             {
               "in": "_nearest_matches",
               "kind": "except",
-              "line": 711
+              "line": 708
             },
             {
               "in": "search_chains",
               "kind": "except",
-              "line": 819
+              "line": 816
             },
             {
               "in": "get_all_tools",
               "kind": "except",
-              "line": 913
+              "line": 911
             },
             {
               "in": "filter_tools",
               "kind": "except",
-              "line": 922
+              "line": 920
             },
             {
               "in": "get_tool_details",
               "kind": "except",
-              "line": 1027
+              "line": 1026
             },
             {
               "in": "get_tool_details",
               "kind": "except",
-              "line": 1051
+              "line": 1050
             },
             {
               "in": "get_tool_details",
               "kind": "except",
-              "line": 1072
+              "line": 1071
             },
             {
               "in": "get_tool_details",
               "kind": "except",
-              "line": 1076
+              "line": 1075
             },
             {
               "in": "_execute_playground_visible",
               "kind": "except",
-              "line": 1178
+              "line": 1182
             },
             {
               "in": "_example_args_from_schema",
               "kind": "except",
-              "line": 1218
+              "line": 1222
             },
             {
               "in": "_lookup_tool_row",
               "kind": "except",
-              "line": 1263
-            },
-            {
-              "in": "_prefill_execute_fields",
-              "kind": "except",
-              "line": 1274
+              "line": 1267
             },
             {
               "in": "_prefill_execute_fields",
@@ -8297,64 +8352,64 @@
               "line": 1278
             },
             {
+              "in": "_prefill_execute_fields",
+              "kind": "except",
+              "line": 1282
+            },
+            {
               "in": "_run_button_html",
               "kind": "except",
-              "line": 1297
+              "line": 1301
             },
             {
               "in": "execute_tool_ui",
               "kind": "except",
-              "line": 1372
+              "line": 1376
             },
             {
               "in": "execute_tool_ui",
               "kind": "except",
-              "line": 1397
+              "line": 1401
             },
             {
               "in": "execute_tool_ui",
               "kind": "except",
-              "line": 1404
+              "line": 1408
             },
             {
               "in": "_run",
               "kind": "except",
-              "line": 1424
+              "line": 1428
             },
             {
               "in": "_run",
               "kind": "except",
-              "line": 1441
+              "line": 1445
             },
             {
               "in": "execute_tool_ui",
               "kind": "except",
-              "line": 1446
+              "line": 1450
             },
             {
               "in": "get_analytics_dashboard",
               "kind": "except",
-              "line": 1529
+              "line": 1533
             },
             {
               "in": "get_chains_view",
               "kind": "except",
-              "line": 1633
+              "line": 1643
             },
             {
               "in": "get_chains_view",
               "kind": "except",
-              "line": 1650
+              "line": 1660
             },
             {
               "in": "get_system_status",
               "kind": "except",
-              "line": 1724
-            },
-            {
-              "in": "get_system_status",
-              "kind": "except",
-              "line": 1737
+              "line": 1735
             },
             {
               "in": "get_system_status",
@@ -8364,35 +8419,40 @@
             {
               "in": "get_system_status",
               "kind": "except",
-              "line": 1776
+              "line": 1759
+            },
+            {
+              "in": "get_system_status",
+              "kind": "except",
+              "line": 1787
             },
             {
               "in": "get_filter_choices",
               "kind": "except",
-              "line": 1875
+              "line": 1891
             },
             {
               "in": "create_ui",
               "kind": "except",
-              "line": 1942
+              "line": 1969
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2498
+              "line": 2624
             },
             {
               "in": "main",
               "kind": "except",
-              "line": 2519
+              "line": 2645
             },
             {
               "in": "main",
               "kind": "raise",
-              "line": 2536
+              "line": 2662
             }
           ],
-          "hash": "d527bf2bbfaafb4f03a3e2aad386ffdd064eae115a62578f52d644c61ad5b285",
+          "hash": "65a8761804c77d203aebd1fc5074dc52c09d01425b2ecfea96e8e03dca4989bc",
           "importsFiles": [
             "_version.py",
             "analytics.py",
@@ -8479,6 +8539,13 @@
                   "target": {
                     "file": "embedder.py"
                   }
+                },
+                {
+                  "line": 280,
+                  "name": "redact_url_credentials",
+                  "target": {
+                    "file": "config.py"
+                  }
                 }
               ],
               "exported": false,
@@ -8489,7 +8556,7 @@
             {
               "calls": [
                 {
-                  "line": 310,
+                  "line": 312,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -8504,7 +8571,7 @@
             {
               "calls": [
                 {
-                  "line": 310,
+                  "line": 312,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -8520,7 +8587,7 @@
             {
               "calls": [
                 {
-                  "line": 310,
+                  "line": 312,
                   "name": "_lexical_search_fallback",
                   "target": {
                     "file": "gateway.py"
@@ -8552,7 +8619,7 @@
             {
               "calls": [
                 {
-                  "line": 1177,
+                  "line": 1181,
                   "name": "_tool_denied_by_policy",
                   "passed": true,
                   "target": {
@@ -8568,7 +8635,7 @@
             {
               "calls": [
                 {
-                  "line": 1177,
+                  "line": 1181,
                   "name": "_tool_denied_by_policy",
                   "passed": true,
                   "target": {
@@ -8577,7 +8644,7 @@
                   "via": "_execute_playground_visible"
                 },
                 {
-                  "line": 1415,
+                  "line": 1419,
                   "name": "get_backends",
                   "target": {
                     "file": "gateway.py"
@@ -8585,7 +8652,7 @@
                   "via": "_run"
                 },
                 {
-                  "line": 1426,
+                  "line": 1430,
                   "name": "_tool_denied_by_policy",
                   "target": {
                     "file": "gateway.py"
@@ -8617,28 +8684,28 @@
             {
               "calls": [
                 {
-                  "line": 1723,
+                  "line": 1734,
                   "name": "load_config",
                   "target": {
                     "file": "config.py"
                   }
                 },
                 {
-                  "line": 1762,
+                  "line": 1773,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
                   }
                 },
                 {
-                  "line": 1769,
+                  "line": 1780,
                   "name": "health_check",
                   "target": {
                     "file": "embedder.py"
                   }
                 },
                 {
-                  "line": 1775,
+                  "line": 1786,
                   "name": "close",
                   "target": {
                     "file": "embedder.py"
@@ -8653,7 +8720,7 @@
             {
               "calls": [
                 {
-                  "line": 1177,
+                  "line": 1181,
                   "name": "_tool_denied_by_policy",
                   "passed": true,
                   "target": {
@@ -8694,6 +8761,14 @@
                   "via": "_check_ollama_banner"
                 },
                 {
+                  "line": 280,
+                  "name": "redact_url_credentials",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_check_ollama_banner"
+                },
+                {
                   "line": 193,
                   "name": "load_config",
                   "target": {
@@ -8702,7 +8777,7 @@
                   "via": "get_chain_indexer_instance"
                 },
                 {
-                  "line": 1762,
+                  "line": 1773,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -8710,7 +8785,7 @@
                   "via": "get_system_status"
                 },
                 {
-                  "line": 1769,
+                  "line": 1780,
                   "name": "health_check",
                   "target": {
                     "file": "embedder.py"
@@ -8718,7 +8793,7 @@
                   "via": "get_system_status"
                 },
                 {
-                  "line": 1775,
+                  "line": 1786,
                   "name": "close",
                   "target": {
                     "file": "embedder.py"
@@ -8734,7 +8809,7 @@
             {
               "calls": [
                 {
-                  "line": 1177,
+                  "line": 1181,
                   "name": "_tool_denied_by_policy",
                   "passed": true,
                   "target": {
@@ -8784,6 +8859,14 @@
                   "via": "_check_ollama_banner"
                 },
                 {
+                  "line": 280,
+                  "name": "redact_url_credentials",
+                  "target": {
+                    "file": "config.py"
+                  },
+                  "via": "_check_ollama_banner"
+                },
+                {
                   "inner": [
                     {
                       "branch": "config_path.exists()",
@@ -8801,7 +8884,7 @@
                   "via": "get_chain_indexer_instance"
                 },
                 {
-                  "line": 1762,
+                  "line": 1773,
                   "name": "Embedder",
                   "target": {
                     "file": "embedder.py"
@@ -8809,7 +8892,7 @@
                   "via": "get_system_status"
                 },
                 {
-                  "line": 1769,
+                  "line": 1780,
                   "name": "health_check",
                   "target": {
                     "file": "embedder.py"
@@ -8817,7 +8900,7 @@
                   "via": "get_system_status"
                 },
                 {
-                  "line": 1775,
+                  "line": 1786,
                   "name": "close",
                   "target": {
                     "file": "embedder.py"
@@ -8889,7 +8972,7 @@
       "testRunners": [
         "pytest"
       ],
-      "testedBy": 31,
+      "testedBy": 32,
       "unresolvedSites": 0
     },
     {
@@ -8918,7 +9001,7 @@
               "line": 114
             }
           ],
-          "hash": "8b3d312b93bb0251846580be8282e63ad846a123e55198a9ef1a445f62b4d3cd",
+          "hash": "6254fcb9f894aefaf8eac4d388a8231f1d1e8244c6658d52c2fd5caaba147231",
           "path": "scripts/check_pillow_exception_expiry.py",
           "sequences": [
             {
@@ -9092,11 +9175,11 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "cda5f4f78fda4e5bb581e350b4ee26d1e1ea0eecfcad8d0035ce29efdcd70cdd",
+          "hash": "05e206786e14aeab641410137f0e94200b3857b57cceef8b47511c2d8e508deb",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "9ed7b339725f4f6b3e8b1cdff855925c9946271a0d45bbdf3b69006e6badf62a",
+          "hash": "3dd2979f49600a664781187d026b00b1723cfabbb96e5998757783b83a995e0e",
           "path": "site/package.json"
         },
         {
@@ -9784,7 +9867,7 @@
             "find_pil_imports",
             "find_upload_surface_violations"
           ],
-          "hash": "aa4e5896f6b5d35a9d8d4e055918fc77928ac6c525145a348c4121dc281c06bd",
+          "hash": "043e53c650ac4825653efe8fd670c86c663b32ce08b12c96a81b559bc53d39b2",
           "importsFiles": [
             "scripts/check_pillow_exception_expiry.py"
           ],
@@ -9855,6 +9938,30 @@
           "testFramework": "pytest"
         },
         {
+          "hash": "f4e385aeebb81457b556575ab4275f3d4e7d4ce63b799431a495fe89ed1e24de",
+          "importOrder": [
+            "backend_client_simple.py",
+            "config.py",
+            "indexer.py",
+            "sync_manager.py",
+            "tool_manifest.py",
+            "gateway.py",
+            "ui.py"
+          ],
+          "importsFiles": [
+            "backend_client_simple.py",
+            "config.py",
+            "gateway.py",
+            "indexer.py",
+            "sync_manager.py",
+            "tool_manifest.py",
+            "ui.py"
+          ],
+          "path": "tests/test_stitch_perf_security_ui.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
           "exports": [
             "mock_backends",
             "mock_config",
@@ -9862,7 +9969,7 @@
             "sync_manager",
             "temp_sync_db"
           ],
-          "hash": "f76bc0a4462e76bb5b460146a728466d277a83bc772f2a50f22ebb413e8d2132",
+          "hash": "8083a5f793b2e1bdfa38467d25bc945d91c995b9445ebb741c78d58fbef3fafb",
           "importOrder": [
             "sync_manager.py",
             "config.py",
@@ -9907,7 +10014,7 @@
             "created_ui",
             "test_create_ui_constructs_without_index"
           ],
-          "hash": "734cc8cb12eb663a1049f46bda8768c5958ccd6b4e7a5af4ec750cb3617cf2a9",
+          "hash": "561cc6e93ae061a610669dadee46be62228597d39f44eb5230364c370b83f0bd",
           "importsFiles": [
             "ui.py"
           ],
@@ -10525,7 +10632,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 36
+          "files": 37
         }
       ],
       "readers": [],
@@ -10794,7 +10901,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 36,
+          "files": 37,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -10803,7 +10910,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 36,
+          "files": 37,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -10821,14 +10928,14 @@
         },
         {
           "config": "pyproject.toml",
-          "files": 36,
+          "files": 37,
           "job": "nightly-fuzz",
           "runner": "pytest",
           "step": "Run Hypothesis (nightly profile)"
         },
         {
           "config": "pyproject.toml",
-          "files": 36,
+          "files": 37,
           "job": "integration",
           "runner": "pytest",
           "step": "Run integration tests"
@@ -12191,10 +12298,10 @@
       "to": "scripts"
     }
   ],
-  "engine": "1.29.0",
+  "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c",
-    "tracked": 138
+    "commit": "fc1fe202d37bd49eb6188abfe7baf0e44a416a9c",
+    "tracked": 139
   },
   "landings": [
     {
@@ -13109,7 +13216,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 38,
+  "testFiles": 39,
   "unassigned": [],
   "unseen": [
     {

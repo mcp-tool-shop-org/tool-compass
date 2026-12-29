@@ -1908,11 +1908,11 @@ class TestCreateUi:
         assert headings, "create_ui must render a page-level Markdown heading"
         assert headings[0] == (1, "Tool Compass")
         assert "🧭" not in headings[0][1]
-        # Shell chrome uses h1 then h3 section titles; no h2 in the layout.
-        assert (3, "🔗 Workflow Search") in headings
-        assert (3, "🔎 Tool Details") in headings
+        # Shell chrome uses h1 then h2 section titles (no skipped heading levels).
+        assert (2, "🔗 Workflow Search") in headings
+        assert (2, "🔎 Tool Details") in headings
         levels = [level for level, _text in headings]
-        assert 2 not in levels
+        assert 3 not in levels
         page_md = "\n".join(
             b.value for b in created_ui.blocks.values()
             if type(b).__name__ == "Markdown"
