@@ -30,4 +30,47 @@ import { config } from '../site-config';
       {s.kind === 'api' && <ApiList apis={s.apis} />}
     </Section>
   ))}
+
+  <script>
+    const selector = 'div:has(> table), [data-copy-card] pre, [data-copy-card] p.overflow-x-auto';
+
+    function getRegionLabel(el: Element): string {
+      const card = el.closest('[data-copy-card]');
+      const cardHeading = card?.querySelector('h3, p')?.textContent?.trim();
+      if (cardHeading) return `Scrollable code block: ${cardHeading}`;
+      const sectionHeading = el.closest('section')?.querySelector('h2')?.textContent?.trim();
+      if (el.querySelector('table')) {
+        return sectionHeading ? `Scrollable table: ${sectionHeading}` : 'Scrollable table';
+      }
+      return sectionHeading ? `Scrollable code block: ${sectionHeading}` : 'Scrollable code block';
+    }
+
+    function updateScrollableRegion(el: Element): void {
+      if (!(el instanceof HTMLElement)) return;
+      const overflows = el.scrollWidth > el.clientWidth + 1;
+      if (overflows) {
+        if (!el.hasAttribute('tabindex')) {
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('role', 'region');
+          el.setAttribute('aria-label', getRegionLabel(el));
+          el.dataset.a11yScroll = 'true';
+        }
+      } else if (el.dataset.a11yScroll === 'true') {
+        el.removeAttribute('tabindex');
+        el.removeAttribute('role');
+        el.removeAttribute('aria-label');
+        delete el.dataset.a11yScroll;
+      }
+    }
+
+    const targets = Array.from(document.querySelectorAll(selector));
+    for (const el of targets) updateScrollableRegion(el);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) updateScrollableRegion(entry.target);
+      });
+      for (const el of targets) observer.observe(el);
+    }
+  </script>
 </BaseLayout>

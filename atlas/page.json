@@ -46,58 +46,76 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 3,
       "assigned": 0,
-      "changed": 19,
+      "changed": 10,
       "moved": 0,
-      "parts": 4,
+      "parts": 5,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `to_public_dict`, before `exists`.",
+        "kind": "landing",
+        "sentence": "site/ is now also read by tests/test_site_a11y.py.",
         "subjects": [
-          "cli.py"
+          "site/",
+          "tests/test_site_a11y.py"
         ]
       },
       {
-        "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `resolve_runtime_hnsw_path`, before `resolve_runtime_tools_db_path`.",
+        "kind": "landing",
+        "sentence": "site/astro.config.mjs is now read by tests/test_site_a11y.py.",
         "subjects": [
-          "cli.py"
+          "site/astro.config.mjs",
+          "tests/test_site_a11y.py"
         ]
       },
       {
-        "kind": "sequence",
-        "sentence": "In cli.py, `main` gained a step, `resolve_runtime_tools_db_path`, before `CompassIndex`.",
+        "kind": "landing",
+        "sentence": "site/package.json is now read by tests/test_site_a11y.py.",
         "subjects": [
-          "cli.py"
+          "site/package.json",
+          "tests/test_site_a11y.py"
         ]
       },
       {
-        "kind": "sequence",
-        "sentence": "And 10 more changes to the order of work.",
+        "kind": "landing",
+        "sentence": "And 5 more new writers and readers of places.",
         "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "19 files changed content, across 4 parts.",
+        "sentence": "3 files added and 10 changed content, across 5 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "3198b636ad37f0486e79954857a8cf213f94edfe",
-      "generatedAt": "2026-12-14T01:53:25.885Z"
+      "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c",
+      "generatedAt": "2026-12-14T12:39:52.297Z"
     },
     "unchanged": false
   },
   "changesTogether": [
     {
+      "a": "cli.py",
+      "b": "config.py",
+      "either": 10,
+      "partLabels": [
+        "the repository root",
+        "the repository root"
+      ],
+      "parts": [
+        "root",
+        "root"
+      ],
+      "relation": "inside",
+      "shared": 6
+    },
+    {
       "a": "backend_client_simple.py",
       "b": "gateway.py",
-      "either": 12,
+      "either": 13,
       "partLabels": [
         "the repository root",
         "the repository root"
@@ -111,8 +129,23 @@
     },
     {
       "a": "cli.py",
-      "b": "config.py",
-      "either": 9,
+      "b": "site/src/site-config.ts",
+      "either": 10,
+      "partLabels": [
+        "the repository root",
+        "the site"
+      ],
+      "parts": [
+        "root",
+        "site"
+      ],
+      "relation": "none",
+      "shared": 5
+    },
+    {
+      "a": "config.py",
+      "b": "sync_manager.py",
+      "either": 8,
       "partLabels": [
         "the repository root",
         "the repository root"
@@ -122,7 +155,7 @@
         "root"
       ],
       "relation": "inside",
-      "shared": 5
+      "shared": 4
     }
   ],
   "changesTogetherNote": [
@@ -130,9 +163,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since 2 source files reach 10 revisions; the floor rises to 10 when 25 do."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "c49d8a1f978534b737ca3f9ab283268cd3c3398c",
+  "commit": "fc1fe202d37bd49eb6188abfe7baf0e44a416a9c",
   "defaultBranch": "main",
-  "derived": "9 parts, mostly Python (51 files), JavaScript (4), shell (4), CSS (2), TypeScript (2) and Astro (1). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
+  "derived": "9 parts, mostly Python (52 files), JavaScript (4), shell (4), Astro (3), CSS (2) and TypeScript (2). Work enters through 8 doors; the busiest is CI, which reaches 6 parts. It publishes to PyPI, @mcptoolshop/tool-compass to npm, and a container image. It deploys a site to GitHub Pages. People run tool-compass and tool-compass-ui.",
   "doors": [
     {
       "checks": [
@@ -202,12 +235,12 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 36
+          "files": 37
         }
       ],
       "runs": [
@@ -223,7 +256,7 @@
         "tests/"
       ],
       "runsCount": 10,
-      "runsMore": 42,
+      "runsMore": 43,
       "sends": [
         "uploads coverage to Codecov",
         "runs the pre-commit hooks",
@@ -470,7 +503,7 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.29.0",
+  "engine": "1.28.0",
   "generated": [
     {
       "block": true,
@@ -487,10 +520,10 @@
       ]
     }
   ],
-  "generatedAt": "2026-12-14T12:39:52.297Z",
+  "generatedAt": "2026-12-29T19:43:57.738Z",
   "limits": [
     "13 writes and 4 reads use paths built at run time and are not named here.",
-    "7 writes and 37 reads go to a path their caller passes, not to this repository.",
+    "7 writes and 38 reads go to a path their caller passes, not to this repository.",
     "1 write and 1 read go to the directory the command is run in (.config/, AppData/ and Library/), the home directory (.config/, AppData/, Library/ and 1 more place) or a path their caller passes, not to this repository.",
     "1 read goes to the directory the command is run in or a path its caller passes, not to this repository.",
     "There are a docker-compose.yml and a fly.toml that no workflow runs; what deploys from them does so from outside this repository, and is not on this page.",
@@ -698,7 +731,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 38,
+  "testFiles": 39,
   "testedBy": {
     "npm": 1,
     "root": 31,
