@@ -9119,7 +9119,7 @@
       "externals": 0,
       "files": [
         {
-          "hash": "adbe0b462e5d53d89e6ab60e699d663a7e6ad0b0a407c50d5b2e63b18a9d58f8",
+          "hash": "447fabfdc8ce7a83ec748c5a4c27a80c7e598b8c697019f17dbc81e6a8dd5a10",
           "importNames": [
             {
               "form": "import",
@@ -9175,12 +9175,57 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "05e206786e14aeab641410137f0e94200b3857b57cceef8b47511c2d8e508deb",
+          "hash": "e2de05a03e138a4a029fcd7a745476ffcc223d62f3574e67e521f7f4fd9ab9cd",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "3dd2979f49600a664781187d026b00b1723cfabbb96e5998757783b83a995e0e",
+          "hash": "dbd6b82774b19cde2f6d076d8ceea3fa6a849e2fe29ef0e8d9b52051b60c628e",
           "path": "site/package.json"
+        },
+        {
+          "hash": "a2a267185b06c6b12fc573413b4efd8d706f4007120966f4b28dc6154ccbf736",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "sideEffect": true,
+              "specifier": "@astrojs/starlight/style/markdown.css",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
+          "path": "site/src/components/MarkdownContent.astro"
+        },
+        {
+          "hash": "2c06b17709337e3a9208140c7336bd1afac9cd6907650177e9d9ff5f41d4d54a",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "Icon"
+                }
+              ],
+              "purl": "pkg:npm/%40astrojs/starlight",
+              "specifier": "@astrojs/starlight/components",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/%40astrojs/starlight"
+            }
+          ],
+          "path": "site/src/components/Search.astro"
         },
         {
           "constantOnly": true,
@@ -9248,7 +9293,7 @@
           "path": "site/src/content/docs/handbook/tools.md"
         },
         {
-          "hash": "391533713539035d3c92282579d43de0f137067867fdb502d7eaea3c74601d2a",
+          "hash": "5c706ff1316c642396b151d71517ddac78efbdb5227604e26daf0e8c70a04164",
           "importNames": [
             {
               "form": "import",
@@ -9378,11 +9423,11 @@
           "path": "site/src/site-config.ts"
         },
         {
-          "hash": "29ee8df91833e694bdba973126b34a6177de4cf01dab6d9ef7d3126e8e2b67fb",
+          "hash": "3139e992ff09bd5b2ae755034e325eb9cb42a78bf4888bef4e75221c63812c90",
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "f140cf85d36da3ac8f75d751811bff714bb57f85883b305aa6046b648aaee97c",
+          "hash": "28cdb6370c3e9ba973c4a43611f2881e1b7b06db0306c4c268cf81bfbed8c8d9",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -9396,6 +9441,16 @@
       "importConfidence": "full",
       "name": "site",
       "origin": "authored",
+      "outsidePlaces": [
+        {
+          "reads": 1,
+          "where": [
+            "caller"
+          ],
+          "writes": 0
+        }
+      ],
+      "outsideReads": 1,
       "role": "site",
       "testedBy": 0,
       "unresolvedSites": 0
@@ -9918,6 +9973,15 @@
             "indexer.py"
           ],
           "path": "tests/test_regressions_swarm_02.py",
+          "pytestStyle": true,
+          "testFramework": "pytest"
+        },
+        {
+          "hash": "15d9ac1c2c823cae61a04c16401a10eedbc5fd4b946beac403fc2b4ffc694b0f",
+          "names": [
+            "site/astro.config.mjs"
+          ],
+          "path": "tests/test_site_a11y.py",
           "pytestStyle": true,
           "testFramework": "pytest"
         },
@@ -10627,12 +10691,12 @@
         {
           "boundary": "site",
           "depth": 0,
-          "files": 5
+          "files": 7
         },
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 37
+          "files": 38
         }
       ],
       "readers": [],
@@ -10901,7 +10965,7 @@
       "tests": [
         {
           "config": "pyproject.toml",
-          "files": 37,
+          "files": 38,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -10910,7 +10974,7 @@
         {
           "config": "pyproject.toml",
           "coverage": true,
-          "files": 37,
+          "files": 38,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -10928,14 +10992,14 @@
         },
         {
           "config": "pyproject.toml",
-          "files": 37,
+          "files": 38,
           "job": "nightly-fuzz",
           "runner": "pytest",
           "step": "Run Hypothesis (nightly profile)"
         },
         {
           "config": "pyproject.toml",
-          "files": 37,
+          "files": 38,
           "job": "integration",
           "runner": "pytest",
           "step": "Run integration tests"
@@ -12300,8 +12364,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "fc1fe202d37bd49eb6188abfe7baf0e44a416a9c",
-    "tracked": 139
+    "commit": "ee966f53bdab7561e52ae32fc2297cee18e7d870",
+    "tracked": 142
   },
   "landings": [
     {
@@ -13006,9 +13070,69 @@
           "by": "pyproject.toml",
           "call": "configuration",
           "confidence": "config"
+        },
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "glob",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "rglob",
+          "confidence": "ast",
+          "fromTests": true
         }
       ],
       "target": "site",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/astro.config.mjs",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/package.json",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/components/MarkdownContent.astro",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/components/Search.astro",
       "writers": []
     },
     {
@@ -13020,6 +13144,42 @@
         }
       ],
       "target": "site/src/content/docs",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/pages/index.astro",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/styles/global.css",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/styles/starlight-custom.css",
       "writers": []
     },
     {
@@ -13165,8 +13325,8 @@
       "manifest": "site/package.json",
       "name": "@mcptoolshop/site-theme",
       "purl": "pkg:npm/%40mcptoolshop/site-theme",
-      "range": "^2.2.0",
-      "version": "2.2.0",
+      "range": "^2.4.1",
+      "version": "2.4.1",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -13216,7 +13376,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 39,
+  "testFiles": 40,
   "unassigned": [],
   "unseen": [
     {
