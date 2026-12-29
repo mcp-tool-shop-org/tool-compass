@@ -166,10 +166,43 @@ class NumpyVectorStore(VectorStore):
         self.space = space
         self._vectors: Dict[int, np.ndarray] = {}
         self._deleted: set = set()
+        self._cached_ids: Optional[np.ndarray] = None
+        self._cached_matrix: Optional[np.ndarray] = None
+        self._dirty: bool = True
         self._max_elements = 1000
         self._ef = 50
         self.M = 16
         self.ef_construction = 200
+
+    def _invalidate_cache(self) -> None:
+        self._dirty = True
+        self._cached_ids = None
+        self._cached_matrix = None
+
+    def _ensure_cache(self) -> tuple[np.ndarray, np.ndarray]:
+        if (
+            not self._dirty
+            and self._cached_ids is not None
+            and self._cached_matrix is not None
+        ):
+            return self._cached_ids, self._cached_matrix
+        live_ids = [i for i in self._vectors if i not in self._deleted]
+        if not live_ids:
+            id_arr = np.zeros((0,), dtype=np.int64)
+            mat = np.zeros((0, self.dim), dtype=np.float32)
+        else:
+            id_arr = np.asarray(live_ids, dtype=np.int64)
+            mat = np.stack([self._vectors[i] for i in live_ids]).astype(
+                np.float32, copy=False
+            )
+            if self.space in ("cosine", "ip"):
+                norms = np.linalg.norm(mat, axis=1, keepdims=True)
+                np.clip(norms, 1e-12, None, out=norms)
+                mat = mat / norms
+        self._cached_ids = id_arr
+        self._cached_matrix = mat
+        self._dirty = False
+        return id_arr, mat
 
     def init_index(
         self,
@@ -205,32 +238,30 @@ class NumpyVectorStore(VectorStore):
                     f"vector dim {v.shape[0]} != store dim {self.dim}"
                 )
             self._vectors[label] = v
+        self._invalidate_cache()
 
     def knn_query(self, data, k: int = 1):
         query = np.asarray(data, dtype=np.float32)
         if query.ndim == 1:
             query = query.reshape(1, -1)
-        labels = []
-        distances = []
-        live_ids = [i for i in self._vectors if i not in self._deleted]
-        if not live_ids:
+        id_arr, mat = self._ensure_cache()
+        if id_arr.size == 0:
             empty = np.zeros((query.shape[0], 0), dtype=np.int64)
             return empty, np.zeros((query.shape[0], 0), dtype=np.float32)
-        mat = np.stack([self._vectors[i] for i in live_ids]).astype(np.float32)
-        id_arr = np.asarray(live_ids, dtype=np.int64)
+        labels = []
+        distances = []
+        kk = max(1, min(int(k), int(id_arr.size)))
         for row in query:
             q = row.reshape(-1)
             if self.space == "l2":
                 dists = np.linalg.norm(mat - q, axis=1)
             else:
                 # cosine / inner-product: hnswlib cosine distance is 1 - cos.
-                qn = np.linalg.norm(q)
-                nn = np.linalg.norm(mat, axis=1)
-                dots = mat @ q
-                denom = np.clip(nn * (qn if qn > 0 else 1.0), 1e-12, None)
-                sims = dots / denom
+                # Rows in `mat` are pre-normalized in `_ensure_cache()`.
+                qn = float(np.linalg.norm(q))
+                q_unit = q / (qn if qn > 1e-12 else 1.0)
+                sims = mat @ q_unit
                 dists = 1.0 - sims if self.space == "cosine" else -sims
-            kk = max(1, min(int(k), len(live_ids)))
             idx = np.argpartition(dists, kk - 1)[:kk]
             order = np.argsort(dists[idx])
             labels.append(id_arr[idx[order]])
@@ -242,6 +273,7 @@ class NumpyVectorStore(VectorStore):
         if label not in self._vectors:
             raise RuntimeError(f"label {label} not in index")
         self._deleted.add(label)
+        self._invalidate_cache()
 
     def save_index(self, path: str) -> None:
         live_ids = [i for i in self._vectors if i not in self._deleted]
@@ -289,6 +321,7 @@ class NumpyVectorStore(VectorStore):
         self._deleted = set()
         for i, vec in zip(ids, vecs):
             self._vectors[int(i)] = np.asarray(vec, dtype=np.float32).reshape(-1)
+        self._invalidate_cache()
 
     def count(self) -> int:
         # Match hnswlib: current_count includes deleted slots still occupying
@@ -384,6 +417,7 @@ class SqliteVecStore(NumpyVectorStore):
                     self._vectors[int(row_id)] = vec.copy()
                     if self.dim and vec.size:
                         self.dim = int(vec.size)
+                self._invalidate_cache()
             finally:
                 disk.close()
             if max_elements > 0:

@@ -15,6 +15,7 @@ Schema migration pattern (MCC-B-003):
     Migrations must be idempotent — `_run_migrations` runs on every open.
 """
 
+import asyncio
 import sqlite3
 import json
 import hashlib
@@ -23,7 +24,7 @@ from collections import deque
 import numpy as np
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Deque
+from typing import Optional, List, Dict, Any, Deque, Set
 from dataclasses import dataclass
 import logging
 
@@ -148,6 +149,8 @@ class CompassAnalytics:
         ).hexdigest()[:16]
         self._session_tool_sequence: Deque[str] = deque(maxlen=20)
         self._call_count_since_refresh = 0
+        self._bg_tasks: Set["asyncio.Task[Any]"] = set()
+        self._refresh_in_flight = False
 
         # Ensure db directory exists
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -201,6 +204,7 @@ class CompassAnalytics:
         """
         try:
             db.execute("PRAGMA busy_timeout = 5000")
+            db.execute("PRAGMA auto_vacuum = INCREMENTAL")
             db.execute("PRAGMA journal_mode = WAL")
             db.execute("PRAGMA synchronous = NORMAL")
         except sqlite3.Error as e:
@@ -390,24 +394,20 @@ class CompassAnalytics:
             ),
         }
 
-    async def record_search(
+    def _record_search_sync(
         self,
         query: str,
-        results: List[Any],  # List of SearchResult
+        query_hash: str,
+        top_result: Optional[str],
+        result_count: int,
         latency_ms: float,
-        category_filter: Optional[str] = None,
-        server_filter: Optional[str] = None,
-    ):
-        """Record a search query for analytics."""
+        category_filter: Optional[str],
+        server_filter: Optional[str],
+    ) -> None:
         if self._degraded:
             return
         try:
             db = self._get_db()
-
-            query_hash = hashlib.sha256(query.lower().encode()).hexdigest()[:32]
-            top_result = results[0].tool.name if results else None
-            result_count = len(results)
-
             with self._lock:
                 db.execute(
                     """
@@ -426,13 +426,167 @@ class CompassAnalytics:
                     ),
                 )
                 db.commit()
-
             logger.debug(
                 f"Recorded search: '{query[:50]}...' -> {top_result} ({latency_ms:.1f}ms)"
             )
         except sqlite3.Error as e:
             # MCC-B-005: swallow — analytics failures must not break searches.
             self._note_degraded("record_search", e)
+
+    async def record_search(
+        self,
+        query: str,
+        results: List[Any],  # List of SearchResult
+        latency_ms: float,
+        category_filter: Optional[str] = None,
+        server_filter: Optional[str] = None,
+    ):
+        """Record a search query for analytics."""
+        if self._degraded:
+            return
+        query_hash = hashlib.sha256(query.lower().encode()).hexdigest()[:32]
+        top_result = results[0].tool.name if results else None
+        result_count = len(results)
+        await asyncio.to_thread(
+            self._record_search_sync,
+            query,
+            query_hash,
+            top_result,
+            result_count,
+            latency_ms,
+            category_filter,
+            server_filter,
+        )
+
+    def _upsert_chain_patterns_locked(
+        self, db: sqlite3.Connection, sequence: List[str]
+    ) -> None:
+        """Upsert new suffix n-grams (lengths 2..5) ending at sequence[-1].
+
+        Caller must hold ``self._lock`` and commit the transaction.
+        """
+        # ANL-A-004: count ONLY the new subsequences ENDING at the
+        # just-appended tool (the last element).
+        n = len(sequence)
+        for length in range(2, min(6, n + 1)):
+            subseq = sequence[n - length : n]
+            seq_json = json.dumps(subseq)
+            seq_hash = hashlib.sha256(seq_json.encode()).hexdigest()[:32]
+
+            db.execute(
+                """
+                INSERT INTO chain_patterns (session_id, tool_sequence, sequence_hash, occurrence_count)
+                VALUES (?, ?, ?, 1)
+                ON CONFLICT(sequence_hash) DO UPDATE SET
+                    occurrence_count = occurrence_count + 1,
+                    last_seen_at = CURRENT_TIMESTAMP
+                """,
+                (self._session_id, seq_json, seq_hash),
+            )
+
+    def _record_tool_call_sync(
+        self,
+        tool_name: str,
+        server: str,
+        success: bool,
+        latency_ms: float,
+        error_message: Optional[str],
+        args_hash: Optional[str],
+    ) -> bool:
+        if self._degraded:
+            return False
+        try:
+            db = self._get_db()
+            with self._lock:
+                # Build candidate sequence without mutating the live deque
+                # until the single transaction commits cleanly.
+                maxlen = self._session_tool_sequence.maxlen or 20
+                candidate_seq = (list(self._session_tool_sequence) + [tool_name])[
+                    -maxlen:
+                ]
+
+                try:
+                    # Insert call record
+                    db.execute(
+                        """
+                        INSERT INTO tool_calls
+                        (tool_name, server, success, error_message, latency_ms, arguments_hash)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                        (
+                            tool_name,
+                            server,
+                            1 if success else 0,
+                            error_message,
+                            latency_ms,
+                            args_hash,
+                        ),
+                    )
+
+                    # Update aggregated stats.
+                    # NOTE: SET-clause ordering is load-bearing — SQLite evaluates SET
+                    # clauses left-to-right (see https://sqlite.org/lang_update.html),
+                    # so the avg_latency_ms computation MUST come BEFORE call_count is
+                    # incremented. Reversing these lines introduces an off-by-one that
+                    # drifts the rolling mean.
+                    db.execute(
+                        """
+                        INSERT INTO tool_usage_stats (tool_name, call_count, success_count, failure_count, avg_latency_ms, last_called_at, last_success_at)
+                        VALUES (?, 1, ?, ?, ?, CURRENT_TIMESTAMP, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
+                        ON CONFLICT(tool_name) DO UPDATE SET
+                            avg_latency_ms = (avg_latency_ms * call_count + excluded.avg_latency_ms) / (call_count + 1),
+                            call_count = call_count + 1,
+                            success_count = success_count + excluded.success_count,
+                            failure_count = failure_count + excluded.failure_count,
+                            last_called_at = CURRENT_TIMESTAMP,
+                            last_success_at = CASE WHEN excluded.success_count > 0 THEN CURRENT_TIMESTAMP ELSE last_success_at END,
+                            updated_at = CURRENT_TIMESTAMP
+                    """,
+                        (
+                            tool_name,
+                            1 if success else 0,
+                            0 if success else 1,
+                            latency_ms,
+                            1 if success else 0,
+                        ),
+                    )
+
+                    if len(candidate_seq) >= 2:
+                        self._upsert_chain_patterns_locked(db, candidate_seq)
+
+                    db.commit()
+                except sqlite3.Error:
+                    try:
+                        db.rollback()
+                    except sqlite3.Error:
+                        pass
+                    raise
+                self._session_tool_sequence.append(tool_name)
+                return True
+        except sqlite3.Error as e:
+            # MCC-B-005: analytics failure must not break tool execution.
+            self._note_degraded("record_tool_call", e)
+            return False
+
+    def _schedule_background_refresh(self) -> None:
+        """Schedule hot-cache refresh off the hot write path."""
+        if self._refresh_in_flight or self._degraded:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._refresh_in_flight = True
+
+        async def _run_refresh() -> None:
+            try:
+                await self.refresh_hot_cache()
+            finally:
+                self._refresh_in_flight = False
+
+        task = loop.create_task(_run_refresh(), name="analytics-hot-cache-refresh")
+        self._bg_tasks.add(task)
+        task.add_done_callback(self._bg_tasks.discard)
 
     async def record_tool_call(
         self,
@@ -444,7 +598,8 @@ class CompassAnalytics:
     ):
         """
         Record a tool execution.
-        Updates usage stats, hot cache tracking, and chain detection.
+        Updates usage stats, chain patterns (in one transaction), and
+        schedules periodic hot cache refreshes asynchronously.
         """
         if self._degraded:
             return
@@ -461,166 +616,67 @@ class CompassAnalytics:
         except ImportError:
             pass
 
-        try:
-            db = self._get_db()
+        # Parse server from tool name
+        server = tool_name.split(":")[0] if ":" in tool_name else "unknown"
 
-            # Parse server from tool name
-            server = tool_name.split(":")[0] if ":" in tool_name else "unknown"
+        # Hash arguments for pattern detection. Hash the full key/value payload
+        # (sorted for stability) so different argument values produce different
+        # hashes — earlier revisions hashed only keys and collided on every call.
+        args_hash = None
+        if arguments:
+            args_hash = hashlib.sha256(
+                json.dumps(arguments, sort_keys=True, default=str).encode()
+            ).hexdigest()[:16]
 
-            # Hash arguments for pattern detection. Hash the full key/value payload
-            # (sorted for stability) so different argument values produce different
-            # hashes — earlier revisions hashed only keys and collided on every call.
-            args_hash = None
-            if arguments:
-                args_hash = hashlib.sha256(
-                    json.dumps(arguments, sort_keys=True, default=str).encode()
-                ).hexdigest()[:16]
-
-            with self._lock:
-                # Insert call record
-                db.execute(
-                    """
-                    INSERT INTO tool_calls
-                    (tool_name, server, success, error_message, latency_ms, arguments_hash)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                    (
-                        tool_name,
-                        server,
-                        1 if success else 0,
-                        error_message,
-                        latency_ms,
-                        args_hash,
-                    ),
-                )
-
-                # Update aggregated stats.
-                # NOTE: SET-clause ordering is load-bearing — SQLite evaluates SET
-                # clauses left-to-right (see https://sqlite.org/lang_update.html),
-                # so the avg_latency_ms computation MUST come BEFORE call_count is
-                # incremented. Reversing these lines introduces an off-by-one that
-                # drifts the rolling mean.
-                db.execute(
-                    """
-                    INSERT INTO tool_usage_stats (tool_name, call_count, success_count, failure_count, avg_latency_ms, last_called_at, last_success_at)
-                    VALUES (?, 1, ?, ?, ?, CURRENT_TIMESTAMP, CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END)
-                    ON CONFLICT(tool_name) DO UPDATE SET
-                        avg_latency_ms = (avg_latency_ms * call_count + excluded.avg_latency_ms) / (call_count + 1),
-                        call_count = call_count + 1,
-                        success_count = success_count + excluded.success_count,
-                        failure_count = failure_count + excluded.failure_count,
-                        last_called_at = CURRENT_TIMESTAMP,
-                        last_success_at = CASE WHEN excluded.success_count > 0 THEN CURRENT_TIMESTAMP ELSE last_success_at END,
-                        updated_at = CURRENT_TIMESTAMP
-                """,
-                    (
-                        tool_name,
-                        1 if success else 0,
-                        0 if success else 1,
-                        latency_ms,
-                        1 if success else 0,
-                    ),
-                )
-
-                db.commit()
-        except sqlite3.Error as e:
-            # MCC-B-005: analytics failure must not break tool execution.
-            self._note_degraded("record_tool_call", e)
+        ok = await asyncio.to_thread(
+            self._record_tool_call_sync,
+            tool_name,
+            server,
+            success,
+            latency_ms,
+            error_message,
+            args_hash,
+        )
+        if not ok:
             return
 
-        # Track for chain detection. The deque is bounded (maxlen=20) so appends
-        # silently drop the OLDEST item — never middle items. Save patterns on
-        # every append so nothing is lost when the window slides.
-        self._session_tool_sequence.append(tool_name)
-        await self._save_chain_pattern()
-
-        # Check if we should refresh hot cache
+        # Check if we should refresh hot cache (off the hot write path).
         self._call_count_since_refresh += 1
         if self._call_count_since_refresh >= 100:
-            await self.refresh_hot_cache()
             self._call_count_since_refresh = 0
+            self._schedule_background_refresh()
 
         logger.debug(
             f"Recorded tool call: {tool_name} ({'OK' if success else 'FAIL'}) {latency_ms:.1f}ms"
         )
 
-    async def _save_chain_pattern(self):
-        """Save current tool sequence as a pattern for chain detection."""
-        if len(self._session_tool_sequence) < 2:
+    def _save_chain_pattern_sync(self) -> None:
+        if len(self._session_tool_sequence) < 2 or self._degraded:
             return
-        if self._degraded:
-            return
-
         try:
             db = self._get_db()
-
-            # Snapshot the deque as a list for subsequence slicing.
-            sequence = list(self._session_tool_sequence)
-
             with self._lock:
-                # ANL-A-004: count ONLY the new subsequences ENDING at the
-                # just-appended tool (the last element). Re-counting every
-                # length-2..5 subsequence of the whole sliding deque on every
-                # call re-incremented any n-gram that merely stayed in the
-                # window, systematically inflating occurrence_count and
-                # tripping detect_chains thresholds on phantom repeats. The
-                # newest distinct subsequences introduced by this append are
-                # exactly the suffixes of `sequence` of length 2..5.
-                n = len(sequence)
-                for length in range(2, min(6, n + 1)):
-                    subseq = sequence[n - length : n]
-                    seq_json = json.dumps(subseq)
-                    seq_hash = hashlib.sha256(seq_json.encode()).hexdigest()[:32]
-
-                    # Upsert pattern
-                    db.execute(
-                        """
-                        INSERT INTO chain_patterns (session_id, tool_sequence, sequence_hash, occurrence_count)
-                        VALUES (?, ?, ?, 1)
-                        ON CONFLICT(sequence_hash) DO UPDATE SET
-                            occurrence_count = occurrence_count + 1,
-                            last_seen_at = CURRENT_TIMESTAMP
-                        """,
-                        (self._session_id, seq_json, seq_hash),
-                    )
-
+                sequence = list(self._session_tool_sequence)
+                if len(sequence) < 2:
+                    return
+                self._upsert_chain_patterns_locked(db, sequence)
                 db.commit()
         except sqlite3.Error as e:
             # MCC-B-005: chain pattern save failure degrades analytics only.
             self._note_degraded("_save_chain_pattern", e)
 
-    async def prune_old_records(self, retention_days: int) -> int:
-        """Delete analytics rows older than the retention window (FEAT-04).
+    async def _save_chain_pattern(self):
+        """Save current tool sequence as a pattern for chain detection."""
+        if len(self._session_tool_sequence) < 2 or self._degraded:
+            return
+        await asyncio.to_thread(self._save_chain_pattern_sync)
 
-        DELETEs from BOTH append-only tables — tool_calls and search_queries —
-        whose created_at is older than `retention_days` days, and returns the
-        total number of rows removed. A sibling gateway agent calls this as
-        ``await analytics.prune_old_records(config.analytics_retention_days)``.
-
-        retention_days <= 0 -> NO-OP (keep forever), returns 0.
-
-        CA-001 discipline: created_at is stamped by SQLite CURRENT_TIMESTAMP,
-        which is UTC. We compute the cutoff INSIDE SQLite via
-        ``datetime('now', '-N days')`` so BOTH sides of the comparison are UTC
-        — never datetime.now() naive local wall-clock, which would skew the
-        cutoff by the host's UTC offset (the exact bug fixed in
-        get_analytics_summary).
-
-        MCC-B-005 discipline: wrapped in the same _degraded / try-except the
-        other write methods use — a prune failure must degrade analytics, not
-        raise up through the caller. Respects the thread-safe lazy connection
-        and the write lock (self._lock) the rest of the module uses.
-        """
+    def _prune_delete_sync(self, retention_days: int) -> int:
         if self._degraded:
             return 0
-        # retention_days <= 0 means "keep forever" — nothing to prune.
-        if retention_days <= 0:
-            return 0
-
         total_deleted = 0
         try:
             db = self._get_db()
-
             # Push the cutoff into SQL so it is evaluated in UTC by SQLite,
             # matching how created_at was written. datetime('now', ?) with a
             # '-N days' modifier yields a UTC 'YYYY-MM-DD HH:MM:SS' bound.
@@ -647,19 +703,64 @@ class CompassAnalytics:
             # break the caller (the gateway prunes as housekeeping).
             self._note_degraded("prune_old_records", e)
             return 0
+        return total_deleted
 
-        # VACUUM reclaims the pages freed by a large delete. It CANNOT run
-        # inside a transaction and takes its own file lock, so run it
-        # best-effort AFTER the committed delete and swallow any failure —
-        # reclaiming space is a nice-to-have, never worth raising for. Guard on
-        # a non-trivial delete so we don't VACUUM the whole DB on every no-op
-        # prune. Held under the write lock so it doesn't race another writer.
+    def _reclaim_space_sync(self) -> None:
+        """Reclaim freed SQLite pages off the event loop without holding _lock.
+
+        Uses incremental_vacuum when auto_vacuum=INCREMENTAL (2), otherwise
+        falls back to VACUUM on a dedicated short-lived connection so neither
+        the asyncio event loop nor self._lock is stalled.
+        """
+        if self._degraded:
+            return
+        if str(self.db_path) == ":memory:":
+            return
+        with self._init_lock:
+            if self._closed:
+                return
+        conn: Optional[sqlite3.Connection] = None
+        try:
+            conn = sqlite3.connect(str(self.db_path), timeout=5.0)
+            conn.execute("PRAGMA busy_timeout = 5000")
+            row = conn.execute("PRAGMA auto_vacuum").fetchone()
+            auto_vacuum_mode = int(row[0]) if row else 0
+            if auto_vacuum_mode == 2:
+                conn.execute("PRAGMA incremental_vacuum")
+            else:
+                conn.execute("VACUUM")
+        except sqlite3.Error as e:
+            logger.debug(f"Space reclaim after prune skipped (non-fatal): {e}")
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except sqlite3.Error:
+                    pass
+
+    async def prune_old_records(self, retention_days: int) -> int:
+        """Delete analytics rows older than the retention window (FEAT-04).
+
+        DELETEs from BOTH append-only tables — tool_calls and search_queries —
+        whose created_at is older than `retention_days` days, and returns the
+        total number of rows removed. A sibling gateway agent calls this as
+        ``await analytics.prune_old_records(config.analytics_retention_days)``.
+
+        retention_days <= 0 -> NO-OP (keep forever), returns 0.
+        """
+        if self._degraded:
+            return 0
+        # retention_days <= 0 means "keep forever" — nothing to prune.
+        if retention_days <= 0:
+            return 0
+
+        total_deleted = await asyncio.to_thread(
+            self._prune_delete_sync, retention_days
+        )
+
+        # Reclaim freed pages off the event loop and without holding self._lock.
         if total_deleted > 0:
-            try:
-                with self._lock:
-                    db.execute("VACUUM")
-            except sqlite3.Error as e:
-                logger.debug(f"VACUUM after prune skipped (non-fatal): {e}")
+            await asyncio.to_thread(self._reclaim_space_sync)
 
         if total_deleted:
             logger.info(
@@ -680,7 +781,7 @@ class CompassAnalytics:
         if self._degraded:
             return []
         try:
-            return await self._refresh_hot_cache_impl()
+            return await asyncio.to_thread(self._refresh_hot_cache_sync)
         except (json.JSONDecodeError, ValueError, TypeError, sqlite3.Error) as e:
             # MCC-B-005 / F-367b20a6: np.frombuffer and json.loads raise
             # ValueError/JSONDecodeError, not sqlite3.Error. Degrade instead
@@ -688,107 +789,116 @@ class CompassAnalytics:
             self._note_degraded("refresh_hot_cache", e)
             return []
 
-    async def _refresh_hot_cache_impl(self):
-        """Inner implementation; per-row corrupt blobs are skipped.
+    def _refresh_hot_cache_sync(self):
+        """Inner sync implementation executed off the event loop.
 
-        sqlite3.Error on the outer query still raises — caller wraps and
-        degrades.
+        Snapshots rows under ``self._lock``, parses blobs/JSON outside the
+        lock, then writes back in a single commit under ``self._lock``.
         """
         db = self._get_db()
 
-        # Get top tools by call count
-        cursor = db.execute(
-            """
-            SELECT tool_name, call_count, last_called_at
-            FROM tool_usage_stats
-            ORDER BY call_count DESC
-            LIMIT ?
-        """,
-            (self.hot_cache_size,),
-        )
-
-        top_tools = cursor.fetchall()
-
-        new_cache = {}
-        skipped = 0
         with self._lock:
-            for rank, row in enumerate(top_tools, 1):
-                tool_name = row["tool_name"]
-                try:
-                    # Try to get existing embedding from hot_tools table
-                    existing = db.execute(
-                        "SELECT embedding, schema_json, description FROM hot_tools WHERE tool_name = ?",
-                        (tool_name,),
-                    ).fetchone()
+            top_tools = db.execute(
+                """
+                SELECT tool_name, call_count, last_called_at
+                FROM tool_usage_stats
+                ORDER BY call_count DESC
+                LIMIT ?
+            """,
+                (self.hot_cache_size,),
+            ).fetchall()
 
-                    embedding = None
-                    schema = None
-                    description = ""
+            existing_by_name: Dict[str, Any] = {}
+            if top_tools:
+                names = [row["tool_name"] for row in top_tools]
+                placeholders = ",".join("?" for _ in names)
+                for ex in db.execute(
+                    f"SELECT tool_name, embedding, schema_json, description "
+                    f"FROM hot_tools WHERE tool_name IN ({placeholders})",
+                    names,
+                ).fetchall():
+                    existing_by_name[ex["tool_name"]] = ex
 
-                    if existing:
-                        if existing["embedding"]:
-                            blob = existing["embedding"]
-                            # Same length guard as load_hot_cache_from_db /
-                            # indexer._cache_get: float32 is 4 bytes/element.
-                            if len(blob) % 4 != 0:
-                                raise ValueError(
-                                    f"corrupt embedding blob for {tool_name}: "
-                                    f"{len(blob)} bytes not a multiple of 4"
-                                )
-                            embedding = np.frombuffer(blob, dtype=np.float32)
-                        if existing["schema_json"]:
-                            schema = json.loads(existing["schema_json"])
-                        description = existing["description"] or ""
+        new_cache: Dict[str, HotToolEntry] = {}
+        upserts = []
+        skipped = 0
 
-                    entry = HotToolEntry(
-                        tool_name=tool_name,
-                        rank=rank,
-                        call_count=row["call_count"],
-                        embedding=embedding,
-                        schema=schema,
-                        description=description,
-                        last_called_at=row["last_called_at"],
+        for rank, row in enumerate(top_tools, 1):
+            tool_name = row["tool_name"]
+            try:
+                existing = existing_by_name.get(tool_name)
+                embedding = None
+                schema = None
+                description = ""
+
+                if existing:
+                    if existing["embedding"]:
+                        blob = existing["embedding"]
+                        # Same length guard as load_hot_cache_from_db /
+                        # indexer._cache_get: float32 is 4 bytes/element.
+                        if len(blob) % 4 != 0:
+                            raise ValueError(
+                                f"corrupt embedding blob for {tool_name}: "
+                                f"{len(blob)} bytes not a multiple of 4"
+                            )
+                        embedding = np.frombuffer(blob, dtype=np.float32)
+                    if existing["schema_json"]:
+                        schema = json.loads(existing["schema_json"])
+                    description = existing["description"] or ""
+
+                entry = HotToolEntry(
+                    tool_name=tool_name,
+                    rank=rank,
+                    call_count=row["call_count"],
+                    embedding=embedding,
+                    schema=schema,
+                    description=description,
+                    last_called_at=row["last_called_at"],
+                )
+                new_cache[tool_name] = entry
+
+                embedding_blob = (
+                    embedding.tobytes() if embedding is not None else None
+                )
+                schema_json = json.dumps(schema) if schema else None
+                upserts.append(
+                    (
+                        tool_name,
+                        rank,
+                        row["call_count"],
+                        embedding_blob,
+                        schema_json,
+                        description,
                     )
-                    new_cache[tool_name] = entry
+                )
+            except (json.JSONDecodeError, ValueError, TypeError, sqlite3.Error) as e:
+                # F-367b20a6: skip the bad row; a single corrupt blob must
+                # not abort the refresh (or record_tool_call every 100
+                # calls). Match load_hot_cache_from_db's skip set.
+                skipped += 1
+                logger.warning(
+                    f"Skipping corrupt hot_tools row '{tool_name}': {e}"
+                )
+                self._note_degraded("refresh_hot_cache", e)
+                continue
 
-                    # Persist to DB
-                    embedding_blob = (
-                        embedding.tobytes() if embedding is not None else None
-                    )
-                    schema_json = json.dumps(schema) if schema else None
+        if upserts:
+            with self._lock:
+                db.executemany(
+                    """
+                    INSERT INTO hot_tools (tool_name, rank, call_count, embedding, schema_json, description)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(tool_name) DO UPDATE SET
+                        rank = excluded.rank,
+                        call_count = excluded.call_count,
+                        embedding = COALESCE(excluded.embedding, embedding),
+                        schema_json = COALESCE(excluded.schema_json, schema_json),
+                        updated_at = CURRENT_TIMESTAMP
+                """,
+                    upserts,
+                )
+                db.commit()
 
-                    db.execute(
-                        """
-                        INSERT INTO hot_tools (tool_name, rank, call_count, embedding, schema_json, description)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(tool_name) DO UPDATE SET
-                            rank = excluded.rank,
-                            call_count = excluded.call_count,
-                            embedding = COALESCE(excluded.embedding, embedding),
-                            schema_json = COALESCE(excluded.schema_json, schema_json),
-                            updated_at = CURRENT_TIMESTAMP
-                    """,
-                        (
-                            tool_name,
-                            rank,
-                            row["call_count"],
-                            embedding_blob,
-                            schema_json,
-                            description,
-                        ),
-                    )
-                except (json.JSONDecodeError, ValueError, TypeError, sqlite3.Error) as e:
-                    # F-367b20a6: skip the bad row; a single corrupt blob must
-                    # not abort the refresh (or record_tool_call every 100
-                    # calls). Match load_hot_cache_from_db's skip set.
-                    skipped += 1
-                    logger.warning(
-                        f"Skipping corrupt hot_tools row '{tool_name}': {e}"
-                    )
-                    self._note_degraded("refresh_hot_cache", e)
-                    continue
-
-            db.commit()
         self._hot_cache = new_cache
 
         logger.info(

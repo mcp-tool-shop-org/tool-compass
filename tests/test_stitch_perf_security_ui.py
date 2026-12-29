@@ -376,12 +376,17 @@ class TestUiAccessibilityRemediations:
         finally:
             ui._ui_execute_visible = prev_vis
 
-        assert 'role="option"' not in html_out
-        assert 'role="list"' in html_out
-        assert 'role="listitem"' in html_out
+        assert 'id="search-results-list" role="listbox"' in html_out
+        assert 'aria-owns="search-result-0"' in html_out
+        assert 'role="option"' in html_out
+        assert 'aria-selected="false"' in html_out
         assert 'class="tc-run-tool"' in html_out
         assert 'role="img"' in html_out
         assert "out of 5 stars" in html_out
+        # No <button> nested inside role="option" or role="listbox".
+        opt_start = html_out.index('role="option"')
+        actions_start = html_out.index('<div class="tc-result-actions"', opt_start)
+        assert "<button" not in html_out[opt_start:actions_start]
         # No role-less span with aria-label on confidence text.
         assert not re.search(r'<span\s+style="color:[^"]+"\s+aria-label=', html_out)
         # Dynamic region / status live markup.

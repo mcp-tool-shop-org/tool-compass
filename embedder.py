@@ -34,6 +34,7 @@ import numpy as np
 from typing import Callable, Dict, List, Optional, Tuple, Type
 import asyncio
 import logging
+import threading
 import time
 import weakref
 from collections import deque
@@ -538,6 +539,7 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         super().__init__(*args, **kwargs)
         self._st_model = None
         self._st_load_attempted = False
+        self._st_load_lock = threading.Lock()
 
     @property
     def endpoint_path(self) -> str:
@@ -552,34 +554,41 @@ class LocalEmbeddingProvider(EmbeddingProvider):
     def _maybe_st_model(self):
         if self._st_load_attempted:
             return self._st_model
-        self._st_load_attempted = True
-        if not _sentence_transformers_available():
-            logger.info(
-                "sentence-transformers not importable; local provider using "
-                "deterministic hash embeddings"
-            )
-            return None
-        try:
-            from sentence_transformers import SentenceTransformer
+        with self._st_load_lock:
+            if self._st_load_attempted:
+                return self._st_model
+            try:
+                if not _sentence_transformers_available():
+                    logger.info(
+                        "sentence-transformers not importable; local provider using "
+                        "deterministic hash embeddings"
+                    )
+                    return None
+                try:
+                    from sentence_transformers import SentenceTransformer
 
-            model_name = self.model or "all-MiniLM-L6-v2"
-            # Skip ST when the operator left the Ollama default model name —
-            # loading nomic-embed-text through sentence-transformers is not
-            # the local-offline path.
-            if model_name in (EMBEDDING_MODEL, "hash"):
-                logger.info(
-                    "local provider model %r is not a sentence-transformers "
-                    "id; using hash embeddings",
-                    model_name,
-                )
-                return None
-            self._st_model = SentenceTransformer(model_name)
-        except Exception as e:
-            logger.warning(
-                "sentence-transformers model load failed (%s); using hash", e
-            )
-            self._st_model = None
-        return self._st_model
+                    model_name = self.model or "all-MiniLM-L6-v2"
+                    # Skip ST when the operator left the Ollama default model name —
+                    # loading nomic-embed-text through sentence-transformers is not
+                    # the local-offline path.
+                    if model_name in (EMBEDDING_MODEL, "hash"):
+                        logger.info(
+                            "local provider model %r is not a sentence-transformers "
+                            "id; using hash embeddings",
+                            model_name,
+                        )
+                        return None
+                    self._st_model = SentenceTransformer(model_name)
+                except Exception as e:
+                    logger.warning(
+                        "sentence-transformers model load failed (%s); using hash", e
+                    )
+                    self._st_model = None
+                return self._st_model
+            finally:
+                # Publish attempted AFTER model assignment so concurrent callers
+                # wait on _st_load_lock instead of observing a premature None.
+                self._st_load_attempted = True
 
     def embed_one(self, text: str) -> list:
         model = self._maybe_st_model()
@@ -596,7 +605,7 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         return [self.embed_one(t) for t in texts]
 
     async def health_check(self, client: httpx.AsyncClient) -> bool:
-        if _sentence_transformers_available():
+        if await asyncio.to_thread(_sentence_transformers_available):
             model = self.model or ""
             if model and ("/" in model or "\\" in model):
                 from pathlib import Path
@@ -608,10 +617,8 @@ class LocalEmbeddingProvider(EmbeddingProvider):
     async def pull_model(self, client: httpx.AsyncClient) -> bool:
         # HuggingFace download only if sentence-transformers is already
         # importable; otherwise hash needs no pull.
-        if not _sentence_transformers_available():
-            return True
         try:
-            self._maybe_st_model()
+            await asyncio.to_thread(self._maybe_st_model)
             return True
         except Exception as e:
             logger.error("local pull_model failed: %s", e)
@@ -1395,7 +1402,7 @@ class Embedder:
     ) -> np.ndarray:
         start = time.monotonic()
         self._metrics["total_calls"] += 1
-        raw = self._provider.embed_one(prefixed_text)
+        raw = await asyncio.to_thread(self._provider.embed_one, prefixed_text)
         vec = self._finalize_vector(raw)
         self._record_success((time.monotonic() - start) * 1000.0)
         return vec
@@ -1526,7 +1533,7 @@ class Embedder:
             prefixed = [self._provider.apply_prefix(t, "document") for t in texts]
             start = time.monotonic()
             self._metrics["total_calls"] += 1
-            raws = self._provider.embed_batch(prefixed)
+            raws = await asyncio.to_thread(self._provider.embed_batch, prefixed)
             vecs = [self._finalize_vector(r) for r in raws]
             self._record_success((time.monotonic() - start) * 1000.0)
             return np.stack(vecs)
