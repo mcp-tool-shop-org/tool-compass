@@ -574,12 +574,17 @@ def search_tools(
         f'style="color: #b4b4c4; font-size: 1em; font-weight: normal; '
         f'margin: 0 0 12px 0;">{count_text}</h2>'
     )
-    # Semantic list of result cards: selectable card body and Run <button>
-    # are sibling controls (never nested <button> inside role="option").
+    # Combobox popup listbox owns the role="option" elements via aria-owns so
+    # combobox aria-controls="search-results-list" strictly targets role="listbox"
+    # while sibling Run <button> controls stay outside role="option" and role="listbox".
+    option_ids = " ".join(f"search-result-{i}" for i in range(len(results)))
     html_parts.append(
-        '<ul id="search-results-list" role="list" '
-        'aria-label="Tool search results" '
-        'style="list-style: none; padding: 0; margin: 0;">'
+        f'<div id="search-results-list" role="listbox" '
+        f'aria-label="Tool search results" aria-owns="{option_ids}" '
+        f'style="height: 0; margin: 0; padding: 0;"></div>'
+    )
+    html_parts.append(
+        '<div id="search-result-cards" style="padding: 0; margin: 0;">'
     )
     json_results = []
 
@@ -627,25 +632,26 @@ def search_tools(
         )
         run_control = _run_button_html(safe_name, example_args)
 
-        # Sibling selectable item + Run button inside role="listitem" so no
-        # interactive control is ever nested inside role="option" or another
-        # interactive role.
+        # Sibling selectable option + Run button inside visual card container so
+        # no interactive control is ever nested inside role="option" or listbox.
         html_parts.append(f"""
-        <li class="tc-result-card" role="listitem" id="search-result-card-{idx_i}" data-result-index="{idx_i}" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e; list-style: none;">
-            <div class="tc-result-select" role="button" tabindex="{0 if idx_i == 0 else -1}" id="search-result-{idx_i}" data-result-index="{idx_i}" aria-label="{safe_name_short}, {conf_label} match {confidence_pct} percent" style="cursor: pointer; border-radius: 4px;">
+        <div class="tc-result-card" id="search-result-card-{idx_i}" data-result-index="{idx_i}" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e;">
+            <div class="tc-result-select" role="option" aria-selected="false" tabindex="{0 if idx_i == 0 else -1}" id="search-result-{idx_i}" data-result-index="{idx_i}" aria-label="{safe_name_short}, {conf_label} match {confidence_pct} percent" style="cursor: pointer; border-radius: 4px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <span style="font-size: 1.05em; font-weight: 600; color: #4fc3f7; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;" title="{safe_name}">{safe_name_short}</span>
                     <span style="color: {confidence_color}; font-size: 0.95em;" title="{conf_label} match ({confidence_pct}%)"><span role="img" aria-label="{star_count} out of 5 stars">{stars}</span> {conf_label} ({confidence_pct}%)</span>
                 </div>
                 <p style="margin: 12px 0 8px 0; color: #e8e8f0; line-height: 1.5; max-width: 75ch;" title="{safe_desc}">{safe_desc_short}</p>
+                <div style="display: flex; gap: 16px; font-size: 0.875em; color: #b4b4c4; flex-wrap: wrap; align-items: center;">
+                    <span><span aria-hidden="true">📦</span> Server: {safe_server}</span>
+                    <span><span aria-hidden="true">🏷️</span> Category: {safe_category}</span>
+                    {deprecated_badge}
+                </div>
             </div>
-            <div style="display: flex; gap: 16px; font-size: 0.875em; color: #b4b4c4; flex-wrap: wrap; align-items: center;">
-                <span><span aria-hidden="true">📦</span> Server: {safe_server}</span>
-                <span><span aria-hidden="true">🏷️</span> Category: {safe_category}</span>
-                {deprecated_badge}
+            <div class="tc-result-actions" style="display: flex; justify-content: flex-end; margin-top: 8px;">
                 {run_control}
             </div>
-        </li>
+        </div>
         """)
 
         json_results.append(
@@ -660,7 +666,7 @@ def search_tools(
             }
         )
 
-    html_parts.append("</ul></div>")
+    html_parts.append("</div></div>")
     return "".join(html_parts), json.dumps(json_results, indent=2)
 
 
@@ -798,7 +804,7 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
     chain_indexer = get_chain_indexer_instance()
     if not chain_indexer:
         return """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">⚙️</div>
             <p style="color: #ffb74d;">Chain indexing is disabled in configuration.</p>
             <p style="font-size: 0.9em; color: #a0a0b0;">Enable it in compass_config.json to use workflow search.</p>
@@ -822,7 +828,7 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
     # No results
     if not results:
         return f"""
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔎</div>
             <p style="color: #ffb74d;">No workflows found matching "{html.escape(truncate_text(query, 50), quote=True)}"</p>
             <p style="font-size: 0.9em; color: #e8e8f0;">Workflows are auto-detected from usage patterns.</p>
@@ -947,7 +953,7 @@ def filter_tools(server: str, category: str, search_text: str) -> str:
     # No matches after filtering
     if not tools:
         return """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔎</div>
             <p style="color: #ffb74d;">No tools match the current filters.</p>
             <p style="font-size: 0.9em; color: #a0a0b0;">Try removing filters or using different search terms.</p>
@@ -1005,7 +1011,7 @@ def get_tool_details(tool_name: str) -> str:
     # Empty input
     if not tool_name.strip():
         return """
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔎</div>
             <p style="color: #e8e8f0; line-height: 1.5;">Enter a tool name to view details.</p>
             <p style="font-size: 0.9em; color: #a0a0b0;">Or click on a tool from the browser above.</p>
@@ -1055,7 +1061,7 @@ def get_tool_details(tool_name: str) -> str:
     # Tool not found
     if not row:
         return f"""
-        <div style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 48px 24px; color: #a0a0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">❓</div>
             <p style="color: #ffb74d;">Tool not found: "{html.escape(truncate_text(tool_name, 40), quote=True)}"</p>
             <p style="font-size: 0.9em; color: #a0a0b0;">Check the tool name and try again.</p>
@@ -1117,7 +1123,7 @@ def get_tool_details(tool_name: str) -> str:
             examples_html += f"<pre style='background: #22223e; color: #e8e8f0; padding: 16px; border-radius: 4px; overflow-x: auto; font-family: {mono}; line-height: 1.5;'>{html.escape(truncate_text(ex, 200), quote=True)}</pre>"
 
     return f"""
-    <div style="padding: 16px;">
+    <div role="status" aria-live="polite" aria-atomic="true" style="padding: 16px;">
         <h2 style="color: #4fc3f7; margin: 0; word-break: break-all; font-family: {mono};">{safe_tool_name}</h2>
         <div style="color: #a0a0b0; margin: 8px 0; font-size: 0.9em;">
             <span aria-hidden="true">📦</span> {html.escape(row["server"], quote=True)} | <span aria-hidden="true">🏷️</span> {html.escape(row["category"], quote=True)}
@@ -1644,7 +1650,7 @@ def get_chains_view() -> str:
         return format_error(e, "Could not load workflows")
     if not chain_indexer:
         return """
-        <div style="text-align: center; padding: 40px; color: #b0b0b0;">
+        <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 40px; color: #b0b0b0;">
             <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">⚙️</div>
             <p style="color: #ffb74d;">Chain indexing is disabled in configuration.</p>
             <p style="font-size: 0.9em;">Enable <code>chain_indexing_enabled</code> in compass_config.json to use workflows.</p>
@@ -2186,7 +2192,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
 
                 tool_details = gr.HTML(
                     value="""
-                    <div style="text-align: center; padding: 40px; color: #b0b0b0;">
+                    <div role="status" aria-live="polite" aria-atomic="true" style="text-align: center; padding: 40px; color: #b0b0b0;">
                         <div style="font-size: 2em; margin-bottom: 12px;" aria-hidden="true">🔎</div>
                         <p>Enter a tool name to view details.</p>
                         <p style="font-size: 0.9em;">Or click on a tool from the browser above.</p>
@@ -2415,19 +2421,43 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
             input.setAttribute('aria-expanded', 'true');
         } else {
             input.removeAttribute('aria-controls');
+            input.removeAttribute('aria-activedescendant');
             input.setAttribute('aria-expanded', 'false');
         }
     }
 
-    function wireResultKeyboardNav() {
+    function _getSearchResultOptions() {
+        const cards = document.getElementById('search-result-cards');
+        if (cards) return Array.from(cards.querySelectorAll('.tc-result-select'));
         const list = document.getElementById('search-results-list');
-        if (!list) return;
-        const items = Array.from(list.querySelectorAll('.tc-result-select'));
+        if (list) return Array.from(list.querySelectorAll('.tc-result-select'));
+        return [];
+    }
+
+    function _setActiveResultOption(items, activeIdx, focusOption) {
+        const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
+        items.forEach((el, i) => {
+            const active = i === activeIdx;
+            el.setAttribute('tabindex', active ? '0' : '-1');
+            el.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const target = items[activeIdx];
+        if (target && input && target.id) {
+            input.setAttribute('aria-activedescendant', target.id);
+        }
+        if (target && focusOption) {
+            target.focus();
+        }
+    }
+
+    function wireResultKeyboardNav() {
+        const items = _getSearchResultOptions();
         if (!items.length) return;
         items.forEach((item, idx) => {
             if (item.dataset.tcNav) return;
             item.dataset.tcNav = '1';
             const activateItem = () => {
+                _setActiveResultOption(items, idx, false);
                 const card = item.closest('.tc-result-card');
                 const runBtn = card ? card.querySelector('.tc-run-tool') : null;
                 if (runBtn) runBtn.click();
@@ -2436,32 +2466,24 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
             item.addEventListener('keydown', (e) => {
                 if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    const next = items[(idx + 1) % items.length];
-                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
-                    next.setAttribute('tabindex', '0');
-                    next.focus();
+                    _setActiveResultOption(items, (idx + 1) % items.length, true);
                 } else if (e.key === 'ArrowUp') {
                     e.preventDefault();
                     if (idx === 0) {
                         const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
-                        if (input) input.focus();
+                        if (input) {
+                            input.removeAttribute('aria-activedescendant');
+                            input.focus();
+                        }
                         return;
                     }
-                    const prev = items[idx - 1];
-                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
-                    prev.setAttribute('tabindex', '0');
-                    prev.focus();
+                    _setActiveResultOption(items, idx - 1, true);
                 } else if (e.key === 'Home') {
                     e.preventDefault();
-                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
-                    items[0].setAttribute('tabindex', '0');
-                    items[0].focus();
+                    _setActiveResultOption(items, 0, true);
                 } else if (e.key === 'End') {
                     e.preventDefault();
-                    const last = items[items.length - 1];
-                    items.forEach((el) => el.setAttribute('tabindex', '-1'));
-                    last.setAttribute('tabindex', '0');
-                    last.focus();
+                    _setActiveResultOption(items, items.length - 1, true);
                 } else if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     activateItem();
@@ -2469,6 +2491,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
                     e.preventDefault();
                     const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
                     if (input) {
+                        input.removeAttribute('aria-activedescendant');
                         input.setAttribute('aria-expanded', 'false');
                         input.focus();
                     }
@@ -2490,22 +2513,17 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-autocomplete', 'list');
         input.dataset.tcCombobox = '1';
-        // ArrowDown focuses the first result card, ArrowUp focuses the last,
+        // ArrowDown focuses the first result option, ArrowUp focuses the last,
         // Escape collapses aria-expanded cleanly.
         input.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                const list = document.getElementById('search-results-list');
-                if (!list) return;
-                const items = Array.from(list.querySelectorAll('.tc-result-select'));
+                const items = _getSearchResultOptions();
                 if (!items.length) return;
                 e.preventDefault();
-                items.forEach((el) => el.setAttribute('tabindex', '-1'));
-                const target = e.key === 'ArrowDown'
-                    ? items[0]
-                    : items[items.length - 1];
-                target.setAttribute('tabindex', '0');
-                target.focus();
+                const targetIdx = e.key === 'ArrowDown' ? 0 : items.length - 1;
+                _setActiveResultOption(items, targetIdx, true);
             } else if (e.key === 'Escape') {
+                input.removeAttribute('aria-activedescendant');
                 input.setAttribute('aria-expanded', 'false');
             }
         });
