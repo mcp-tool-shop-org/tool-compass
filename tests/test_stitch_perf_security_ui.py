@@ -384,9 +384,9 @@ class TestUiAccessibilityRemediations:
         assert 'role="img"' in html_out
         assert "out of 5 stars" in html_out
         # No <button> nested inside role="option" or role="listbox".
-        opt_match = re.search(r'<div[^>]*role="option"[^>]*>(.*?)</div>\s*<div class="tc-result-actions"', html_out, re.S)
-        assert opt_match is not None
-        assert "<button" not in opt_match.group(1)
+        opt_start = html_out.index('role="option"')
+        actions_start = html_out.index('<div class="tc-result-actions"', opt_start)
+        assert "<button" not in html_out[opt_start:actions_start]
         # No role-less span with aria-label on confidence text.
         assert not re.search(r'<span\s+style="color:[^"]+"\s+aria-label=', html_out)
         # Dynamic region / status live markup.
