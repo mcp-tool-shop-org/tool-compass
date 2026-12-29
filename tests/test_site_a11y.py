@@ -50,7 +50,7 @@ class TestSiteDependencies:
     def test_site_theme_and_security_overrides(self) -> None:
         pkg = json.loads((SITE_DIR / "package.json").read_text(encoding="utf-8"))
         site_theme = pkg["dependencies"]["@mcptoolshop/site-theme"]
-        assert _parse_semver_tuple(site_theme) >= (2, 4, 1), site_theme
+        assert _parse_semver_tuple(site_theme) >= (2, 4, 2), site_theme
 
         overrides = pkg["overrides"]
         assert _parse_semver_tuple(overrides["postcss-selector-parser"]) >= (7, 2, 1)
@@ -130,6 +130,18 @@ class TestStarlightThemeContrast:
                     f"= {ratio:.2f}:1 (< 3.0:1)"
                 )
 
+        if selector == ":root[data-theme='light']":
+            a_code_ratio = _contrast_ratio(
+                tokens["--sl-color-accent-high"], tokens["--sl-color-bg-inline-code"]
+            )
+            assert a_code_ratio >= 4.5, f"light a code = {a_code_ratio:.2f}:1 (< 4.5:1)"
+            hover_ratio = _contrast_ratio(tokens["--sl-color-white"], "#d4d4d8")
+            assert hover_ratio >= 4.5, f"light a:hover code = {hover_ratio:.2f}:1 (< 4.5:1)"
+            assert "site-search button[data-open-modal] > kbd" in css
+            assert ".st-table-wrap" in css
+            assert "display: table;" in css
+            assert "margin-top: 0;" in css
+
 
 class TestStarlightAndLandingWiring:
     def test_astro_config_wiring(self) -> None:
@@ -143,16 +155,14 @@ class TestStarlightAndLandingWiring:
 
     def test_search_override_hides_shortcut_kbd(self) -> None:
         search = (SITE_DIR / "src" / "components" / "Search.astro").read_text(encoding="utf-8")
-        assert re.search(r'<kbd\b[^>]*aria-hidden="true"', search), (
-            "Search.astro must mark the decorative shortcut <kbd> container aria-hidden='true'"
-        )
+        assert "@astrojs/starlight/components/Search.astro" in search
+        assert "shortcut.remove()" in search
+        assert "display: none !important;" in search
 
     def test_markdown_content_wraps_tables(self) -> None:
         md = (SITE_DIR / "src" / "components" / "MarkdownContent.astro").read_text(encoding="utf-8")
-        assert 'class="sl-table-scroll"' in md
-        assert 'tabindex="0"' in md
-        assert 'role="region"' in md
-        assert 'aria-label="' in md
+        assert "@mcptoolshop/site-theme/accessible-tables" in md
+        assert "wrapAccessibleTablesHtml" in md
 
     def test_landing_page_resize_observer(self) -> None:
         index = (SITE_DIR / "src" / "pages" / "index.astro").read_text(encoding="utf-8")
@@ -172,7 +182,7 @@ class TestBuiltSiteHtml:
             html = page.read_text(encoding="utf-8")
             tables = re.findall(r"<table\b", html)
             wrapped = re.findall(
-                r'<div class="sl-table-scroll" tabindex="0" role="region" aria-label="[^"]+">',
+                r'<div class="st-table-wrap" tabindex="0" role="group" aria-label="[^"]+">',
                 html,
             )
             assert len(wrapped) == len(tables), (
@@ -189,10 +199,14 @@ class TestBuiltSiteHtml:
             duplicates = {k: v for k, v in Counter(labels).items() if v > 1}
             assert not duplicates, f"{page}: duplicate region aria-labels: {duplicates}"
 
+            group_labels = re.findall(r'role="group"\s+aria-label="([^"]+)"', html)
+            group_dups = {k: v for k, v in Counter(group_labels).items() if v > 1}
+            assert not group_dups, f"{page}: duplicate group aria-labels: {group_dups}"
+
             search_btn = re.search(r"<button[^>]*data-open-modal[\s\S]*?</button>", html)
             assert search_btn is not None, f"{page}: missing Search button"
-            assert re.search(r'<kbd\b[^>]*aria-hidden="true"', search_btn.group(0)), (
-                f"{page}: Search button shortcut <kbd> missing aria-hidden='true'"
+            assert "shortcut.remove()" in html, (
+                f"{page}: missing Search button <kbd> removal script"
             )
 
     def test_built_css_contains_remediations(self) -> None:
@@ -205,4 +219,4 @@ class TestBuiltSiteHtml:
         assert re.search(r"overflow-wrap:\s*anywhere", css_bundle)
         assert ":root:not([data-theme=light])" in css_bundle
         assert ":root[data-theme=light]" in css_bundle
-        assert "sl-table-scroll" in css_bundle
+        assert "st-table-wrap" in css_bundle
