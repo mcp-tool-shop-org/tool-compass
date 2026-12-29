@@ -38,7 +38,7 @@
   --sl-color-bg-sidebar: #f4f4f5;
   --sl-color-bg: #ffffff;
   --sl-color-black: #ffffff;
-  --sl-color-bg-inline-code: #e4e4e7;
+  --sl-color-bg-inline-code: #f4f4f5;
   --sl-color-bg-accent: #047857;
   --sl-color-hairline-light: #71717a;
   --sl-color-hairline: #71717a;
@@ -56,6 +56,24 @@
   --sl-color-text-invert: #ffffff;
 }
 
+/* WCAG 2.2 AA (>= 4.5:1) contrast for 13px linked inline code in light mode */
+:root[data-theme='light'] .sl-markdown-content a code:not(:where(.not-content *)),
+:root[data-theme='light'] a code {
+  color: var(--sl-color-accent-high);
+  background-color: var(--sl-color-bg-inline-code, #f4f4f5);
+}
+
+:root[data-theme='light'] .sl-markdown-content a:hover code:not(:where(.not-content *)),
+:root[data-theme='light'] a:hover code {
+  color: var(--sl-color-white);
+  background-color: #d4d4d8;
+}
+
+/* WCAG 2.2 SC 2.5.3 Label in Name: keep shortcut keycaps out of search button visible label */
+site-search button[data-open-modal] > kbd {
+  display: none !important;
+}
+
 /* SC 1.4.11: non-text control boundaries >= 3:1 in both themes */
 button[data-open-modal],
 .pagination-links a,
@@ -65,23 +83,26 @@ button[data-open-modal],
   border-color: var(--sl-color-hairline);
 }
 
-/* SC 1.4.10 & 2.1.1: keyboard-accessible scrollable handbook tables */
-.sl-markdown-content .sl-table-scroll {
-  max-width: 100%;
+/* WCAG 2.2 SC 2.1.1 / 1.4.10: keyboard-focusable horizontal scroll for handbook tables */
+.sl-markdown-content .st-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
 }
 
-.sl-markdown-content .sl-table-scroll > table:not(:where(.not-content *)) {
-  display: table;
-  width: 100%;
-  overflow: visible;
-}
-
-.sl-markdown-content .sl-table-scroll:focus-visible,
+.sl-markdown-content .st-table-wrap:focus-visible,
 .sl-markdown-content pre[tabindex='0']:focus-visible,
 .expressive-code pre[tabindex='0']:focus-visible {
   outline: 2px solid var(--sl-color-accent);
   outline-offset: 2px;
+}
+
+.sl-markdown-content .st-table-wrap > table:not(:where(.not-content *)) {
+  display: table;
+  width: 100%;
+  overflow: visible;
+  margin-top: 0;
 }
 
 /* SC 1.4.10: prevent 320px horizontal overflow in prose & inline code */
