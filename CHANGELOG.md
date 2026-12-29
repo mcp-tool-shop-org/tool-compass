@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.5] - 2026-12-29
+
+### Performance
+- **Batched HNSW & SQLite incremental sync (`indexer.py`, `sync_manager.py`, [#203](https://github.com/mcp-tool-shop-org/tool-compass/pull/203)):** Added `CompassIndex.add_tools_batch` (single `embed_batch`, single SQLite `BEGIN IMMEDIATE` transaction, single atomic HNSW `save_index`) and wired `SyncManager._rebuild_for_backends` to batch additions instead of saving per tool.
+- **Batched vector search hydration & single-scan catalog snapshot (`indexer.py`, `gateway.py`, [#203](https://github.com/mcp-tool-shop-org/tool-compass/pull/203)):** Replaced N+1 hydration in `CompassIndex.search` with chunked `_get_tools_by_ids` (`WHERE id IN (...)`), added `idx_tools_name_nocase` index + DB-generation-keyed lightweight catalog snapshot cache (`_get_lightweight_catalog_snapshot`) with O(1) lowercase name maps, and eliminated duplicate server-ranking passes.
+
+### Security & Accessibility
+- **Ollama URL credential redaction (`ui.py`, [#203](https://github.com/mcp-tool-shop-org/tool-compass/pull/203)):** Applied `redact_url_credentials(ollama_url)` before formatting `_check_ollama_banner()`.
+- **Gradio UI WCAG 2.2 AA (`ui.py`, [#203](https://github.com/mcp-tool-shop-org/tool-compass/pull/203)):** Fixed nested interactive search card controls (`role="list"` + sibling buttons + keyboard navigation), deterministic tab/tabpanel `aria-controls`/`aria-labelledby` linkage, `>= 28px/44px` `.tc-run-tool` targets, dark-mode AA contrast across analytics/status cards, `role="status"`/`role="alert"` live regions, accessible star ratings & boolean status text, logo alt text, sequential headings, and semantic `<caption>`/`<thead>`/`<th scope="col">` tables.
+- **Docs site WCAG 2.2 AA & dependency hygiene (`site/`, [#202](https://github.com/mcp-tool-shop-org/tool-compass/pull/202)):** Upgraded `@mcptoolshop/site-theme` to `2.4.1`, cleared `site/` audit vulnerabilities (`0 vulnerabilities`, superseding `#200`), scoped Starlight dark/light AA palettes, raised `--color-edge` to `#71717a`, enforced 320px reflow and `>= 24px` targets, and added keyboard-scrollable code/table regions and accessible Search shortcut `<kbd>`.
+
 ## [2.6.4] - 2026-12-14
 
 ### Fixed
