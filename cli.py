@@ -1245,7 +1245,13 @@ def _cmd_execute(args: argparse.Namespace) -> int:
             )
 
     try:
-        from gateway import get_backends
+        import gateway as _gw
+        from gateway import (
+            _lookup_tool_schema,
+            _tool_denied_by_policy,
+            _validate_arguments_against_schema,
+            get_backends,
+        )
     except Exception as e:  # pragma: no cover — gateway import is exercised elsewhere
         return _print_error(
             err_console,
@@ -1253,11 +1259,115 @@ def _cmd_execute(args: argparse.Namespace) -> int:
             exit_code=2,
         )
 
+    def _load_cli_tool_schema(tool_name: str, manager: Any) -> Optional[Dict[str, Any]]:
+        """Load input schema from in-memory index/manager or local tools.db without connecting."""
+        schema = _lookup_tool_schema(
+            tool_name, index=getattr(_gw, "_compass_index", None), manager=manager
+        )
+        if isinstance(schema, dict) and schema:
+            return schema
+        import indexer as _indexer_mod
+
+        cfg = getattr(manager, "config", None)
+        db_overridden = (
+            _indexer_mod.SQLITE_DB_PATH != _indexer_mod._DEFAULT_SQLITE_DB_PATH
+        )
+        if cfg is None and not db_overridden:
+            return None
+        db_path = _resolve_cli_tools_db_path(cfg)
+        if not db_path.exists():
+            return None
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        try:
+            raw_val = None
+            params_val = None
+            try:
+                row = conn.execute(
+                    "SELECT raw_schema, parameters FROM tools WHERE name = ?",
+                    (tool_name,),
+                ).fetchone()
+                if row is not None:
+                    raw_val = row["raw_schema"]
+                    params_val = row["parameters"]
+            except sqlite3.OperationalError:
+                row = conn.execute(
+                    "SELECT parameters FROM tools WHERE name = ?",
+                    (tool_name,),
+                ).fetchone()
+                if row is not None:
+                    params_val = row["parameters"]
+            if raw_val:
+                parsed = json.loads(raw_val)
+                if isinstance(parsed, dict) and parsed:
+                    return parsed
+            if params_val:
+                parsed = json.loads(params_val)
+                if isinstance(parsed, dict) and parsed:
+                    if (
+                        "type" in parsed
+                        or "properties" in parsed
+                        or "required" in parsed
+                    ):
+                        return parsed
+                    return {"type": "object", "properties": parsed}
+        except (sqlite3.Error, json.JSONDecodeError, TypeError):
+            return None
+        finally:
+            conn.close()
+        return None
+
     async def _run() -> Dict[str, Any]:
         # Reuse the gateway's backend-manager singleton (do NOT construct a
         # second one — that would spawn a duplicate set of child processes).
         manager = await get_backends()
         try:
+            # Enforce backend allow/deny policy before schema lookup or connect.
+            if ":" in args.tool:
+                policy_server, bare_tool = args.tool.split(":", 1)
+            else:
+                policy_server, bare_tool = None, args.tool
+            policy_backend = None
+            try:
+                cfg = getattr(manager, "config", None)
+                backends = getattr(cfg, "backends", None)
+                if isinstance(backends, dict) and policy_server is not None:
+                    policy_backend = backends.get(policy_server)
+            except Exception:
+                policy_backend = None
+            if _tool_denied_by_policy(policy_backend, bare_tool):
+                return {
+                    "success": False,
+                    "code": "tool_denied",
+                    "error_kind": "tool_denied",
+                    "error": (
+                        f"Tool {args.tool!r} is blocked by the backend's "
+                        "allow/deny policy and was not proxied."
+                    ),
+                    "backend": policy_server,
+                    "retryable": False,
+                }
+
+            # Validate arguments against known tool schema BEFORE connecting.
+            schema = _load_cli_tool_schema(args.tool, manager)
+            schema_errors = _validate_arguments_against_schema(arguments, schema)
+            if schema_errors:
+                summary = "; ".join(
+                    f"{err.get('path', '?')}: {err.get('error', 'invalid')}"
+                    for err in schema_errors
+                )
+                return {
+                    "success": False,
+                    "code": "invalid_argument",
+                    "error_kind": "invalid_argument",
+                    "error": (
+                        f"Arguments for {args.tool!r} failed schema validation: "
+                        f"{summary}"
+                    ),
+                    "schema_errors": schema_errors,
+                    "retryable": False,
+                }
+
             return await manager.execute_tool(
                 args.tool, arguments, timeout=args.timeout
             )
@@ -1282,12 +1392,14 @@ def _cmd_execute(args: argparse.Namespace) -> int:
         )
 
     success = bool(envelope.get("success")) if isinstance(envelope, dict) else False
+    error_kind = envelope.get("error_kind") if isinstance(envelope, dict) else None
+    fail_exit_code = 2 if error_kind == "invalid_argument" else 1
 
     if json_mode:
         # Raw envelope verbatim on stdout. Exit code still reflects success so
         # `... --json && ...` composition works without parsing the payload.
         print(json.dumps(envelope, indent=2, default=str))
-        return 0 if success else 1
+        return 0 if success else fail_exit_code
 
     if success:
         # Print the tool result. ``result`` is the concatenated text the
@@ -1306,12 +1418,12 @@ def _cmd_execute(args: argparse.Namespace) -> int:
     error_msg = (
         envelope.get("error") if isinstance(envelope, dict) else None
     ) or "Tool execution failed."
-    error_kind = envelope.get("error_kind") if isinstance(envelope, dict) else None
     hint = f"error_kind: {error_kind}" if error_kind else None
-    rc = _print_error(err_console, error_msg, hint=hint, exit_code=1)
+    rc = _print_error(err_console, error_msg, hint=hint, exit_code=fail_exit_code)
     # On a cold install a not-found routes here; nudge toward sync like the
-    # other index-aware commands.
-    _maybe_suggest_sync(err_console)
+    # other index-aware commands (skip when policy/validation rejected the call).
+    if error_kind not in ("tool_denied", "invalid_argument"):
+        _maybe_suggest_sync(err_console)
     return rc
 
 

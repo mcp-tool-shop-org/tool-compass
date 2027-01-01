@@ -3209,3 +3209,133 @@ class TestCmdExecute:
         err = capsys.readouterr().err
         assert rc != 0
         assert "sync" in err.lower()
+
+    def test_execute_enforces_deny_and_allow_policies_before_connect(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """828cdebe: CLI execute rejects policy-denied and non-allowlisted tools
+        through real SimpleBackendManager without connecting."""
+        import gateway
+        import indexer
+        from backend_client_simple import SimpleBackendManager
+        from config import CompassConfig, StdioBackend
+        from unittest.mock import AsyncMock
+
+        monkeypatch.setattr(indexer, "SQLITE_DB_PATH", tmp_path / "empty.db")
+        monkeypatch.setattr(gateway, "_compass_index", None)
+        cfg = CompassConfig(
+            backends={
+                "bridge": StdioBackend(
+                    command="python",
+                    args=["-c", "pass"],
+                    allow_tools=["read_*"],
+                    deny_tools=["read_secret*"],
+                )
+            },
+            index_dir=str(tmp_path),
+            auto_sync=False,
+        )
+        mgr = SimpleBackendManager(cfg)
+        mgr.ensure_connected = AsyncMock(return_value=True)
+        _patch_manager(monkeypatch, mgr)
+
+        # Denied by deny_tools (deny wins over allow_tools) in text mode.
+        rc_deny = cli.main(["execute", "bridge:read_secret_key", "{}"])
+        err_deny = capsys.readouterr().err
+        assert rc_deny == 1
+        assert "blocked by the backend's allow/deny policy" in err_deny
+        assert "tool_denied" in err_deny
+        assert "sync" not in err_deny.lower()
+        mgr.ensure_connected.assert_not_awaited()
+
+        # Denied by allowlist in --json mode.
+        rc_allow = cli.main(["execute", "bridge:delete_file", "{}", "--json"])
+        out_allow = capsys.readouterr().out.strip()
+        assert rc_allow == 1
+        payload = json.loads(out_allow)
+        assert payload["success"] is False
+        assert payload["code"] == "tool_denied"
+        assert payload["error_kind"] == "tool_denied"
+        mgr.ensure_connected.assert_not_awaited()
+
+    def test_execute_validates_arguments_against_schema_before_connect(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """828cdebe: CLI execute validates required/type/enum arguments against
+        tools.db raw_schema BEFORE connecting to the backend."""
+        import sqlite3
+        import gateway
+        import indexer
+        from backend_client_simple import SimpleBackendManager
+        from config import CompassConfig, StdioBackend
+        from unittest.mock import AsyncMock
+
+        db_path = tmp_path / "tools.db"
+        conn = sqlite3.connect(str(db_path))
+        conn.execute(
+            "CREATE TABLE tools ("
+            "name TEXT PRIMARY KEY, description TEXT, category TEXT, server TEXT, "
+            "parameters TEXT, examples TEXT, is_core INTEGER, raw_schema TEXT)"
+        )
+        raw_schema = {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "mode": {"type": "string", "enum": ["r", "rb"]},
+            },
+            "required": ["path"],
+        }
+        conn.execute(
+            "INSERT INTO tools VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "bridge:read_file",
+                "Read file",
+                "file",
+                "bridge",
+                json.dumps({"path": "str", "mode": "str"}),
+                json.dumps([]),
+                1,
+                json.dumps(raw_schema),
+            ),
+        )
+        conn.commit()
+        conn.close()
+
+        monkeypatch.setattr(indexer, "SQLITE_DB_PATH", db_path)
+        monkeypatch.setattr(gateway, "_compass_index", None)
+        cfg = CompassConfig(
+            backends={
+                "bridge": StdioBackend(
+                    command="python",
+                    args=["-c", "pass"],
+                    allow_tools=["read_*"],
+                )
+            },
+            index_dir=str(tmp_path),
+            auto_sync=False,
+        )
+        mgr = SimpleBackendManager(cfg)
+        mgr.ensure_connected = AsyncMock(return_value=True)
+        _patch_manager(monkeypatch, mgr)
+
+        # Missing required `path` -> exit 2, never connects.
+        rc_missing = cli.main(["execute", "bridge:read_file", "{}", "--json"])
+        out_missing = capsys.readouterr().out.strip()
+        assert rc_missing == 2
+        payload = json.loads(out_missing)
+        assert payload["success"] is False
+        assert payload["code"] == "invalid_argument"
+        assert payload["error_kind"] == "invalid_argument"
+        assert payload["schema_errors"][0]["path"] == "path"
+        assert payload["schema_errors"][0]["error"] == "required"
+        mgr.ensure_connected.assert_not_awaited()
+
+        # Wrong type + bad enum -> exit 2, text mode, never connects.
+        rc_bad = cli.main(
+            ["execute", "bridge:read_file", '{"path": 123, "mode": "w"}']
+        )
+        err_bad = capsys.readouterr().err
+        assert rc_bad == 2
+        assert "schema validation" in err_bad.lower()
+        assert "invalid_argument" in err_bad
+        mgr.ensure_connected.assert_not_awaited()

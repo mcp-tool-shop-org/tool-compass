@@ -26,6 +26,7 @@ Default config directories by platform:
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Literal, Union
 from pathlib import Path
+import fnmatch
 import json
 import logging
 import os
@@ -107,6 +108,43 @@ class ImportBackend:
 
 
 BackendConfig = StdioBackend | HttpBackend | ImportBackend
+
+
+def is_tool_denied_by_policy(backend: Any, bare_tool_name: str) -> bool:
+    """Return True iff ``bare_tool_name`` is blocked by the backend's allow/deny rules.
+
+    Semantics (shared across index-time filtering, manager execution/schema
+    lookups, gateway execute/describe, CLI execute, and UI execute):
+      - fnmatch on the BARE tool name (not the ``server:tool`` qualified name).
+      - deny wins: a match in ``deny_tools`` blocks regardless of ``allow_tools``.
+      - empty ``allow_tools`` = allow all (only ``deny_tools`` filters).
+      - non-empty ``allow_tools`` = allowlist: a tool not matching any allow glob
+        is denied.
+      - None backend or missing/non-list policy fields allow everything.
+    """
+    if backend is None:
+        return False
+
+    def _globs(attr: str) -> List[str]:
+        raw = getattr(backend, attr, None)
+        if not isinstance(raw, (list, tuple)):
+            return []
+        return [p for p in raw if isinstance(p, str)]
+
+    deny = _globs("deny_tools")
+    allow = _globs("allow_tools")
+
+    for pattern in deny:
+        if fnmatch.fnmatch(bare_tool_name, pattern):
+            return True
+
+    if not allow:
+        return False
+
+    for pattern in allow:
+        if fnmatch.fnmatch(bare_tool_name, pattern):
+            return False
+    return True
 
 
 class CompassConfigError(ValueError):

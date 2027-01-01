@@ -192,6 +192,84 @@ class TestSimpleBackendManager:
         assert "total_tools" in stats
 
 
+class TestSimpleBackendManagerPolicy:
+    """828cdebe: SimpleBackendManager enforces allow/deny policies on execute_tool and get_tool_schema."""
+
+    @pytest.fixture
+    def policy_manager(self):
+        cfg = CompassConfig(
+            backends={
+                "srv": StdioBackend(
+                    command="python",
+                    args=["-c", "pass"],
+                    allow_tools=["read_*", "list_*"],
+                    deny_tools=["read_secret*"],
+                )
+            },
+            auto_sync=False,
+        )
+        return SimpleBackendManager(cfg)
+
+    @pytest.mark.asyncio
+    async def test_execute_tool_blocks_denied_and_unlisted_before_connect(
+        self, policy_manager
+    ):
+        policy_manager.ensure_connected = AsyncMock(return_value=True)
+
+        # Explicitly denied (deny wins over allow).
+        denied = await policy_manager.execute_tool("srv:read_secret_key", {})
+        assert denied["success"] is False
+        assert denied["error_kind"] == "tool_denied"
+        assert denied["code"] == "tool_denied"
+        assert denied["retryable"] is False
+        policy_manager.ensure_connected.assert_not_awaited()
+
+        # Not in allowlist.
+        unlisted = await policy_manager.execute_tool("srv:delete_all", {})
+        assert unlisted["success"] is False
+        assert unlisted["error_kind"] == "tool_denied"
+        assert unlisted["code"] == "tool_denied"
+        policy_manager.ensure_connected.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_execute_tool_allows_matching_tool(self, policy_manager):
+        mock_conn = Mock()
+        mock_conn.is_connected = True
+        mock_conn.call_tool = AsyncMock(
+            return_value={"success": True, "result": "ok", "content": []}
+        )
+        policy_manager._backends["srv"] = mock_conn
+
+        result = await policy_manager.execute_tool("srv:read_file", {"path": "a.txt"})
+        assert result["success"] is True
+        assert result["result"] == "ok"
+        mock_conn.call_tool.assert_awaited_once_with("read_file", {"path": "a.txt"})
+
+    def test_get_tool_schema_hides_denied_and_unlisted_tools(self, policy_manager):
+        mock_conn = Mock()
+        mock_conn.is_connected = True
+        mock_conn.get_tools.return_value = [
+            ToolInfo("read_file", "srv:read_file", "Read", "srv", {"type": "object"}),
+            ToolInfo(
+                "read_secret_key",
+                "srv:read_secret_key",
+                "Secret",
+                "srv",
+                {"type": "object"},
+            ),
+            ToolInfo(
+                "delete_all", "srv:delete_all", "Delete", "srv", {"type": "object"}
+            ),
+        ]
+        policy_manager._backends["srv"] = mock_conn
+
+        allowed = policy_manager.get_tool_schema("srv:read_file")
+        assert allowed is not None
+        assert allowed["name"] == "read_file"
+        assert policy_manager.get_tool_schema("srv:read_secret_key") is None
+        assert policy_manager.get_tool_schema("srv:delete_all") is None
+
+
 # =============================================================================
 # run_async and SyncEmbedder Loop Safety Tests
 # =============================================================================
