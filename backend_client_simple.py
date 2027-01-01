@@ -44,7 +44,13 @@ from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from config import CompassConfig, StdioBackend, HttpBackend, load_config
+from config import (
+    CompassConfig,
+    StdioBackend,
+    HttpBackend,
+    is_tool_denied_by_policy,
+    load_config,
+)
 from _version import __version__
 
 # INT-01: the HTTP transport WRAPS the official MCP SDK's Streamable HTTP
@@ -194,6 +200,7 @@ OUTCOME_TRANSPORT_ERROR = "transport_error"
 OUTCOME_TIMEOUT = "timeout"
 OUTCOME_BACKEND_UNAVAILABLE = "backend_unavailable"
 OUTCOME_SHUTDOWN_CANCELLED = "shutdown_cancelled"
+OUTCOME_TOOL_DENIED = "tool_denied"
 _ALL_OUTCOMES = (
     OUTCOME_SUCCESS,
     OUTCOME_TOOL_ERROR,
@@ -202,6 +209,7 @@ _ALL_OUTCOMES = (
     OUTCOME_TIMEOUT,
     OUTCOME_BACKEND_UNAVAILABLE,
     OUTCOME_SHUTDOWN_CANCELLED,
+    OUTCOME_TOOL_DENIED,
 )
 
 Outcome = Literal[
@@ -212,6 +220,7 @@ Outcome = Literal[
     "timeout",
     "backend_unavailable",
     "shutdown_cancelled",
+    "tool_denied",
 ]
 
 
@@ -2959,8 +2968,18 @@ class SimpleBackendManager:
             return []
         return conn.get_tools()
 
+    def _policy_backend_for(self, server_name: Optional[str]) -> Any:
+        """Return configured backend for policy enforcement, or None if unavailable."""
+        if not server_name:
+            return None
+        cfg = getattr(self, "config", None)
+        backends = getattr(cfg, "backends", None)
+        if not isinstance(backends, dict):
+            return None
+        return backends.get(server_name)
+
     def get_tool_schema(self, qualified_name: str) -> Optional[Dict[str, Any]]:
-        """Get the full schema for a specific tool."""
+        """Get the full schema for a specific tool (respecting allow/deny policy)."""
         server_name = self._tool_index.get(qualified_name)
         if not server_name:
             if ":" in qualified_name:
@@ -2968,15 +2987,24 @@ class SimpleBackendManager:
             else:
                 return None
 
+        prefix = f"{server_name}:"
+        bare_name = (
+            qualified_name[len(prefix) :]
+            if qualified_name.startswith(prefix)
+            else qualified_name.split(":")[-1]
+        )
+        cfg_backend = self._policy_backend_for(server_name)
+        if is_tool_denied_by_policy(cfg_backend, bare_name):
+            return None
+
         conn = self._backends.get(server_name)
         if not conn:
             return None
 
         for tool in conn.get_tools():
-            if (
-                tool.qualified_name == qualified_name
-                or tool.name == qualified_name.split(":")[-1]
-            ):
+            if is_tool_denied_by_policy(cfg_backend, tool.name):
+                continue
+            if tool.qualified_name == qualified_name or tool.name == bare_name:
                 return tool.to_dict()
 
         return None
@@ -3037,6 +3065,24 @@ class SimpleBackendManager:
                     ),
                     retryable=False,
                 )
+
+        # Enforce allow/deny policy centrally before breaker or connect so every
+        # caller (gateway, CLI, UI, direct manager callers) fails closed.
+        if is_tool_denied_by_policy(self._policy_backend_for(server_name), tool_name):
+            logger.warning(
+                f"Tool denied by backend allow/deny policy: {qualified_name!r}"
+            )
+            envelope = make_error_envelope(
+                error_kind=OUTCOME_TOOL_DENIED,
+                error=(
+                    f"Tool {qualified_name!r} is blocked by the backend's "
+                    "allow/deny policy and was not proxied."
+                ),
+                backend=server_name,
+                retryable=False,
+            )
+            envelope["code"] = "tool_denied"
+            return envelope
 
         # F-51e46b4c: fail fast when the breaker is OPEN so we do not pay
         # CONNECTION_TIMEOUT × retries on every call.

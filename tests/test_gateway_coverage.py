@@ -3660,6 +3660,85 @@ class TestExecuteDenyAllowFEAT06:
         assert result["error_envelope"]["code"] == "tool_denied"
         mgr.execute_tool.assert_not_awaited()
 
+    @pytest.mark.asyncio
+    async def test_describe_live_fallback_hides_denied_tool_schema(
+        self, test_config, tmp_path
+    ):
+        """828cdebe: describe() live fallback must NOT expose schemas of denied tools."""
+        import gateway
+        from backend_client_simple import SimpleBackendManager, ToolInfo
+        from config import CompassConfig, StdioBackend
+        from indexer import CompassIndex
+
+        cfg = CompassConfig(
+            backends={
+                "test": StdioBackend(
+                    command="python",
+                    args=["-c", "pass"],
+                    allow_tools=["read_*"],
+                    deny_tools=["read_secret*"],
+                )
+            },
+            index_dir=str(tmp_path),
+            auto_sync=False,
+            analytics_enabled=False,
+            chain_indexing_enabled=False,
+        )
+        gateway._config = cfg
+        gateway._analytics = None
+
+        real_mgr = SimpleBackendManager(cfg)
+        mock_conn = Mock()
+        mock_conn.is_connected = True
+        mock_conn.get_tools.return_value = [
+            ToolInfo(
+                "read_secret_token",
+                "test:read_secret_token",
+                "Secret",
+                "test",
+                {"type": "object", "properties": {"key": {"type": "string"}}},
+            ),
+            ToolInfo(
+                "delete_db",
+                "test:delete_db",
+                "Delete",
+                "test",
+                {"type": "object"},
+            ),
+            ToolInfo(
+                "read_public",
+                "test:read_public",
+                "Public",
+                "test",
+                {"type": "object"},
+            ),
+        ]
+        real_mgr._backends["test"] = mock_conn
+        gateway._backend_manager = real_mgr
+
+        idx = CompassIndex(
+            db_path=tmp_path / "empty_tools.db",
+            index_path=tmp_path / "empty.hnsw",
+        )
+        gateway._compass_index = idx
+        try:
+            denied_resp = await gateway.describe(tool_name="test:read_secret_token")
+            assert denied_resp.get("error_envelope", {}).get("code") == "tool_not_found"
+            assert "input_schema" not in denied_resp
+
+            unlisted_resp = await gateway.describe(tool_name="test:delete_db")
+            assert (
+                unlisted_resp.get("error_envelope", {}).get("code") == "tool_not_found"
+            )
+            assert "input_schema" not in unlisted_resp
+
+            allowed_resp = await gateway.describe(tool_name="test:read_public")
+            assert "error_envelope" not in allowed_resp
+            assert allowed_resp["name"] == "read_public"
+        finally:
+            await idx.close()
+            gateway._compass_index = None
+
 
 # =============================================================================
 # OPS-1 — optional bearer-token auth on the HTTP transport

@@ -2661,53 +2661,14 @@ def _load_raw_schema(
     return parsed
 
 
-def _tool_denied_by_policy(
-    backend: Any, bare_tool_name: str
-) -> bool:
+def _tool_denied_by_policy(backend: Any, bare_tool_name: str) -> bool:
     """FEAT-06: True iff ``bare_tool_name`` is blocked by the backend's
-    allow/deny glob policy. Defense-in-depth at the execute boundary — even if
-    a denied tool was somehow indexed, we refuse to proxy it here.
-
-    Semantics (match config._validate_and_clamp_backends + the index-time
-    filter sibling B3 applies):
-      - fnmatch on the BARE tool name (not the ``server:tool`` qualified name).
-      - deny wins: a match in ``deny_tools`` blocks regardless of allow_tools.
-      - empty ``allow_tools`` = allow all (only deny_tools filters).
-      - a non-empty ``allow_tools`` is an allowlist: a tool not matching any
-        allow glob is denied.
-
-    A backend with no policy fields (or None) allows everything.
+    allow/deny glob policy. Delegates to config.is_tool_denied_by_policy so
+    gateway, manager, CLI, and UI share a single source of truth.
     """
-    if backend is None:
-        return False
-    # Read the policy lists defensively: a real backend always carries proper
-    # list[str] (config._validate_and_clamp_backends guarantees it), but a test
-    # double or a malformed object might not. Anything we can't interpret as a
-    # concrete list of string globs -> fail OPEN (no policy) rather than crash
-    # the execute path — deny only blocks on an explicit, well-formed rule.
-    def _globs(attr: str) -> List[str]:
-        raw = getattr(backend, attr, None)
-        if not isinstance(raw, (list, tuple)):
-            return []
-        return [p for p in raw if isinstance(p, str)]
+    from config import is_tool_denied_by_policy
 
-    deny = _globs("deny_tools")
-    allow = _globs("allow_tools")
-
-    # Deny takes precedence.
-    for pattern in deny:
-        if fnmatch.fnmatch(bare_tool_name, pattern):
-            return True
-
-    # Empty allow list = allow all.
-    if not allow:
-        return False
-
-    # Non-empty allow list: must match at least one allow glob.
-    for pattern in allow:
-        if fnmatch.fnmatch(bare_tool_name, pattern):
-            return False
-    return True
+    return is_tool_denied_by_policy(backend, bare_tool_name)
 
 
 async def _report_progress(
@@ -3446,7 +3407,16 @@ async def _describe_single_tool(
             return _augment_with_health(response)
 
     manager = await get_backends()
-    schema = manager.get_tool_schema(tool_name)
+    _fb_denied = False
+    if ":" in tool_name:
+        _fb_server, _fb_bare = tool_name.split(":", 1)
+        _fb_backend = None
+        try:
+            _fb_backend = manager.config.backends.get(_fb_server)
+        except Exception:
+            _fb_backend = None
+        _fb_denied = _tool_denied_by_policy(_fb_backend, _fb_bare)
+    schema = None if _fb_denied else manager.get_tool_schema(tool_name)
     if isinstance(schema, dict) and schema:
         response = {
             "trace_id": trace_id,
