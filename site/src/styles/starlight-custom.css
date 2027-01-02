@@ -17,7 +17,7 @@
   --sl-color-hairline: #71717a;
   --sl-color-hairline-shade: #27272a;
   --sl-color-gray-6: #18181b;
-  --sl-color-gray-5: #27272a;
+  --sl-color-gray-5: #71717a;
   --sl-color-gray-4: #71717a;
   --sl-color-gray-3: #a1a1aa;
   --sl-color-gray-2: #e4e4e7;
@@ -45,7 +45,7 @@
   --sl-color-hairline-shade: #71717a;
   --sl-color-gray-7: #fafafa;
   --sl-color-gray-6: #f4f4f5;
-  --sl-color-gray-5: #d4d4d8;
+  --sl-color-gray-5: #71717a;
   --sl-color-gray-4: #71717a;
   --sl-color-gray-3: #52525b;
   --sl-color-gray-2: #27272a;
@@ -74,13 +74,35 @@ site-search button[data-open-modal] > kbd {
   display: none !important;
 }
 
-/* SC 1.4.11: non-text control boundaries >= 3:1 in both themes */
+/* SC 1.4.11: non-text control boundaries >= 3:1 in both themes (05c70fca) */
 button[data-open-modal],
+starlight-menu-button button,
+mobile-starlight-toc summary,
+mobile-starlight-toc .toggle,
+#starlight__search .pagefind-ui__search-input,
+site-search input,
+starlight-theme-select select,
 .pagination-links a,
 .sl-markdown-content pre:not(:where(.not-content *)),
 .sl-markdown-content :is(th, td):not(:where(.not-content *)),
 .sl-markdown-content blockquote:not(:where(.not-content *)) {
   border-color: var(--sl-color-hairline);
+}
+
+/* WCAG 2.2 SC 2.5.8 / 2.4.11: position focused handbook skip link below fixed header (1d63aa68) */
+.sl-skip-link:focus,
+.sl-skip-link:focus-visible,
+a[href='#_top']:focus,
+a[href='#_top']:focus-visible {
+  position: fixed;
+  inset-block-start: calc(var(--sl-nav-height, 4rem) + 0.5rem);
+  inset-inline-start: 1rem;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1rem;
 }
 
 /* WCAG 2.2 SC 2.1.1 / 1.4.10: keyboard-focusable horizontal scroll for handbook tables */

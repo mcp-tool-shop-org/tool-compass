@@ -639,9 +639,11 @@ def search_tools(
 
         # Sibling selectable option + Run button inside visual card container so
         # no interactive control is ever nested inside role="option" or listbox.
+        # Omit overriding aria-label on role="option" so the accessible name
+        # derives from the visible card text (WCAG 2.2 SC 2.5.3 Label in Name).
         html_parts.append(f"""
         <div class="tc-result-card" id="search-result-card-{idx_i}" data-result-index="{idx_i}" style="border: 1px solid #3a3a52; border-radius: 8px; padding: 16px; margin: 12px 0; background: #22223e;">
-            <div class="tc-result-select" role="option" aria-selected="false" tabindex="{0 if idx_i == 0 else -1}" id="search-result-{idx_i}" data-result-index="{idx_i}" aria-label="{safe_name_short}, {conf_label} match {confidence_pct} percent" style="cursor: pointer; border-radius: 4px;">
+            <div class="tc-result-select" role="option" aria-selected="false" tabindex="{0 if idx_i == 0 else -1}" id="search-result-{idx_i}" data-result-index="{idx_i}" style="cursor: pointer; border-radius: 4px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
                     <span style="font-size: 1.05em; font-weight: 600; color: #4fc3f7; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, monospace;" title="{safe_name}">{safe_name_short}</span>
                     <span style="color: {confidence_color}; font-size: 0.95em;" title="{conf_label} match ({confidence_pct}%)"><span role="img" aria-label="{star_count} out of 5 stars">{stars}</span> {conf_label} ({confidence_pct}%)</span>

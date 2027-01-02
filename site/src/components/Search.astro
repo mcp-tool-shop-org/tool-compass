@@ -16,11 +16,31 @@ import DefaultSearch from '@astrojs/starlight/components/Search.astro';
 <script is:inline>
   (() => {
     const openBtn = document.querySelector('site-search button[data-open-modal]');
-    if (!openBtn) return;
-    const shortcut = openBtn.querySelector('kbd');
-    if (shortcut) {
-      shortcut.setAttribute('aria-hidden', 'true');
-      shortcut.remove();
+    if (openBtn) {
+      const shortcut = openBtn.querySelector('kbd');
+      if (shortcut) {
+        shortcut.setAttribute('aria-hidden', 'true');
+        shortcut.remove();
+      }
+    }
+
+    // WCAG 2.2 SC 3.3.2: mount a persistent visible <label> for the Pagefind search input (1468907c)
+    const searchRoot = document.querySelector('#starlight__search');
+    if (searchRoot) {
+      const ensureLabel = () => {
+        const inputEl = searchRoot.querySelector('.pagefind-ui__search-input');
+        if (inputEl && !searchRoot.querySelector('[data-st-search-label]')) {
+          if (!inputEl.id) inputEl.id = 'st-starlight-search-input';
+          const lbl = document.createElement('label');
+          lbl.setAttribute('data-st-search-label', '');
+          lbl.setAttribute('for', inputEl.id);
+          lbl.className = 'st-search-visible-label';
+          lbl.textContent = 'Search documentation';
+          inputEl.parentElement?.insertBefore(lbl, inputEl);
+        }
+      };
+      ensureLabel();
+      new MutationObserver(ensureLabel).observe(searchRoot, { childList: true, subtree: true });
     }
   })();
 </script>
@@ -28,5 +48,12 @@ import DefaultSearch from '@astrojs/starlight/components/Search.astro';
 <style is:global>
   site-search button[data-open-modal] > kbd {
     display: none !important;
+  }
+  .st-search-visible-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--sl-color-text);
+    margin-bottom: 0.375rem;
   }
 </style>
