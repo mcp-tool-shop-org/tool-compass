@@ -215,6 +215,8 @@ class TestComboboxListboxSemantics:
 
         for opt in options:
             assert opt["attrs"].get("aria-selected") == "false"
+            # [ed0276d6] Omit overriding aria-label so accessible name derives from visible card text (SC 2.5.3)
+            assert "aria-label" not in opt["attrs"]
             desc = dom.descendants(opt)
             assert not any(d["tag"] == "button" for d in desc)
             assert not any(

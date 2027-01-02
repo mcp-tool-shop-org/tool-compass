@@ -157,7 +157,11 @@ class TestStarlightThemeContrast:
             invert_ratio >= 4.5
         ), f"{selector} invert on bg-accent = {invert_ratio:.2f}:1 (< 4.5:1)"
 
-        for border_key in ("--sl-color-hairline", "--sl-color-hairline-light"):
+        for border_key in (
+            "--sl-color-hairline",
+            "--sl-color-hairline-light",
+            "--sl-color-gray-5",
+        ):
             assert border_key in tokens, f"Missing {border_key} in {selector}"
             for bg_key in ("--sl-color-bg", "--sl-color-bg-nav"):
                 ratio = _contrast_ratio(tokens[border_key], tokens[bg_key])
@@ -165,6 +169,15 @@ class TestStarlightThemeContrast:
                     f"{selector} {border_key} ({tokens[border_key]}) on {bg_key} ({tokens[bg_key]}) "
                     f"= {ratio:.2f}:1 (< 3.0:1)"
                 )
+        # Ensure inline code keeps >= 4.5:1 contrast when --sl-color-gray-5 is raised (05c70fca)
+        inline_ratio = _contrast_ratio(
+            tokens["--sl-color-text"], tokens["--sl-color-bg-inline-code"]
+        )
+        assert inline_ratio >= 4.5, f"{selector} inline code = {inline_ratio:.2f}:1"
+        assert "mobile-starlight-toc summary" in css
+        assert ".pagefind-ui__search-input" in css
+        assert ".sl-skip-link:focus" in css
+        assert "var(--sl-nav-height" in css
 
         if selector == ":root[data-theme='light']":
             a_code_ratio = _contrast_ratio(
@@ -198,6 +211,8 @@ class TestStarlightAndLandingWiring:
         assert "@astrojs/starlight/components/Search.astro" in search
         assert "shortcut.remove()" in search
         assert "display: none !important;" in search
+        assert "data-st-search-label" in search
+        assert "Search documentation" in search
 
     def test_markdown_content_wraps_tables(self) -> None:
         md = (SITE_DIR / "src" / "components" / "MarkdownContent.astro").read_text(
