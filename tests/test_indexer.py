@@ -345,9 +345,9 @@ class TestBuildIndexAtomicRollbackWithCacheMiss:
         cache_size = index.db.execute(
             "SELECT COUNT(*) AS c FROM embedding_cache"
         ).fetchone()["c"]
-        assert cache_size == len(sample_tools), (
-            "deferred cache puts must be flushed after a successful rebuild"
-        )
+        assert cache_size == len(
+            sample_tools
+        ), "deferred cache puts must be flushed after a successful rebuild"
 
         # Second identical build should be all cache HITS (proves the flushed
         # entries are readable and keyed correctly).
@@ -906,12 +906,8 @@ class TestInitEmptyAndStateDir:
 
         await index.build_index(tools)
 
-        assert put_calls == 0, (
-            "cold build_index must not commit embeddings one tool at a time"
-        )
-        assert batch_calls == 1, (
-            "cold build_index must persist all cache misses in one batch"
-        )
+        assert put_calls == 0, "cold build_index must not commit per tool"
+        assert batch_calls == 1, "cold build_index must batch cache misses"
 
         journal = index.db.execute("PRAGMA journal_mode").fetchone()[0].lower()
         assert journal == "wal", f"expected WAL journal_mode, got {journal!r}"
