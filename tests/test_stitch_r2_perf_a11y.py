@@ -1015,3 +1015,220 @@ class TestWaveAHA11y:
         assert "collapseSearchResults(input);" in enhance_body
         assert "expandSearchResults(input);" in enhance_body
         assert "if (input) input.focus();" in wire_body
+
+
+class TestWaveGG34SearchAndDiscoveryPerf:
+    """[d6e97090][d3aa2b53][c951b22c] Single query embed, cached server meta,
+    and concurrent resource/prompt backend discovery."""
+
+    @pytest.mark.asyncio
+    async def test_compass_embeds_query_once_across_tool_and_chain_search(
+        self, tmp_path: Path
+    ):
+        """d6e97090: compass() reuses the tool-search query vector for chains."""
+        import gateway
+        from chain_indexer import ChainIndexer
+        from indexer import CompassIndex
+        from tool_manifest import ToolDefinition
+
+        embed_calls = 0
+        shared_embedder = MagicMock()
+        shared_embedder.embedding_dim = 8
+        shared_embedder.provider_name = "mock"
+        shared_embedder.base_url = ""
+        shared_embedder.model = "mock-embed"
+
+        vec = np.ones(8, dtype=np.float32)
+        vec /= np.linalg.norm(vec)
+
+        async def _embed_query(_q: str) -> np.ndarray:
+            nonlocal embed_calls
+            embed_calls += 1
+            return vec.copy()
+
+        shared_embedder.embed_query = _embed_query
+        shared_embedder.embed = AsyncMock(return_value=vec.copy())
+        shared_embedder.embed_batch = AsyncMock(
+            side_effect=lambda texts: np.stack([vec.copy() for _ in texts])
+        )
+        shared_embedder.close = AsyncMock()
+
+        idx = CompassIndex(
+            index_path=tmp_path / "compass.hnsw",
+            db_path=tmp_path / "compass.db",
+            embedder=shared_embedder,
+            vector_backend="numpy",
+        )
+        await idx.build_index(
+            [
+                ToolDefinition(
+                    name="srv:read_file",
+                    description="Read file contents",
+                    category="file",
+                    server="srv",
+                    parameters={"path": "str"},
+                    examples=[],
+                    is_core=False,
+                )
+            ]
+        )
+
+        analytics = CompassAnalytics(db_path=tmp_path / "analytics.db")
+        analytics._get_db()
+        ci = ChainIndexer(
+            embedder=shared_embedder,
+            analytics=analytics,
+            vector_backend="numpy",
+            index_path=tmp_path / "chains.hnsw",
+            analytics_db_path=tmp_path / "analytics.db",
+        )
+        await ci.add_chain(
+            name="read_chain",
+            tools=["srv:read_file"],
+            description="Read file workflow",
+        )
+        await ci.build_chain_index()
+
+        fake_cfg = MagicMock(
+            hybrid_search=False,
+            chain_indexing_enabled=True,
+            progressive_disclosure=True,
+            backends={},
+        )
+        with (
+            patch.object(gateway, "get_config", return_value=fake_cfg),
+            patch.object(gateway, "maybe_startup_sync", new=AsyncMock()),
+            patch.object(gateway, "get_index", new=AsyncMock(return_value=idx)),
+            patch.object(
+                gateway,
+                "get_chain_indexer_instance",
+                new=AsyncMock(return_value=ci),
+            ),
+        ):
+            res = await gateway.compass(
+                "read file contents", top_k=3, min_confidence=0.1
+            )
+
+        assert embed_calls == 1, "compass() must embed intent once, not twice"
+        assert len(res["matches"]) == 1
+        assert len(res["chains"]) == 1
+        await idx.close()
+        ci.close()
+        analytics.close()
+
+    def test_lexical_fallback_caches_server_metadata_once_per_server(
+        self, tmp_path: Path
+    ):
+        """d3aa2b53: server metadata is tokenized once per server, not per tool."""
+        import gateway
+        from indexer import CompassIndex
+
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            "CREATE TABLE tools ("
+            "name TEXT, description TEXT, category TEXT, "
+            "server TEXT, parameters TEXT, examples TEXT, raw_schema TEXT)"
+        )
+        for s_idx in range(3):
+            for t_idx in range(20):
+                conn.execute(
+                    "INSERT INTO tools VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        f"srv{s_idx}:action_{t_idx}",
+                        f"Perform quantum task {t_idx}",
+                        "analysis",
+                        f"srv{s_idx}",
+                        "{}",
+                        "[]",
+                        "{}",
+                    ),
+                )
+        conn.commit()
+        fake_idx = MagicMock(spec=CompassIndex)
+        fake_idx.db = conn
+        fake_idx._db_write_lock = threading.RLock()
+        fake_idx._cache_generation = 0
+        fake_idx._catalog_cache_key = None
+        fake_idx._catalog_cache = None
+
+        fake_cfg = SimpleNamespace(
+            backends={
+                f"srv{i}": SimpleNamespace(
+                    description=f"Server {i} quantum audio tools",
+                    keywords=["quantum", "audio"],
+                    category="analysis",
+                )
+                for i in range(3)
+            }
+        )
+        meta_calls = 0
+        orig_meta = gateway._backend_meta_for_server
+
+        def _counting_meta(cfg, srv_name):
+            nonlocal meta_calls
+            meta_calls += 1
+            return orig_meta(cfg, srv_name)
+
+        try:
+            with (
+                patch.object(gateway, "_config", fake_cfg),
+                patch.object(
+                    gateway, "_backend_meta_for_server", side_effect=_counting_meta
+                ),
+            ):
+                hits = gateway._lexical_search_fallback(
+                    fake_idx, "quantum task", top_k=5, category=None, server=None
+                )
+        finally:
+            conn.close()
+
+        assert len(hits) == 5
+        # 3 servers in pre-check + 3 unique servers in scoring loop = 6 (not 63)
+        assert meta_calls <= 6
+
+    @pytest.mark.asyncio
+    async def test_list_resources_and_prompts_query_backends_concurrently(self):
+        """c951b22c: discovery across backends runs concurrently via gather."""
+        from backend_client_simple import SimpleBackendManager
+
+        cfg = SimpleNamespace(backends={f"srv{i}": SimpleNamespace() for i in range(4)})
+        mgr = SimpleBackendManager(cfg)
+
+        class _SlowConn:
+            def __init__(self, name: str, fail: bool = False):
+                self._name = name
+                self._fail = fail
+
+            async def list_resources(self):
+                await asyncio.sleep(0.08)
+                if self._fail:
+                    raise RuntimeError("boom")
+                return [{"uri": f"file:///{self._name}.txt"}]
+
+            async def list_prompts(self):
+                await asyncio.sleep(0.08)
+                if self._fail:
+                    raise RuntimeError("boom")
+                return [{"name": f"prompt_{self._name}"}]
+
+        conns = {f"srv{i}": _SlowConn(f"srv{i}", fail=(i == 2)) for i in range(4)}
+
+        async def _ensure_named(name: str):
+            return conns.get(name)
+
+        mgr._ensure_named = _ensure_named
+
+        t0 = time.perf_counter()
+        res = await mgr.list_resources()
+        t_res = time.perf_counter() - t0
+        assert t_res < 0.24
+        assert [r["server"] for r in res["resources"]] == ["srv0", "srv1", "srv3"]
+        assert "srv2" in res["errors"]
+
+        t1 = time.perf_counter()
+        prm = await mgr.list_prompts()
+        t_prm = time.perf_counter() - t1
+        assert t_prm < 0.24
+        assert [p["server"] for p in prm["prompts"]] == ["srv0", "srv1", "srv3"]
+        assert "srv2" in prm["errors"]

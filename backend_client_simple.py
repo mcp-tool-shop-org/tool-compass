@@ -3508,22 +3508,32 @@ class SimpleBackendManager:
         return self._backends.get(server_name)
 
     async def list_resources(self, server_name: Optional[str] = None) -> Dict[str, Any]:
-        """Live-backend resources/list, qualified as server:uri (F-e126a298)."""
-        names = [server_name] if server_name else list(self.config.backends.keys())
+        """Live-backend resources/list, qualified as server:uri (F-e126a298).
+
+        c951b22c: queries backends concurrently via asyncio.gather while
+        preserving deterministic backend ordering in the merged result.
+        """
+        names = [
+            n
+            for n in (
+                [server_name] if server_name else list(self.config.backends.keys())
+            )
+            if n is not None
+        ]
         resources: List[Dict[str, Any]] = []
         errors: Dict[str, str] = {}
-        for name in names:
-            if name is None:
-                continue
+
+        async def _fetch_backend(
+            name: str,
+        ) -> tuple[str, List[Dict[str, Any]], Optional[str]]:
             conn = await self._ensure_named(name)
             if conn is None:
-                errors[name] = "not connected"
-                continue
+                return name, [], "not connected"
             try:
                 items = await conn.list_resources()
             except Exception as e:
-                errors[name] = str(e)
-                continue
+                return name, [], str(e)
+            entries: List[Dict[str, Any]] = []
             for item in items:
                 uri = (
                     item.get("uri")
@@ -3534,7 +3544,15 @@ class SimpleBackendManager:
                 entry = dict(item) if isinstance(item, dict) else {"uri": str(uri)}
                 entry["server"] = name
                 entry["qualified"] = qualified
-                resources.append(entry)
+                entries.append(entry)
+            return name, entries, None
+
+        per_backend = await asyncio.gather(*(_fetch_backend(n) for n in names))
+        for name, entries, err in per_backend:
+            if err is not None:
+                errors[name] = err
+            else:
+                resources.extend(entries)
         return {"resources": resources, "errors": errors, "total": len(resources)}
 
     async def read_resource(self, qualified_uri: str) -> Dict[str, Any]:
@@ -3569,22 +3587,32 @@ class SimpleBackendManager:
         return result
 
     async def list_prompts(self, server_name: Optional[str] = None) -> Dict[str, Any]:
-        """Live-backend prompts/list, qualified as server:name (F-e126a298)."""
-        names = [server_name] if server_name else list(self.config.backends.keys())
+        """Live-backend prompts/list, qualified as server:name (F-e126a298).
+
+        c951b22c: queries backends concurrently via asyncio.gather while
+        preserving deterministic backend ordering in the merged result.
+        """
+        names = [
+            n
+            for n in (
+                [server_name] if server_name else list(self.config.backends.keys())
+            )
+            if n is not None
+        ]
         prompts: List[Dict[str, Any]] = []
         errors: Dict[str, str] = {}
-        for name in names:
-            if name is None:
-                continue
+
+        async def _fetch_backend(
+            name: str,
+        ) -> tuple[str, List[Dict[str, Any]], Optional[str]]:
             conn = await self._ensure_named(name)
             if conn is None:
-                errors[name] = "not connected"
-                continue
+                return name, [], "not connected"
             try:
                 items = await conn.list_prompts()
             except Exception as e:
-                errors[name] = str(e)
-                continue
+                return name, [], str(e)
+            entries: List[Dict[str, Any]] = []
             for item in items:
                 pname = (
                     item.get("name")
@@ -3595,7 +3623,15 @@ class SimpleBackendManager:
                 entry = dict(item) if isinstance(item, dict) else {"name": str(pname)}
                 entry["server"] = name
                 entry["qualified"] = qualified
-                prompts.append(entry)
+                entries.append(entry)
+            return name, entries, None
+
+        per_backend = await asyncio.gather(*(_fetch_backend(n) for n in names))
+        for name, entries, err in per_backend:
+            if err is not None:
+                errors[name] = err
+            else:
+                prompts.extend(entries)
         return {"prompts": prompts, "errors": errors, "total": len(prompts)}
 
     async def get_prompt(
