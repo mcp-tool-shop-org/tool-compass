@@ -2451,15 +2451,48 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
         if (!wrapper) return;
         const input = wrapper.querySelector('input, textarea');
         if (!input) return;
-        const hasList = !!document.getElementById('search-results-list');
-        if (hasList) {
+        const list = document.getElementById('search-results-list');
+        const cards = document.getElementById('search-result-cards');
+        if (list) {
+            const dismissed = list.dataset.tcDismissed === '1';
+            list.hidden = dismissed;
+            if (cards) cards.hidden = dismissed;
             input.setAttribute('aria-controls', 'search-results-list');
-            input.setAttribute('aria-expanded', 'true');
+            input.setAttribute('aria-expanded', dismissed ? 'false' : 'true');
+            if (dismissed) input.removeAttribute('aria-activedescendant');
         } else {
             input.removeAttribute('aria-controls');
             input.removeAttribute('aria-activedescendant');
             input.setAttribute('aria-expanded', 'false');
         }
+    }
+
+    function collapseSearchResults(input) {
+        const list = document.getElementById('search-results-list');
+        const cards = document.getElementById('search-result-cards');
+        if (list) {
+            list.dataset.tcDismissed = '1';
+            list.hidden = true;
+        }
+        if (cards) cards.hidden = true;
+        if (input) {
+            input.removeAttribute('aria-activedescendant');
+            input.setAttribute('aria-expanded', 'false');
+        }
+    }
+
+    function expandSearchResults(input) {
+        const list = document.getElementById('search-results-list');
+        const cards = document.getElementById('search-result-cards');
+        if (!list) return false;
+        delete list.dataset.tcDismissed;
+        list.hidden = false;
+        if (cards) cards.hidden = false;
+        if (input) {
+            input.setAttribute('aria-controls', 'search-results-list');
+            input.setAttribute('aria-expanded', 'true');
+        }
+        return true;
     }
 
     function _getSearchResultOptions() {
@@ -2526,11 +2559,8 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
                 } else if (e.key === 'Escape') {
                     e.preventDefault();
                     const input = document.querySelector('#tc-search-input input, #tc-search-input textarea');
-                    if (input) {
-                        input.removeAttribute('aria-activedescendant');
-                        input.setAttribute('aria-expanded', 'false');
-                        input.focus();
-                    }
+                    if (input) input.focus();
+                    collapseSearchResults(input);
                 }
             });
         });
@@ -2556,11 +2586,11 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
                 const items = _getSearchResultOptions();
                 if (!items.length) return;
                 e.preventDefault();
+                expandSearchResults(input);
                 const targetIdx = e.key === 'ArrowDown' ? 0 : items.length - 1;
                 _setActiveResultOption(items, targetIdx, true);
             } else if (e.key === 'Escape') {
-                input.removeAttribute('aria-activedescendant');
-                input.setAttribute('aria-expanded', 'false');
+                collapseSearchResults(input);
             }
         });
     }
