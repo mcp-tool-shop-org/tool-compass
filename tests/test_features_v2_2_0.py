@@ -107,12 +107,14 @@ async def test_per_backend_reader_multiplexes_concurrent_calls():
         await response_queue.put(
             json.dumps(
                 {"jsonrpc": "2.0", "id": 2, "result": {"content": [{"text": "B"}]}}
-            ).encode() + b"\n"
+            ).encode()
+            + b"\n"
         )
         await response_queue.put(
             json.dumps(
                 {"jsonrpc": "2.0", "id": 1, "result": {"content": [{"text": "A"}]}}
-            ).encode() + b"\n"
+            ).encode()
+            + b"\n"
         )
 
         try:
@@ -141,9 +143,9 @@ async def test_per_backend_reader_multiplexes_concurrent_calls():
     )
 
     # Both must complete, neither raised.
-    assert all(not isinstance(r, BaseException) for r in results), (
-        f"One call raised: {results}"
-    )
+    assert all(
+        not isinstance(r, BaseException) for r in results
+    ), f"One call raised: {results}"
     # Both must report success with the right payload.
     successes = [r for r in results if isinstance(r, dict) and r.get("success")]
     assert len(successes) == 2, f"Expected both to succeed, got: {results}"
@@ -199,9 +201,9 @@ def test_ready_returns_503_when_ollama_down():
     try:
         client = TestClient(app)
         resp = client.get("/ready")
-        assert resp.status_code == 503, (
-            f"Expected 503 when ollama down, got {resp.status_code}: {resp.text}"
-        )
+        assert (
+            resp.status_code == 503
+        ), f"Expected 503 when ollama down, got {resp.status_code}: {resp.text}"
         body = resp.json()
         # The body must identify which dependency is failing.
         flat = json.dumps(body).lower()
@@ -230,21 +232,23 @@ def test_metrics_endpoint_renders_prometheus_format():
     assert resp.status_code == 200, f"/metrics returned {resp.status_code}"
 
     ctype = resp.headers.get("content-type", "")
-    assert ctype.startswith("application/openmetrics-text"), (
-        f"Expected OpenMetrics exposition content-type, got {ctype!r}"
-    )
+    assert ctype.startswith(
+        "application/openmetrics-text"
+    ), f"Expected OpenMetrics exposition content-type, got {ctype!r}"
     # OpenMetrics version string — tolerate charset ordering.
-    assert "version=1.0.0" in ctype, f"Missing OpenMetrics version in content-type: {ctype!r}"
+    assert (
+        "version=1.0.0" in ctype
+    ), f"Missing OpenMetrics version in content-type: {ctype!r}"
     assert "charset=utf-8" in ctype, f"Missing charset in content-type: {ctype!r}"
 
     body = resp.text
-    assert "tool_compass_search_total" in body, (
-        f"Expected tool_compass_search_total metric, body was:\n{body[:500]}"
-    )
+    assert (
+        "tool_compass_search_total" in body
+    ), f"Expected tool_compass_search_total metric, body was:\n{body[:500]}"
     # OpenMetrics 1.0.0 requires the body to terminate with `# EOF` (BE-B-015).
-    assert body.rstrip().endswith("# EOF"), (
-        "OpenMetrics body must end with the # EOF terminator"
-    )
+    assert body.rstrip().endswith(
+        "# EOF"
+    ), "OpenMetrics body must end with the # EOF terminator"
 
 
 def test_metrics_includes_embed_latency_p95():
@@ -273,9 +277,9 @@ def test_metrics_includes_embed_latency_p95():
 
     # Find the metric line and confirm the last token is a real number.
     metric_lines = [
-        ln for ln in body.splitlines()
-        if ln.startswith("tool_compass_embed_latency_p95_ms")
-        and not ln.startswith("#")
+        ln
+        for ln in body.splitlines()
+        if ln.startswith("tool_compass_embed_latency_p95_ms") and not ln.startswith("#")
     ]
     assert metric_lines, "Metric registered but no sample line emitted"
     # Prom format: "name{labels} value" or "name value"
@@ -300,18 +304,15 @@ def test_build_http_app_is_module_level_and_registers_ops_routes():
     import gateway
 
     builder = getattr(gateway, "build_http_app", None)
-    assert builder is not None and callable(builder), (
-        "build_http_app() must be exposed at module scope (GW-FT-003)."
-    )
+    assert builder is not None and callable(
+        builder
+    ), "build_http_app() must be exposed at module scope (GW-FT-003)."
 
     # Calling the factory must register the three ops routes onto FastMCP's
     # custom route list. Idempotent: a second call must not duplicate them.
     builder()
     builder()
-    paths = [
-        getattr(r, "path", None)
-        for r in gateway.mcp._custom_starlette_routes
-    ]
+    paths = [getattr(r, "path", None) for r in gateway.mcp._custom_starlette_routes]
     for required in ("/health", "/ready", "/metrics"):
         assert paths.count(required) == 1, (
             f"build_http_app() must register exactly one {required} route; "
@@ -340,7 +341,9 @@ async def test_embedding_cache_hit_skips_ollama(
     try:
         subset = sample_tools[:3]
         await index1.build_index(subset)
-        first_embed_calls = mock_embedder.embed_batch.call_count + mock_embedder.embed.call_count
+        first_embed_calls = (
+            mock_embedder.embed_batch.call_count + mock_embedder.embed.call_count
+        )
     finally:
         await index1.close()
 
@@ -356,17 +359,17 @@ async def test_embedding_cache_hit_skips_ollama(
     finally:
         await index2.close()
 
-    assert stats["hits"] >= 3, (
-        f"Expected >=3 cache hits after warm rebuild, got stats={stats}"
-    )
+    assert (
+        stats["hits"] >= 3
+    ), f"Expected >=3 cache hits after warm rebuild, got stats={stats}"
     second_embed_calls = (
         mock_embedder.embed_batch.call_count + mock_embedder.embed.call_count
     )
     # Warm run may still call embedder once with an empty miss batch, but it
     # must NOT re-embed all 3 tools again → total calls < 2 * first_embed_calls.
-    assert second_embed_calls < first_embed_calls * 2, (
-        f"Cache did not reduce embed calls: first={first_embed_calls}, total={second_embed_calls}"
-    )
+    assert (
+        second_embed_calls < first_embed_calls * 2
+    ), f"Cache did not reduce embed calls: first={first_embed_calls}, total={second_embed_calls}"
 
 
 @pytest.mark.asyncio
@@ -410,9 +413,9 @@ async def test_embedding_cache_miss_on_changed_text(
         await index.close()
 
     # v2 has different embedding text → must register at least one additional miss.
-    assert stats_after_second["misses"] > misses_before, (
-        f"Changed text should miss cache: {stats_after_first} -> {stats_after_second}"
-    )
+    assert (
+        stats_after_second["misses"] > misses_before
+    ), f"Changed text should miss cache: {stats_after_first} -> {stats_after_second}"
 
 
 @pytest.mark.asyncio
@@ -426,9 +429,7 @@ async def test_diffing_sync_removes_disappearing_tools(
 
     index_path = temp_db_dir / "diff.hnsw"
     db_path = temp_db_dir / "diff.db"
-    index = CompassIndex(
-        index_path=index_path, db_path=db_path, embedder=mock_embedder
-    )
+    index = CompassIndex(index_path=index_path, db_path=db_path, embedder=mock_embedder)
 
     # Seed the index with 3 tools so the diffing logic sees "old_names".
     from tool_manifest import ToolDefinition
@@ -489,9 +490,9 @@ async def test_diffing_sync_removes_disappearing_tools(
             mgr.close()
 
     try:
-        assert "test_backend:tool_2" in removed_names, (
-            f"Expected tool_2 to be removed, got removed={removed_names}"
-        )
+        assert (
+            "test_backend:tool_2" in removed_names
+        ), f"Expected tool_2 to be removed, got removed={removed_names}"
         # Sanity: the two surviving tools must NOT have been removed.
         assert "test_backend:tool_0" not in removed_names
         assert "test_backend:tool_1" not in removed_names
@@ -518,6 +519,7 @@ def _require_cli():
     if not cli_path.exists():
         pytest.skip("cli.py not yet created (MCC-FT-001)")
     import cli  # noqa: F401 — import error here is a real failure, never a skip
+
     return sys.modules["cli"]
 
 
@@ -556,7 +558,9 @@ def test_cli_doctor_returns_json(capsys):
                     break
                 except json.JSONDecodeError:
                     continue
-    assert payload is not None, f"doctor did not emit JSON: out={captured.out!r} err={captured.err!r}"
+    assert (
+        payload is not None
+    ), f"doctor did not emit JSON: out={captured.out!r} err={captured.err!r}"
     assert "version" in payload, f"doctor JSON missing 'version': {payload}"
     assert "config_path" in payload, f"doctor JSON missing 'config_path': {payload}"
     assert rc == 0, f"doctor returned non-zero: {rc}"
@@ -600,6 +604,7 @@ def test_cli_search_returns_results(capsys, monkeypatch):
             async def idx_search(self, query, **kw):
                 # Return objects that expose .tool.name, .score, .rank
                 from types import SimpleNamespace
+
                 return [
                     SimpleNamespace(
                         tool=SimpleNamespace(
@@ -623,6 +628,7 @@ def test_cli_search_returns_results(capsys, monkeypatch):
     class _FakeIndex:
         async def search(self, query, top_k=5):
             from types import SimpleNamespace
+
             return [
                 SimpleNamespace(
                     tool=SimpleNamespace(
@@ -671,9 +677,10 @@ def test_cli_describe_unknown_tool_exits_nonzero():
         rc = cli.main(["describe", "definitely_not_a_real_tool_xyz"])
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 1
-    assert rc not in (0, None), (
-        f"describe on unknown tool must non-zero exit, got {rc!r}"
-    )
+    assert rc not in (
+        0,
+        None,
+    ), f"describe on unknown tool must non-zero exit, got {rc!r}"
 
 
 def test_cli_no_args_falls_through_to_gateway(monkeypatch):
@@ -706,9 +713,9 @@ def test_cli_no_args_falls_through_to_gateway(monkeypatch):
     except SystemExit:
         pass
 
-    assert called["n"] >= 1, (
-        "cli.main([]) did not delegate to gateway.main — serve fall-through missing"
-    )
+    assert (
+        called["n"] >= 1
+    ), "cli.main([]) did not delegate to gateway.main — serve fall-through missing"
 
 
 # =============================================================================
@@ -754,9 +761,9 @@ def test_deprecated_aliases_resolves_to_canonical():
         tm._rebuild_alias_map()
     try:
         resolved = tm.get_canonical_name("svc:old_name")
-        assert resolved == "svc:new_shiny", (
-            f"Alias did not resolve to canonical: got {resolved!r}"
-        )
+        assert (
+            resolved == "svc:new_shiny"
+        ), f"Alias did not resolve to canonical: got {resolved!r}"
         # Non-deprecated name passes through unchanged.
         assert tm.get_canonical_name("svc:new_shiny") == "svc:new_shiny"
         # is_deprecated flag reflects the alias status.
@@ -854,9 +861,7 @@ def test_pyproject_has_coverage_threshold():
     text = pyproject.read_text(encoding="utf-8")
 
     has_addopts_gate = "--cov-fail-under" in text
-    has_coverage_report = (
-        "[tool.coverage.report]" in text and "fail_under" in text
-    )
+    has_coverage_report = "[tool.coverage.report]" in text and "fail_under" in text
     if not (has_addopts_gate or has_coverage_report):
         pytest.skip(
             "Coverage threshold not yet configured in pyproject.toml "
@@ -1078,15 +1083,15 @@ def test_cli_ui_subcommand_dispatches(monkeypatch, capsys):
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 1
     assert rc == 0, f"ui subcommand should exit 0, got {rc}"
-    assert any("--port" in a for a in captured_argv), (
-        f"ui main did not see --port in argv: {captured_argv}"
-    )
-    assert any(a == "7777" for a in captured_argv), (
-        f"ui main missing --port value 7777: {captured_argv}"
-    )
-    assert "0.0.0.0" in captured_argv, (
-        f"ui main missing --host value 0.0.0.0: {captured_argv}"
-    )
+    assert any(
+        "--port" in a for a in captured_argv
+    ), f"ui main did not see --port in argv: {captured_argv}"
+    assert any(
+        a == "7777" for a in captured_argv
+    ), f"ui main missing --port value 7777: {captured_argv}"
+    assert (
+        "0.0.0.0" in captured_argv
+    ), f"ui main missing --host value 0.0.0.0: {captured_argv}"
 
 
 def test_cli_ui_auth_propagates_to_gradio_auth_env(monkeypatch):
@@ -1107,6 +1112,7 @@ def test_cli_ui_auth_propagates_to_gradio_auth_env(monkeypatch):
         rc = e.code if isinstance(e.code, int) else 1
     assert rc == 0
     import os as _os
+
     assert _os.environ.get("GRADIO_AUTH") == "alice:secret", (
         f"--auth flag did not propagate to GRADIO_AUTH env: "
         f"{_os.environ.get('GRADIO_AUTH')!r}"
@@ -1123,6 +1129,7 @@ def test_cli_serve_http_with_value_exports_port(monkeypatch):
     def fake_gateway_main():
         # Capture the resolved env at the moment the gateway would have started.
         import os as _os
+
         seen_port["value"] = _os.environ.get("PORT")
         return 0
 
@@ -1136,9 +1143,9 @@ def test_cli_serve_http_with_value_exports_port(monkeypatch):
     except SystemExit:
         pass
 
-    assert seen_port.get("value") == "9090", (
-        f"serve --http 9090 did not export PORT=9090; saw {seen_port.get('value')!r}"
-    )
+    assert (
+        seen_port.get("value") == "9090"
+    ), f"serve --http 9090 did not export PORT=9090; saw {seen_port.get('value')!r}"
 
 
 def test_cli_serve_http_no_value_falls_back_to_port_env(monkeypatch):
@@ -1150,6 +1157,7 @@ def test_cli_serve_http_no_value_falls_back_to_port_env(monkeypatch):
 
     def fake_gateway_main():
         import os as _os
+
         seen_port["value"] = _os.environ.get("PORT")
         return 0
 
@@ -1163,9 +1171,9 @@ def test_cli_serve_http_no_value_falls_back_to_port_env(monkeypatch):
     except SystemExit:
         pass
 
-    assert seen_port.get("value") == "8765", (
-        f"--http with PORT env preset should preserve it; saw {seen_port.get('value')!r}"
-    )
+    assert (
+        seen_port.get("value") == "8765"
+    ), f"--http with PORT env preset should preserve it; saw {seen_port.get('value')!r}"
 
 
 def test_gateway_banner_reads_version_from__version_module(monkeypatch, capsys):
@@ -1189,9 +1197,10 @@ def test_gateway_banner_reads_version_from__version_module(monkeypatch, capsys):
     # Either an f-string interpolation OR a format-call must reference
     # __version__ on the banner line.
     import re
+
     banner_pattern = re.compile(
         r"Starting Tool Compass Gateway v\{?(__version__|[^}]*version[^}]*)\}?"
     )
-    assert banner_pattern.search(text), (
-        "Gateway banner does not interpolate __version__ — Wave-11 fix missing"
-    )
+    assert banner_pattern.search(
+        text
+    ), "Gateway banner does not interpolate __version__ — Wave-11 fix missing"

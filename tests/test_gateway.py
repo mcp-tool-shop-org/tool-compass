@@ -643,12 +643,14 @@ class TestCompassAuditTool:
         gateway._config = test_config_with_backends
         gateway._analytics = test_analytics
         gateway._backend_manager = Mock()
-        gateway._backend_manager.get_stats = Mock(return_value={
-            "configured_backends": [],
-            "connected_backends": [],
-            "total_tools": 0,
-            "tools_by_backend": {}
-        })
+        gateway._backend_manager.get_stats = Mock(
+            return_value={
+                "configured_backends": [],
+                "connected_backends": [],
+                "total_tools": 0,
+                "tools_by_backend": {},
+            }
+        )
         # Mock chain indexer to avoid DB path issues in CI
         mock_chain_indexer = Mock()
         mock_chain_indexer._chain_cache = {}
@@ -665,8 +667,12 @@ class TestCompassAuditTool:
 
         # Patch get_analytics_instance and get_chain_indexer_instance to avoid
         # issues with singletons creating new instances with default paths
-        with patch.object(gateway, "get_analytics_instance", AsyncMock(return_value=test_analytics)):
-            with patch.object(gateway, "get_chain_indexer_instance", AsyncMock(return_value=None)):
+        with patch.object(
+            gateway, "get_analytics_instance", AsyncMock(return_value=test_analytics)
+        ):
+            with patch.object(
+                gateway, "get_chain_indexer_instance", AsyncMock(return_value=None)
+            ):
                 result = await compass_audit(timeframe="1h")
 
         assert "hot_cache" in result
@@ -1360,7 +1366,9 @@ class TestStartupSyncEdgeCases:
 
         gateway._config = test_config_with_backends
         gateway._config.sync_check_on_startup = True
-        gateway._config.auto_sync = True  # get_sync_manager_instance() short-circuits on False
+        gateway._config.auto_sync = (
+            True  # get_sync_manager_instance() short-circuits on False
+        )
         gateway._startup_sync_done = False
         gateway._sync_manager = Mock()
         gateway._sync_manager.sync_if_needed = AsyncMock()
@@ -1381,9 +1389,9 @@ class TestStartupSyncEdgeCases:
         # _startup_sync_lock + _startup_sync_done double-check is the
         # whole point of this code path. Earlier "may be 0" wording
         # acknowledged the assertion was deliberately dropped.
-        assert gateway._sync_manager.sync_if_needed.call_count == 1, (
-            gateway._sync_manager.sync_if_needed.call_count
-        )
+        assert (
+            gateway._sync_manager.sync_if_needed.call_count == 1
+        ), gateway._sync_manager.sync_if_needed.call_count
         # And the latched flag must be set for subsequent calls.
         assert gateway._startup_sync_done is True
 
@@ -1633,7 +1641,8 @@ class TestCategorizeToolEdgeCases:
 
         # Generic name, but description has category keywords → description wins
         assert (
-            categorize_tool("generic_tool", "Execute a SQL database query") == "database"
+            categorize_tool("generic_tool", "Execute a SQL database query")
+            == "database"
         )
         assert categorize_tool("my_helper", "Search for documents") == "search"
         assert categorize_tool("do_stuff", "Scan the codebase for issues") == "analysis"
@@ -1762,14 +1771,20 @@ class TestColdStartZeroBridgeSeedingAndSelfHeal:
                 qualified_name="jam:play_song",
                 description="Play a MIDI song from the built-in song library.",
                 server="jam",
-                input_schema={"type": "object", "properties": {"song_id": {"type": "string"}}},
+                input_schema={
+                    "type": "object",
+                    "properties": {"song_id": {"type": "string"}},
+                },
             ),
             ToolInfo(
                 name="song_info",
                 qualified_name="jam:song_info",
                 description="Show metadata for a song in the built-in song library.",
                 server="jam",
-                input_schema={"type": "object", "properties": {"song_id": {"type": "string"}}},
+                input_schema={
+                    "type": "object",
+                    "properties": {"song_id": {"type": "string"}},
+                },
             ),
             ToolInfo(
                 name="registry_stats",
@@ -2105,7 +2120,9 @@ class TestEnumerationRankingAndFusedConfidence:
             # Smooth, monotonically non-increasing 3-decimal scores in [0.30, 0.95]
             assert all(0.30 <= c <= 0.95 for c in confs)
             assert confs == sorted(confs, reverse=True)
-            assert len(set(confs)) == len(confs), f"Expected distinct confidences, got {confs}"
+            assert len(set(confs)) == len(
+                confs
+            ), f"Expected distinct confidences, got {confs}"
             assert not all(c == 0.5 for c in confs)
             assert confs[0] > confs[1]
 
@@ -2190,7 +2207,9 @@ class TestEnumerationRankingAndFusedConfidence:
             by_tool["jam:song_info"]["confidence"],
             by_tool["jam:registry_stats"]["confidence"],
         ]
-        assert len(set(rescued_confs)) == 3, f"Expected 3 distinct scores, got {rescued_confs}"
+        assert (
+            len(set(rescued_confs)) == 3
+        ), f"Expected 3 distinct scores, got {rescued_confs}"
         assert rescued_confs == sorted(rescued_confs, reverse=True)
         assert all(0.30 <= c <= 0.95 for c in rescued_confs)
         # Internal keys must never leak

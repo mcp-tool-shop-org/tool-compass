@@ -32,7 +32,6 @@ HTTP mode (PORT env var set) exposes three operational endpoints:
 
 import asyncio
 import argparse
-import fnmatch
 import hmac
 import inspect
 import logging
@@ -148,6 +147,7 @@ def _tool_annotations(
         idempotent_hint=idempotent_hint,
         open_world_hint=open_world_hint,
     )
+
 
 # Configure logging
 # CFGDOC-01: honor the LOG_LEVEL env var that .env.example advertises and
@@ -564,9 +564,7 @@ def _embedding_recovery_suggestions(
         suggestions.append(
             f"Confirm embedding_model={model!r} is served by the provider"
         )
-        suggestions.append(
-            "Set embedding_api_key or TOOL_COMPASS_EMBEDDING_API_KEY"
-        )
+        suggestions.append("Set embedding_api_key or TOOL_COMPASS_EMBEDDING_API_KEY")
     if include_sync:
         suggestions.append("Run python gateway.py --sync to build the index")
     if include_retry:
@@ -682,7 +680,9 @@ async def get_index() -> CompassIndex:
                 "No existing index found; initializing empty index for configured backends."
             )
         else:
-            logger.warning("No existing index found. Building from static demo manifest...")
+            logger.warning(
+                "No existing index found. Building from static demo manifest..."
+            )
 
         # Building / syncing needs embeddings, so this is non-negotiable here.
         try:
@@ -695,9 +695,7 @@ async def get_index() -> CompassIndex:
 
         if not ollama_ok:
             _mark_ollama_down(RuntimeError("health_check returned False"))
-            raise RuntimeError(
-                _embedder_unavailable_index_error(index.index_path, cfg)
-            )
+            raise RuntimeError(_embedder_unavailable_index_error(index.index_path, cfg))
 
         _mark_ollama_up()
 
@@ -1025,9 +1023,7 @@ def _clamp_query(query: Optional[str]) -> str:
         return ""
     q = query.strip()
     if len(q) > _MAX_QUERY_LEN:
-        logger.warning(
-            f"query length {len(q)} exceeds {_MAX_QUERY_LEN}; truncating"
-        )
+        logger.warning(f"query length {len(q)} exceeds {_MAX_QUERY_LEN}; truncating")
         q = q[:_MAX_QUERY_LEN]
     return q
 
@@ -1200,7 +1196,9 @@ def _norm_stem(token: str) -> str:
     return t
 
 
-def _extract_schema_tokens(raw_schema_val: Any, params_val: Any, examples_val: Any) -> str:
+def _extract_schema_tokens(
+    raw_schema_val: Any, params_val: Any, examples_val: Any
+) -> str:
     """Extract property names, enum values, and parameter text for BM25F Zone 4."""
     chunks: List[str] = [str(params_val or ""), str(examples_val or "")]
     if raw_schema_val:
@@ -1221,7 +1219,11 @@ def _extract_schema_tokens(raw_schema_val: Any, params_val: Any, examples_val: A
                             chunks.append(pdesc)
                         enums = pv.get("enum")
                         if isinstance(enums, list):
-                            chunks.extend(str(e) for e in enums if isinstance(e, (str, int, float)))
+                            chunks.extend(
+                                str(e)
+                                for e in enums
+                                if isinstance(e, (str, int, float))
+                            )
     return " ".join(chunks)
 
 
@@ -1378,7 +1380,9 @@ def _get_lightweight_catalog_snapshot(
         relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
         z2_tokens = _tokenize_search_terms(primary_desc)
         z2_stems = {_norm_stem(t) for t in z2_tokens}
-        z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
+        z3_stems = {
+            _norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")
+        }
         schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
         z4_tokens = _tokenize_search_terms(schema_txt)
         z4_stems = {_norm_stem(t) for t in z4_tokens}
@@ -1393,7 +1397,9 @@ def _get_lightweight_catalog_snapshot(
         params_lower = str(params_val).lower()
         examples_lower = str(examples_val).lower()
 
-        t_blob = " ".join([name_lower, desc_lower, cat_lower, params_lower, examples_lower])
+        t_blob = " ".join(
+            [name_lower, desc_lower, cat_lower, params_lower, examples_lower]
+        )
         t_tokens_set = set(_tokenize_search_terms(t_blob))
         t_stems_set = {_norm_stem(tok) for tok in t_tokens_set}
 
@@ -1488,9 +1494,7 @@ def _lexical_search_fallback(
     tokens: List[str] = []
     seen_toks = set()
     seed_tokens = (
-        content_sub_tokens
-        if content_sub_tokens
-        else [*raw_tokens, *sub_tokens]
+        content_sub_tokens if content_sub_tokens else [*raw_tokens, *sub_tokens]
     )
     for tok in seed_tokens:
         low = tok.lower()
@@ -1504,7 +1508,9 @@ def _lexical_search_fallback(
         q_low = q.lower()
         for srv_name in cfg.backends.keys():
             s_desc, s_kws, s_cat = _backend_meta_for_server(cfg, srv_name)
-            s_kw_tokens = set(_tokenize_search_terms(" ".join([srv_name, s_cat, *s_kws])))
+            s_kw_tokens = set(
+                _tokenize_search_terms(" ".join([srv_name, s_cat, *s_kws]))
+            )
             s_desc_tokens = set(_tokenize_search_terms(s_desc))
             meta_tokens = s_kw_tokens | s_desc_tokens
             meta_blob = " ".join([srv_name, s_desc, s_cat, *s_kws]).lower()
@@ -1580,13 +1586,16 @@ def _lexical_search_fallback(
     # "via sidecar...") so server-keyword tie-breaks reflect primary intent.
     q_primary_clause = _RELAY_SPLIT_RE.split(q, maxsplit=1)[0].strip() or q
     q_primary_sub = _tokenize_search_terms(q_primary_clause)
-    primary_eval_stems = list(
-        dict.fromkeys(
-            _norm_stem(st)
-            for st in q_primary_sub
-            if len(st) >= 3 and st.lower() not in _LEXICAL_STOPWORDS
+    primary_eval_stems = (
+        list(
+            dict.fromkeys(
+                _norm_stem(st)
+                for st in q_primary_sub
+                if len(st) >= 3 and st.lower() not in _LEXICAL_STOPWORDS
+            )
         )
-    ) or eval_stems
+        or eval_stems
+    )
 
     snapshot = _get_lightweight_catalog_snapshot(index) if content_sub_tokens else None
 
@@ -1612,6 +1621,7 @@ def _lexical_search_fallback(
         except sqlite3.OperationalError:
             # Older schema without raw_schema or parameters/examples
             try:
+
                 def _run_mid():
                     where_m: List[str] = []
                     params_m: List[Any] = []
@@ -1627,7 +1637,9 @@ def _lexical_search_fallback(
                                 "OR lower(COALESCE(parameters, '')) LIKE lower(?) ESCAPE '\\' "
                                 "OR lower(COALESCE(examples, '')) LIKE lower(?) ESCAPE '\\'"
                             )
-                            params_m.extend([needle, needle, needle, needle, needle, needle])
+                            params_m.extend(
+                                [needle, needle, needle, needle, needle, needle]
+                            )
                         if matching_meta_servers:
                             ph = ",".join("?" for _ in matching_meta_servers)
                             t_clauses.append(f"server IN ({ph})")
@@ -1645,6 +1657,7 @@ def _lexical_search_fallback(
                         f"SELECT name, description, category, server, parameters, examples FROM tools{w_sql} LIMIT ?",
                         params_m,
                     ).fetchall()
+
                 rows = _run_mid()
             except sqlite3.OperationalError:
                 rows = _run_query(extended_cols=False)
@@ -1674,8 +1687,12 @@ def _lexical_search_fallback(
             relay_desc = relay_parts[1] if len(relay_parts) > 1 else ""
             z2_tokens = _tokenize_search_terms(primary_desc)
             z2_stems = {_norm_stem(t) for t in z2_tokens}
-            z3_stems = {_norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")}
-            schema_txt = _extract_schema_tokens(raw_schema_val, params_val, examples_val)
+            z3_stems = {
+                _norm_stem(t) for t in _tokenize_search_terms(f"{srv_val} {cat_val}")
+            }
+            schema_txt = _extract_schema_tokens(
+                raw_schema_val, params_val, examples_val
+            )
             z4_tokens = _tokenize_search_terms(schema_txt)
             z4_stems = {_norm_stem(t) for t in z4_tokens}
             z5_stems = {_norm_stem(t) for t in _tokenize_search_terms(relay_desc)}
@@ -1716,12 +1733,8 @@ def _lexical_search_fallback(
             )
 
     n_docs = max(1, len(parsed_rows))
-    avg_z2_len = max(
-        8.0, sum(pr["z2_len"] for pr in parsed_rows) / float(n_docs)
-    )
-    avg_z4_len = max(
-        8.0, sum(pr["z4_len"] for pr in parsed_rows) / float(n_docs)
-    )
+    avg_z2_len = max(8.0, sum(pr["z2_len"] for pr in parsed_rows) / float(n_docs))
+    avg_z4_len = max(8.0, sum(pr["z4_len"] for pr in parsed_rows) / float(n_docs))
     idf_map: Dict[str, float] = {
         st: math.log((n_docs + 1.0) / (df_counts.get(st, 0) + 0.5)) + 1.0
         for st in set(eval_stems)
@@ -1741,18 +1754,30 @@ def _lexical_search_fallback(
         desc_lower = pr.get("desc_lower") if "desc_lower" in pr else desc_val.lower()
         srv_lower = pr.get("srv_lower") if "srv_lower" in pr else srv_val.lower()
         cat_lower = pr.get("cat_lower") if "cat_lower" in pr else cat_val.lower()
-        params_lower = pr.get("params_lower") if "params_lower" in pr else str(params_val).lower()
-        examples_lower = pr.get("examples_lower") if "examples_lower" in pr else str(examples_val).lower()
+        params_lower = (
+            pr.get("params_lower") if "params_lower" in pr else str(params_val).lower()
+        )
+        examples_lower = (
+            pr.get("examples_lower")
+            if "examples_lower" in pr
+            else str(examples_val).lower()
+        )
 
         srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
         srv_desc_lower = srv_desc.lower()
         srv_kws_lower = [k.lower() for k in srv_kws]
         srv_kw_stems = {
             _norm_stem(t)
-            for t in _tokenize_search_terms(" ".join([srv_lower, srv_cat, *srv_kws_lower]))
+            for t in _tokenize_search_terms(
+                " ".join([srv_lower, srv_cat, *srv_kws_lower])
+            )
         }
         srv_desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(srv_desc_lower)}
-        name_tokens = pr.get("name_tokens") if "name_tokens" in pr else set(_tokenize_search_terms(name_val))
+        name_tokens = (
+            pr.get("name_tokens")
+            if "name_tokens" in pr
+            else set(_tokenize_search_terms(name_val))
+        )
 
         # 5-Zone BM25F-lite score with Okapi per-zone length normalization
         # (b=0.65 on description & schema zones, clamped [0.8, 3.5]) so verbose
@@ -1986,8 +2011,12 @@ def _rank_servers_for_query(
                         "description": r["description"] or "",
                         "category": r["category"] or "other",
                         "is_core": bool(r["is_core"]) if "is_core" in r_keys else False,
-                        "parameters": (r["parameters"] or "") if "parameters" in r_keys else "",
-                        "examples": (r["examples"] or "") if "examples" in r_keys else "",
+                        "parameters": (r["parameters"] or "")
+                        if "parameters" in r_keys
+                        else "",
+                        "examples": (r["examples"] or "")
+                        if "examples" in r_keys
+                        else "",
                     }
                 )
         except sqlite3.Error as e:
@@ -2044,7 +2073,22 @@ def _rank_servers_for_query(
 
         if len(kw_list) < 10 and srv_tools:
             stem_freq: Dict[str, int] = defaultdict(int)
-            stop = {"get", "set", "list", "run", "create", "update", "delete", "add", "tool", "the", "for", "with", "and", "from"}
+            stop = {
+                "get",
+                "set",
+                "list",
+                "run",
+                "create",
+                "update",
+                "delete",
+                "add",
+                "tool",
+                "the",
+                "for",
+                "with",
+                "and",
+                "from",
+            }
             for t in srv_tools:
                 bare = t["name"].split(":", 1)[-1]
                 for tok in _tokenize_search_terms(bare):
@@ -2060,7 +2104,11 @@ def _rank_servers_for_query(
         if cfg_desc:
             synthesized_desc = cfg_desc
         elif srv_tools:
-            top_cats = [c for c, _ in sorted(cat_counts.items(), key=lambda kv: -kv[1]) if c != "other"][:3]
+            top_cats = [
+                c
+                for c, _ in sorted(cat_counts.items(), key=lambda kv: -kv[1])
+                if c != "other"
+            ][:3]
             core_or_first = sorted(
                 srv_tools, key=lambda t: (not t["is_core"], t["name"])
             )[:3]
@@ -2097,7 +2145,9 @@ def _rank_servers_for_query(
             meta_score = 0.0
             if q_lower == srv_low:
                 meta_score = 0.98
-            elif q_lower in srv_low or (q_tokens and all(qt in srv_tokens for qt in q_tokens)):
+            elif q_lower in srv_low or (
+                q_tokens and all(qt in srv_tokens for qt in q_tokens)
+            ):
                 meta_score = 0.9
             elif q_lower in kw_low_set:
                 meta_score = 0.88
@@ -2109,7 +2159,9 @@ def _rank_servers_for_query(
                 kw_tokens_set = set(_tokenize_search_terms(kw_blob))
                 kw_hits = sum(
                     1
-                    for qt, qst in zip(q_content_tokens, [_norm_stem(t) for t in q_content_tokens])
+                    for qt, qst in zip(
+                        q_content_tokens, [_norm_stem(t) for t in q_content_tokens]
+                    )
                     if qst in kw_stems_set or qt in kw_tokens_set
                 )
                 if kw_hits:
@@ -2123,8 +2175,14 @@ def _rank_servers_for_query(
             for t in srv_tools:
                 if category and t["category"] != category and cfg_cat != category:
                     continue
-                t_name_low = t.get("name_lower") if "name_lower" in t else t["name"].lower()
-                t_desc_low = t.get("desc_lower") if "desc_lower" in t else t["description"].lower()
+                t_name_low = (
+                    t.get("name_lower") if "name_lower" in t else t["name"].lower()
+                )
+                t_desc_low = (
+                    t.get("desc_lower")
+                    if "desc_lower" in t
+                    else t["description"].lower()
+                )
                 t_score = 0.0
                 if q_lower in t_name_low:
                     t_score = 0.9
@@ -2206,7 +2264,9 @@ def _rank_servers_for_query(
             "keywords": kw_list[:12],
             "tool_count": len(srv_tools),
             "matched_tool_count": matched_tool_count,
-            "categories": dict(sorted(cat_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "categories": dict(
+                sorted(cat_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+            ),
             "connected": connected,
             "score": float(round(score, 3)),
         }
@@ -2288,7 +2348,10 @@ def _hierarchical_rrf_fuse(
     preserve GW-DISC-003 single-catalog behavior verbatim.
     """
     configured_backends = getattr(config, "backends", None) or {}
-    if len(configured_backends) < 2 and getattr(config, "embedding_provider", "ollama") != "hash":
+    if (
+        len(configured_backends) < 2
+        and getattr(config, "embedding_provider", "ollama") != "hash"
+    ):
         return _rrf_fuse(semantic, lexical, top_k)
 
     q_sub = _tokenize_search_terms(intent or "")
@@ -2297,7 +2360,9 @@ def _hierarchical_rrf_fuse(
     ordered_q_stems = _ordered_query_stems(intent or "")
     q_stems = list(
         dict.fromkeys(
-            _norm_stem(t) for t in q_sub if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
+            _norm_stem(t)
+            for t in q_sub
+            if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
         )
     )
     if not q_stems:
@@ -2314,13 +2379,16 @@ def _hierarchical_rrf_fuse(
     q_relay_parts = _RELAY_SPLIT_RE.split(intent or "", maxsplit=1)
     primary_intent = q_relay_parts[0].strip() or (intent or "")
     q_primary_sub = _tokenize_search_terms(primary_intent)
-    q_primary_stems = list(
-        dict.fromkeys(
-            _norm_stem(t)
-            for t in q_primary_sub
-            if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
+    q_primary_stems = (
+        list(
+            dict.fromkeys(
+                _norm_stem(t)
+                for t in q_primary_sub
+                if len(t) >= 3 and t.lower() not in _LEXICAL_STOPWORDS
+            )
         )
-    ) or q_stems
+        or q_stems
+    )
 
     # Rank servers using primary intent + configured server descriptions & keywords
     ranked_srvs = _rank_servers_for_query(
@@ -2341,16 +2409,17 @@ def _hierarchical_rrf_fuse(
         sname = entry["server"]
         base_sc = float(entry.get("score", 0.0))
         c_desc, c_kws, c_cat = _backend_meta_for_server(config, sname)
-        kw_stems = {_norm_stem(t) for t in _tokenize_search_terms(" ".join([sname, c_cat, *c_kws]))}
+        kw_stems = {
+            _norm_stem(t)
+            for t in _tokenize_search_terms(" ".join([sname, c_cat, *c_kws]))
+        }
         desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(c_desc)}
         kw_bonus = sum(0.12 for st in q_primary_stems if st in kw_stems) + sum(
             0.10 for st in q_primary_stems if st in desc_stems and st not in kw_stems
         )
         srv_score_map[sname] = base_sc + kw_bonus
 
-    ordered_srvs = sorted(
-        srv_score_map.keys(), key=lambda s: (-srv_score_map[s], s)
-    )
+    ordered_srvs = sorted(srv_score_map.keys(), key=lambda s: (-srv_score_map[s], s))
     srv_rank: Dict[str, int] = {s: r for r, s in enumerate(ordered_srvs)}
 
     # Build candidate pool: semantic candidates + eligible lexical candidates
@@ -2415,7 +2484,9 @@ def _hierarchical_rrf_fuse(
         candidates_by_name.values(),
         key=lambda m: (
             -scores[m["tool"]],
-            semantic_rank.get(m["tool"], len(semantic) + lexical_rank.get(m["tool"], 999)),
+            semantic_rank.get(
+                m["tool"], len(semantic) + lexical_rank.get(m["tool"], 999)
+            ),
             m["tool"],
         ),
     )
@@ -2745,12 +2816,14 @@ def _validate_arguments_against_schema(
             continue
         expected_type = prop.get("type")
         if expected_type is not None and not _json_type_matches(value, expected_type):
-            errors.append({
-                "path": key,
-                "error": "type",
-                "expected": expected_type,
-                "actual": type(value).__name__,
-            })
+            errors.append(
+                {
+                    "path": key,
+                    "error": "type",
+                    "expected": expected_type,
+                    "actual": type(value).__name__,
+                }
+            )
         enum = prop.get("enum")
         if isinstance(enum, list) and value not in enum:
             errors.append({"path": key, "error": "enum", "expected": enum})
@@ -2785,7 +2858,11 @@ def _lookup_tool_schema(
                 except (json.JSONDecodeError, TypeError):
                     params = None
                 if isinstance(params, dict) and params:
-                    if "type" in params or "properties" in params or "required" in params:
+                    if (
+                        "type" in params
+                        or "properties" in params
+                        or "required" in params
+                    ):
                         return params
                     return {"type": "object", "properties": params}
     if manager is not None:
@@ -2794,7 +2871,11 @@ def _lookup_tool_schema(
         except Exception:
             info = None
         if isinstance(info, dict):
-            schema = info.get("input_schema") or info.get("schema") or info.get("inputSchema")
+            schema = (
+                info.get("input_schema")
+                or info.get("schema")
+                or info.get("inputSchema")
+            )
             if isinstance(schema, dict) and schema:
                 return schema
     return None
@@ -2805,7 +2886,9 @@ def _resolve_json_pointer(doc: Any, pointer: str) -> Any:
     if pointer in ("", "/", "."):
         return doc
     if pointer.startswith("/"):
-        parts = [p.replace("~1", "/").replace("~0", "~") for p in pointer.split("/")[1:]]
+        parts = [
+            p.replace("~1", "/").replace("~0", "~") for p in pointer.split("/")[1:]
+        ]
     else:
         parts = [p for p in pointer.lstrip(".").split(".") if p]
     cur = doc
@@ -2847,7 +2930,7 @@ def _resolve_chain_ref(expr: Any, prev: Any, steps: List[Dict[str, Any]]) -> Any
             return expr
         if idx < 0 or idx >= len(steps):
             return None
-        rest = expr[close + 1:]
+        rest = expr[close + 1 :]
         return _resolve_json_pointer(steps[idx], rest)
     return expr
 
@@ -3009,7 +3092,9 @@ async def compass(
     results: List[SearchResult] = []
     fallback_matches: List[Dict[str, Any]] = []
     try:
-        search_k = max(top_k * 4, 40) if getattr(config, "hybrid_search", False) else top_k
+        search_k = (
+            max(top_k * 4, 40) if getattr(config, "hybrid_search", False) else top_k
+        )
         results = await index.search(
             query=intent, top_k=search_k, category_filter=category, server_filter=server
         )
@@ -3053,21 +3138,21 @@ async def compass(
                     intent, top_k=3, min_confidence=min_confidence
                 )
                 for cr in chain_results:
-                    chain_matches.append({
-                        "name": cr.chain.name,
-                        "tools": cr.chain.tools,
-                        "description": cr.chain.description,
-                        "confidence": float(round(cr.score, 3)),
-                        "use_count": cr.chain.use_count,
-                    })
+                    chain_matches.append(
+                        {
+                            "name": cr.chain.name,
+                            "tools": cr.chain.tools,
+                            "description": cr.chain.description,
+                            "confidence": float(round(cr.score, 3)),
+                            "use_count": cr.chain.use_count,
+                        }
+                    )
         except Exception as e:
             logger.warning(
                 f"[compass] [{trace_id}] chain search failed "
                 f"({type(e).__name__}: {e}); skipping chain matches"
             )
-            warnings.append(
-                "Chain search skipped: embedding service unavailable."
-            )
+            warnings.append("Chain search skipped: embedding service unavailable.")
 
     # Build response - progressive disclosure means we only return summaries
     matches: List[Dict[str, Any]] = []
@@ -3161,9 +3246,7 @@ async def compass(
                 # Preserve schema fields on the boosted entry when progressive
                 # disclosure is off, matching the rest of the match shape.
                 if not config.progressive_disclosure:
-                    prior = next(
-                        (m for m in matches if m["tool"] == exact_name), None
-                    )
+                    prior = next((m for m in matches if m["tool"] == exact_name), None)
                     if prior is not None:
                         if "parameters" in prior:
                             boosted["parameters"] = prior["parameters"]
@@ -3269,7 +3352,9 @@ async def compass(
         analytics = None
     if analytics:
         try:
-            await analytics.record_search(intent, results[:top_k], latency_ms, category, server)
+            await analytics.record_search(
+                intent, results[:top_k], latency_ms, category, server
+            )
         except Exception as rec_err:
             logger.debug(f"[compass] [{trace_id}] analytics record failed: {rec_err}")
 
@@ -3631,9 +3716,7 @@ async def execute(
         _policy_backend = None
     if _tool_denied_by_policy(_policy_backend, _bare_tool):
         latency_ms = (time.time() - start_time) * 1000
-        logger.warning(
-            f"[execute] [{trace_id}] tool denied by policy: {tool_name!r}"
-        )
+        logger.warning(f"[execute] [{trace_id}] tool denied by policy: {tool_name!r}")
         if analytics:
             try:
                 await analytics.record_tool_call(
@@ -3685,7 +3768,9 @@ async def execute(
             resolved_timeout = timeouts.get(_bare_tool)
         elif isinstance(default_t, (int, float)):
             resolved_timeout = default_t
-    policy = "denied" if _tool_denied_by_policy(_policy_backend, _bare_tool) else "allowed"
+    policy = (
+        "denied" if _tool_denied_by_policy(_policy_backend, _bare_tool) else "allowed"
+    )
 
     if schema_errors and not dry_run:
         latency_ms = (time.time() - start_time) * 1000
@@ -3717,17 +3802,19 @@ async def execute(
         return _augment_with_health(envelope)
 
     if dry_run:
-        return _augment_with_health({
-            "success": True,
-            "dry_run": True,
-            "would_call": tool_name,
-            "server": server_name,
-            "policy": policy,
-            "timeout": resolved_timeout,
-            "schema_errors": schema_errors,
-            "schema": schema,
-            "trace_id": trace_id,
-        })
+        return _augment_with_health(
+            {
+                "success": True,
+                "dry_run": True,
+                "would_call": tool_name,
+                "server": server_name,
+                "policy": policy,
+                "timeout": resolved_timeout,
+                "schema_errors": schema_errors,
+                "schema": schema,
+                "trace_id": trace_id,
+            }
+        )
 
     # Connect to backend if needed
     if ":" in tool_name:
@@ -4213,16 +4300,17 @@ async def compass_status(active: bool = False) -> Dict[str, Any]:
                 if isinstance(response["backends"], dict):
                     response["backends"]["probes"] = probes
             except Exception as pe:
-                logger.error(
-                    f"[compass_status] [{trace_id}] active probe failed: {pe}"
-                )
+                logger.error(f"[compass_status] [{trace_id}] active probe failed: {pe}")
                 if isinstance(response["backends"], dict):
                     response["backends"]["probes"] = {
                         "error": f"{type(pe).__name__}: {pe}"
                     }
     except Exception as e:
         logger.error(f"[compass_status] [{trace_id}] backend stats failed: {e}")
-        response["backends"] = {"error": f"{type(e).__name__}: {e}", "trace_id": trace_id}
+        response["backends"] = {
+            "error": f"{type(e).__name__}: {e}",
+            "trace_id": trace_id,
+        }
 
     response["config"] = {
         "progressive_disclosure": config.progressive_disclosure,
@@ -4329,50 +4417,58 @@ async def compass_analytics(
     trace_id = uuid.uuid4().hex[:8]
 
     if not config.analytics_enabled:
-        return _augment_with_health(_error_envelope(
-            code="analytics_disabled",
-            title="Analytics is disabled",
-            detail="Analytics is disabled.",
-            category="configuration",
-            retryable=False,
-            trace_id=trace_id,
-            suggestions=["Enable analytics_enabled in config to track usage."],
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="analytics_disabled",
+                title="Analytics is disabled",
+                detail="Analytics is disabled.",
+                category="configuration",
+                retryable=False,
+                trace_id=trace_id,
+                suggestions=["Enable analytics_enabled in config to track usage."],
+            )
+        )
 
     try:
         analytics = await get_analytics_instance()
     except Exception as e:
         logger.error(f"[compass_analytics] [{trace_id}] init failed: {e}")
-        return _augment_with_health(_error_envelope(
-            code="analytics_unavailable",
-            title="Analytics not initialized",
-            detail=f"{type(e).__name__}: {e}",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="analytics_unavailable",
+                title="Analytics not initialized",
+                detail=f"{type(e).__name__}: {e}",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
     if not analytics:
-        return _augment_with_health(_error_envelope(
-            code="analytics_unavailable",
-            title="Analytics not initialized",
-            detail="Analytics not initialized.",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="analytics_unavailable",
+                title="Analytics not initialized",
+                detail="Analytics not initialized.",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
 
     try:
         summary = await analytics.get_analytics_summary(timeframe)
     except Exception as e:
         logger.error(f"[compass_analytics] [{trace_id}] failed: {e}")
-        return _augment_with_health(_error_envelope(
-            code="analytics_unavailable",
-            title="Analytics query failed",
-            detail=f"{type(e).__name__}: {e}",
-            category="backend_error",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="analytics_unavailable",
+                title="Analytics query failed",
+                detail=f"{type(e).__name__}: {e}",
+                category="backend_error",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
 
     if not include_failures:
         summary.pop("failures", None)
@@ -4422,69 +4518,79 @@ async def compass_chains(
     trace_id = uuid.uuid4().hex[:8]
 
     if not config.chain_indexing_enabled:
-        return _augment_with_health(_error_envelope(
-            code="chain_indexing_disabled",
-            title="Chain indexing is disabled",
-            detail="Chain indexing is disabled.",
-            category="configuration",
-            retryable=False,
-            trace_id=trace_id,
-            suggestions=["Enable chain_indexing_enabled in config."],
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="chain_indexing_disabled",
+                title="Chain indexing is disabled",
+                detail="Chain indexing is disabled.",
+                category="configuration",
+                retryable=False,
+                trace_id=trace_id,
+                suggestions=["Enable chain_indexing_enabled in config."],
+            )
+        )
 
     try:
         chain_indexer = await get_chain_indexer_instance()
     except Exception as e:
         logger.error(f"[compass_chains] [{trace_id}] init failed: {e}")
-        return _augment_with_health(_error_envelope(
-            code="chain_indexer_unavailable",
-            title="Chain indexer not initialized",
-            detail=f"{type(e).__name__}: {e}",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="chain_indexer_unavailable",
+                title="Chain indexer not initialized",
+                detail=f"{type(e).__name__}: {e}",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
     if not chain_indexer:
-        return _augment_with_health(_error_envelope(
-            code="chain_indexer_unavailable",
-            title="Chain indexer not initialized",
-            detail="Chain indexer not initialized.",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="chain_indexer_unavailable",
+                title="Chain indexer not initialized",
+                detail="Chain indexer not initialized.",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
 
     if action == "list":
         chains = await chain_indexer.load_chains_from_db()
-        return _augment_with_health({
-            "chains": [
-                {
-                    "name": c.name,
-                    "tools": c.tools,
-                    "description": c.description,
-                    "use_count": c.use_count,
-                    "is_auto_detected": c.is_auto_detected,
-                }
-                for c in chains
-            ],
-            "total": len(chains),
-            "cached": len(chain_indexer._chain_cache),
-        })
+        return _augment_with_health(
+            {
+                "chains": [
+                    {
+                        "name": c.name,
+                        "tools": c.tools,
+                        "description": c.description,
+                        "use_count": c.use_count,
+                        "is_auto_detected": c.is_auto_detected,
+                    }
+                    for c in chains
+                ],
+                "total": len(chains),
+                "cached": len(chain_indexer._chain_cache),
+            }
+        )
 
     elif action == "create":
         if not chain_name or not tools:
-            return _augment_with_health(_error_envelope(
-                code="invalid_argument",
-                title="Missing required arguments",
-                detail="chain_name and tools are required for create.",
-                category="validation",
-                retryable=False,
-                trace_id=trace_id,
-                suggestions=[
-                    "compass_chains(action='create', chain_name='my_workflow', "
-                    "tools=['tool1', 'tool2'])",
-                ],
-            ))
+            return _augment_with_health(
+                _error_envelope(
+                    code="invalid_argument",
+                    title="Missing required arguments",
+                    detail="chain_name and tools are required for create.",
+                    category="validation",
+                    retryable=False,
+                    trace_id=trace_id,
+                    suggestions=[
+                        "compass_chains(action='create', chain_name='my_workflow', "
+                        "tools=['tool1', 'tool2'])",
+                    ],
+                )
+            )
 
         # GW-COMPOSED-002: add_chain() calls embedder.embed(), which raises
         # when Ollama is unreachable (breaker open -> RuntimeError; connect/
@@ -4504,26 +4610,30 @@ async def compass_chains(
                 f"[compass_chains] [{trace_id}] create failed "
                 f"({type(e).__name__}: {e}); embedding service unavailable"
             )
-            return _augment_with_health(_error_envelope(
-                code="ollama_unavailable",
-                title="Embedding service unavailable",
-                detail=f"Could not embed chain '{chain_name}': {e}",
-                category="service_unavailable",
-                retryable=True,
-                trace_id=trace_id,
-                suggestions=_embedding_recovery_suggestions(
-                    config, include_retry=True
-                ),
-            ))
+            return _augment_with_health(
+                _error_envelope(
+                    code="ollama_unavailable",
+                    title="Embedding service unavailable",
+                    detail=f"Could not embed chain '{chain_name}': {e}",
+                    category="service_unavailable",
+                    retryable=True,
+                    trace_id=trace_id,
+                    suggestions=_embedding_recovery_suggestions(
+                        config, include_retry=True
+                    ),
+                )
+            )
 
-        return _augment_with_health({
-            "created": {
-                "name": chain.name,
-                "tools": chain.tools,
-                "description": chain.description,
-            },
-            "hint": f"Chain '{chain_name}' created. It will now appear in compass() search results.",
-        })
+        return _augment_with_health(
+            {
+                "created": {
+                    "name": chain.name,
+                    "tools": chain.tools,
+                    "description": chain.description,
+                },
+                "hint": f"Chain '{chain_name}' created. It will now appear in compass() search results.",
+            }
+        )
 
     elif action == "detect":
         try:
@@ -4557,63 +4667,73 @@ async def compass_chains(
                     f"[compass_chains] [{trace_id}] detect failed "
                     f"({type(e).__name__}: {e}); embedding service unavailable"
                 )
-                return _augment_with_health(_error_envelope(
-                    code="ollama_unavailable",
-                    title="Embedding service unavailable",
-                    detail=f"Chain detection/indexing failed: {e}",
-                    category="service_unavailable",
-                    retryable=True,
-                    trace_id=trace_id,
-                    suggestions=_embedding_recovery_suggestions(
-                        config, include_retry=True
-                    ),
-                ))
+                return _augment_with_health(
+                    _error_envelope(
+                        code="ollama_unavailable",
+                        title="Embedding service unavailable",
+                        detail=f"Chain detection/indexing failed: {e}",
+                        category="service_unavailable",
+                        retryable=True,
+                        trace_id=trace_id,
+                        suggestions=_embedding_recovery_suggestions(
+                            config, include_retry=True
+                        ),
+                    )
+                )
 
-            return _augment_with_health({
-                "detected": detected,
-                "count": len(detected),
-                "indexed": indexed,
-                "hint": (
-                    f"Detected {len(detected)} chain(s); {indexed} now indexed "
-                    "and searchable via compass()."
-                    if detected
-                    else "No new chains detected."
-                ),
-            })
-        return _augment_with_health(_error_envelope(
-            code="analytics_unavailable",
-            title="Analytics required for chain detection",
-            detail="Analytics required for chain detection.",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+            return _augment_with_health(
+                {
+                    "detected": detected,
+                    "count": len(detected),
+                    "indexed": indexed,
+                    "hint": (
+                        f"Detected {len(detected)} chain(s); {indexed} now indexed "
+                        "and searchable via compass()."
+                        if detected
+                        else "No new chains detected."
+                    ),
+                }
+            )
+        return _augment_with_health(
+            _error_envelope(
+                code="analytics_unavailable",
+                title="Analytics required for chain detection",
+                detail="Analytics required for chain detection.",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
 
     elif action == "run":
         if not chain_name:
-            return _augment_with_health(_error_envelope(
-                code="invalid_argument",
-                title="Missing required arguments",
-                detail="chain_name is required for run.",
-                category="validation",
-                retryable=False,
-                trace_id=trace_id,
-                suggestions=[
-                    "compass_chains(action='run', chain_name='my_workflow', "
-                    "arguments={...})",
-                ],
-            ))
+            return _augment_with_health(
+                _error_envelope(
+                    code="invalid_argument",
+                    title="Missing required arguments",
+                    detail="chain_name is required for run.",
+                    category="validation",
+                    retryable=False,
+                    trace_id=trace_id,
+                    suggestions=[
+                        "compass_chains(action='run', chain_name='my_workflow', "
+                        "arguments={...})",
+                    ],
+                )
+            )
         chain = await chain_indexer.get_chain(chain_name)
         if chain is None:
-            return _augment_with_health(_error_envelope(
-                code="chain_not_found",
-                title="Chain not found",
-                detail=f"No chain named {chain_name!r}.",
-                category="not_found",
-                retryable=False,
-                trace_id=trace_id,
-                suggestions=["Use compass_chains(action='list') to see workflows."],
-            ))
+            return _augment_with_health(
+                _error_envelope(
+                    code="chain_not_found",
+                    title="Chain not found",
+                    detail=f"No chain named {chain_name!r}.",
+                    category="not_found",
+                    retryable=False,
+                    trace_id=trace_id,
+                    suggestions=["Use compass_chains(action='list') to see workflows."],
+                )
+            )
         hop_tools = list(chain.tools or [])
         steps: List[Dict[str, Any]] = []
         prev: Any = None
@@ -4629,9 +4749,7 @@ async def compass_chains(
                 f"hop {i + 1}/{len(hop_tools)}: {hop_tool}",
             )
             try:
-                hop_result = await execute(
-                    hop_tool, hop_args, dry_run=False, ctx=ctx
-                )
+                hop_result = await execute(hop_tool, hop_args, dry_run=False, ctx=ctx)
             except Exception as hop_err:
                 hop_result = _error_envelope(
                     code="execute_unhandled_exception",
@@ -4650,12 +4768,18 @@ async def compass_chains(
                 "latency_ms": round(hop_ms, 1),
             }
             if hop_ok:
-                step["result"] = hop_result.get("result") if isinstance(hop_result, dict) else hop_result
+                step["result"] = (
+                    hop_result.get("result")
+                    if isinstance(hop_result, dict)
+                    else hop_result
+                )
                 if isinstance(hop_result, dict) and hop_result.get("content"):
                     step["content"] = hop_result["content"]
             else:
                 step["error"] = (
-                    hop_result.get("error") if isinstance(hop_result, dict) else str(hop_result)
+                    hop_result.get("error")
+                    if isinstance(hop_result, dict)
+                    else str(hop_result)
                 )
                 overall_success = False
             steps.append(step)
@@ -4668,28 +4792,32 @@ async def compass_chains(
             except Exception as rec_err:
                 logger.debug(f"record_chain_use failed: {rec_err}")
         await _report_progress(ctx, 100, 100, "done")
-        return _augment_with_health({
-            "success": overall_success,
-            "chain": chain_name,
-            "steps": steps,
-            "trace_id": trace_id,
-            "hint": (
-                f"Chain '{chain_name}' completed."
-                if overall_success
-                else f"Chain '{chain_name}' stopped at hop {len(steps)}."
-            ),
-        })
+        return _augment_with_health(
+            {
+                "success": overall_success,
+                "chain": chain_name,
+                "steps": steps,
+                "trace_id": trace_id,
+                "hint": (
+                    f"Chain '{chain_name}' completed."
+                    if overall_success
+                    else f"Chain '{chain_name}' stopped at hop {len(steps)}."
+                ),
+            }
+        )
 
     else:
-        return _augment_with_health(_error_envelope(
-            code="invalid_action",
-            title="Unknown action",
-            detail=f"Unknown action: {action}",
-            category="validation",
-            retryable=False,
-            trace_id=trace_id,
-            valid_actions=["list", "create", "detect", "run"],
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="invalid_action",
+                title="Unknown action",
+                detail=f"Unknown action: {action}",
+                category="validation",
+                retryable=False,
+                trace_id=trace_id,
+                valid_actions=["list", "create", "detect", "run"],
+            )
+        )
 
 
 @mcp.tool(
@@ -4704,7 +4832,9 @@ async def compass_chains(
         open_world_hint=True,
     )
 )
-async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Dict[str, Any]:
+async def compass_sync(
+    force: bool = False, ctx: Optional[Context] = None
+) -> Dict[str, Any]:
     """
     Check for backend changes and sync the index.
 
@@ -4721,37 +4851,45 @@ async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Di
     trace_id = uuid.uuid4().hex[:8]
 
     if not config.auto_sync:
-        return _augment_with_health(_error_envelope(
-            code="sync_disabled",
-            title="Auto-sync is disabled",
-            detail="Auto-sync is disabled.",
-            category="configuration",
-            retryable=False,
-            trace_id=trace_id,
-            suggestions=["Enable auto_sync in config for automatic synchronization."],
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="sync_disabled",
+                title="Auto-sync is disabled",
+                detail="Auto-sync is disabled.",
+                category="configuration",
+                retryable=False,
+                trace_id=trace_id,
+                suggestions=[
+                    "Enable auto_sync in config for automatic synchronization."
+                ],
+            )
+        )
 
     try:
         sync_manager = await get_sync_manager_instance()
     except Exception as e:
         logger.error(f"[compass_sync] [{trace_id}] init failed: {e}")
-        return _augment_with_health(_error_envelope(
-            code="sync_manager_unavailable",
-            title="Sync manager not initialized",
-            detail=f"{type(e).__name__}: {e}",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="sync_manager_unavailable",
+                title="Sync manager not initialized",
+                detail=f"{type(e).__name__}: {e}",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
     if not sync_manager:
-        return _augment_with_health(_error_envelope(
-            code="sync_manager_unavailable",
-            title="Sync manager not initialized",
-            detail="Sync manager not initialized.",
-            category="service_unavailable",
-            retryable=True,
-            trace_id=trace_id,
-        ))
+        return _augment_with_health(
+            _error_envelope(
+                code="sync_manager_unavailable",
+                title="Sync manager not initialized",
+                detail="Sync manager not initialized.",
+                category="service_unavailable",
+                retryable=True,
+                trace_id=trace_id,
+            )
+        )
 
     global _startup_sync_done
     await _report_progress(ctx, 10, 100, "sync starting")
@@ -4760,18 +4898,22 @@ async def compass_sync(force: bool = False, ctx: Optional[Context] = None) -> Di
         result = await sync_manager.full_sync()
         _startup_sync_done = True
         await _report_progress(ctx, 100, 100, "sync done")
-        return _augment_with_health({"action": "full_sync", "result": result, "trace_id": trace_id})
+        return _augment_with_health(
+            {"action": "full_sync", "result": result, "trace_id": trace_id}
+        )
     else:
         await _report_progress(ctx, 40, 100, "sync if needed")
         results = await sync_manager.sync_if_needed()
         _startup_sync_done = True
         await _report_progress(ctx, 100, 100, "sync done")
-        return _augment_with_health({
-            "action": "sync_if_needed",
-            "backends": results,
-            "trace_id": trace_id,
-            "hint": "Use force=True to rebuild the entire index",
-        })
+        return _augment_with_health(
+            {
+                "action": "sync_if_needed",
+                "backends": results,
+                "trace_id": trace_id,
+                "hint": "Use force=True to rebuild the entire index",
+            }
+        )
 
 
 @mcp.tool(
@@ -4801,8 +4943,14 @@ async def compass_resources(
     manager = await get_backends()
     await _report_progress(ctx, 20, 100, "resources")
     if uri:
-        qualified = uri if ":" in uri and server is None else (
-            f"{server}:{uri}" if server and not uri.startswith(f"{server}:") else uri
+        qualified = (
+            uri
+            if ":" in uri and server is None
+            else (
+                f"{server}:{uri}"
+                if server and not uri.startswith(f"{server}:")
+                else uri
+            )
         )
         result = await manager.read_resource(qualified)
         if isinstance(result, dict):
@@ -4811,7 +4959,9 @@ async def compass_resources(
         return _augment_with_health(result)
     result = await manager.list_resources(server)
     result["trace_id"] = trace_id
-    result["hint"] = "Use compass_resources(uri='server:uri') or read_resource(uri) to fetch contents."
+    result["hint"] = (
+        "Use compass_resources(uri='server:uri') or read_resource(uri) to fetch contents."
+    )
     await _report_progress(ctx, 100, 100, "done")
     return _augment_with_health(result)
 
@@ -4845,8 +4995,14 @@ async def compass_prompts(
     manager = await get_backends()
     await _report_progress(ctx, 20, 100, "prompts")
     if name:
-        qualified = name if ":" in name and server is None else (
-            f"{server}:{name}" if server and not name.startswith(f"{server}:") else name
+        qualified = (
+            name
+            if ":" in name and server is None
+            else (
+                f"{server}:{name}"
+                if server and not name.startswith(f"{server}:")
+                else name
+            )
         )
         result = await manager.get_prompt(qualified, arguments)
         if isinstance(result, dict):
@@ -4891,7 +5047,9 @@ async def read_resource(uri: str, ctx: Optional[Context] = None) -> Dict[str, An
             await _report_progress(ctx, 100, 100, "done")
             return _augment_with_health(envelope)
     await _report_progress(ctx, 100, 100, "done")
-    return _augment_with_health(result if isinstance(result, dict) else {"result": result, "trace_id": trace_id})
+    return _augment_with_health(
+        result if isinstance(result, dict) else {"result": result, "trace_id": trace_id}
+    )
 
 
 @mcp.tool(
@@ -5190,8 +5348,7 @@ async def sync_from_backends() -> bool:
             print(f"   2. ollama pull {model}")
         else:
             print(
-                f"\n❌ Embedding service ({provider}) not available at "
-                f"{endpoint}."
+                f"\n❌ Embedding service ({provider}) not available at " f"{endpoint}."
             )
             print("   Check embedding_base_url, embedding_model, and")
             print("   embedding_api_key / TOOL_COMPASS_EMBEDDING_API_KEY.")
@@ -5357,10 +5514,7 @@ def show_config():
     print(f"Embedding provider: {config.embedding_provider}")
     print(f"Embedding model: {config.embedding_model}")
     # CFG-A-001 sibling: scrub credentials embedded in the URL before printing.
-    print(
-        "Embedding base URL: "
-        f"{_embedding_endpoint_display(config)}"
-    )
+    print("Embedding base URL: " f"{_embedding_endpoint_display(config)}")
     if _is_ollama_embedding_provider(config):
         print(f"Ollama URL: {redact_url_credentials(config.ollama_url)}")
     print(f"Default top_k: {config.default_top_k}")
@@ -5421,7 +5575,7 @@ def build_http_app(host=None, transport_security=None):
     # ready -> not_ready can route up to 30s of traffic into a degraded
     # instance after the failure.
     _ready_cache: Dict[str, Any] = {"at": 0.0, "status_code": 0, "body": None}
-    _READY_CACHE_TTL_OK = 30.0   # generous when everything is fine
+    _READY_CACHE_TTL_OK = 30.0  # generous when everything is fine
     _READY_CACHE_TTL_FAIL = 2.0  # tight when something is broken
 
     def _invalidate_local_ready_cache() -> None:
@@ -5434,11 +5588,13 @@ def build_http_app(host=None, transport_security=None):
     # guarded block below alongside the routes.
 
     async def health(_request):
-        return JSONResponse({
-            "status": "ok",
-            "server": "tool-compass-gateway",
-            "version": __version__,
-        })
+        return JSONResponse(
+            {
+                "status": "ok",
+                "server": "tool-compass-gateway",
+                "version": __version__,
+            }
+        )
 
     async def ready(_request):
         """Deep readiness probe — 200 iff all dependencies are usable.
@@ -5512,7 +5668,9 @@ def build_http_app(host=None, transport_security=None):
             }
             if not backend_ok:
                 checks["backends"]["reason"] = (
-                    "no backends connected" if configured_backends else "manager not initialized"
+                    "no backends connected"
+                    if configured_backends
+                    else "manager not initialized"
                 )
 
         all_ok = index_ok and ollama_ok and backend_ok
@@ -5580,7 +5738,9 @@ def build_http_app(host=None, transport_security=None):
         except Exception as e:
             logger.debug(f"metrics: analytics read failed: {e}")
 
-        lines.append("# HELP tool_compass_search_total Total number of compass() searches (24h window).")
+        lines.append(
+            "# HELP tool_compass_search_total Total number of compass() searches (24h window)."
+        )
         lines.append("# TYPE tool_compass_search_total counter")
         lines.append(f"tool_compass_search_total {_int_fmt(search_total or 0)}")
 
@@ -5589,32 +5749,50 @@ def build_http_app(host=None, transport_security=None):
         try:
             idx = _compass_index
             if idx is not None and getattr(idx, "embedder", None) is not None:
-                ollama_val = 1 if idx.embedder.circuit_breaker_state() == "closed" else 0
+                ollama_val = (
+                    1 if idx.embedder.circuit_breaker_state() == "closed" else 0
+                )
         except Exception:
             pass
-        lines.append("# HELP tool_compass_ollama_available 1 if the Ollama circuit breaker is closed, else 0.")
+        lines.append(
+            "# HELP tool_compass_ollama_available 1 if the Ollama circuit breaker is closed, else 0."
+        )
         lines.append("# TYPE tool_compass_ollama_available gauge")
         lines.append(f"tool_compass_ollama_available {_int_fmt(ollama_val)}")
 
         # Per-backend gauges + call counters.
-        lines.append("# HELP tool_compass_backend_up 1 if the named backend is connected, else 0.")
+        lines.append(
+            "# HELP tool_compass_backend_up 1 if the named backend is connected, else 0."
+        )
         lines.append("# TYPE tool_compass_backend_up gauge")
-        lines.append("# HELP tool_compass_backend_call_total Backend tool-call counter, labelled by status.")
+        lines.append(
+            "# HELP tool_compass_backend_call_total Backend tool-call counter, labelled by status."
+        )
         lines.append("# TYPE tool_compass_backend_call_total counter")
-        lines.append("# HELP tool_compass_backend_breaker Per-backend circuit breaker state (1 = current).")
+        lines.append(
+            "# HELP tool_compass_backend_breaker Per-backend circuit breaker state (1 = current)."
+        )
         lines.append("# TYPE tool_compass_backend_breaker gauge")
         try:
             mgr = _backend_manager
             if mgr is not None:
                 stats = mgr.get_stats()
-                configured = stats.get("configured_backends") or list(mgr.config.backends.keys())
+                configured = stats.get("configured_backends") or list(
+                    mgr.config.backends.keys()
+                )
                 connected = set(stats.get("connected_backends") or [])
                 per_backend = stats.get("stats") or {}
                 for name in configured:
                     label = _escape_label(name)
                     up = 1 if name in connected else 0
-                    lines.append(f'tool_compass_backend_up{{name="{label}"}} {_int_fmt(up)}')
-                    entry = per_backend.get(name, {}) if isinstance(per_backend, dict) else {}
+                    lines.append(
+                        f'tool_compass_backend_up{{name="{label}"}} {_int_fmt(up)}'
+                    )
+                    entry = (
+                        per_backend.get(name, {})
+                        if isinstance(per_backend, dict)
+                        else {}
+                    )
                     total = int(entry.get("total_calls", 0) or 0)
                     failed = int(entry.get("failed_calls", 0) or 0)
                     success = max(0, total - failed)
@@ -5638,7 +5816,7 @@ def build_http_app(host=None, transport_security=None):
                         except ValueError:
                             continue
                         lines.append(
-                            f'tool_compass_circuit_breaker_transitions_total'
+                            f"tool_compass_circuit_breaker_transitions_total"
                             f'{{from="{_escape_label(from_s)}",to="{_escape_label(to_s)}",'
                             f'breaker="backend:{label}"}} {_int_fmt(trans_count)}'
                         )
@@ -5661,17 +5839,23 @@ def build_http_app(host=None, transport_security=None):
         embed_last_success_ms = es.get("time_since_last_success_ms")
         embed_qw_p95_ms = es.get("queue_wait_ms_p95", 0.0)
 
-        lines.append("# HELP tool_compass_embed_latency_p95_ms p95 embed latency in ms from the bounded sample window.")
+        lines.append(
+            "# HELP tool_compass_embed_latency_p95_ms p95 embed latency in ms from the bounded sample window."
+        )
         lines.append("# TYPE tool_compass_embed_latency_p95_ms gauge")
         lines.append(f"tool_compass_embed_latency_p95_ms {_float_fmt(embed_p95)}")
 
-        lines.append("# HELP tool_compass_embed_failures_total Total embed failures across the process lifetime.")
+        lines.append(
+            "# HELP tool_compass_embed_failures_total Total embed failures across the process lifetime."
+        )
         lines.append("# TYPE tool_compass_embed_failures_total counter")
         lines.append(f"tool_compass_embed_failures_total {_int_fmt(embed_failures)}")
 
         # BE-B-005: embedder inflight gauge — saturation signal that surfaces
         # contention BEFORE Ollama latency p95 spikes.
-        lines.append("# HELP tool_compass_embedder_inflight In-flight Ollama embed calls.")
+        lines.append(
+            "# HELP tool_compass_embedder_inflight In-flight Ollama embed calls."
+        )
         lines.append("# TYPE tool_compass_embedder_inflight gauge")
         lines.append(f"tool_compass_embedder_inflight {_int_fmt(embed_inflight)}")
 
@@ -5679,7 +5863,9 @@ def build_http_app(host=None, transport_security=None):
         # (BE-B-015) but report a gauge of p95 (full histogram would inflate
         # the /metrics body — operators paginate to the structured event log
         # for higher resolution).
-        lines.append("# HELP tool_compass_embedder_queue_wait_seconds p95 wait time for embedder concurrency slot.")
+        lines.append(
+            "# HELP tool_compass_embedder_queue_wait_seconds p95 wait time for embedder concurrency slot."
+        )
         lines.append("# TYPE tool_compass_embedder_queue_wait_seconds gauge")
         lines.append("# UNIT tool_compass_embedder_queue_wait_seconds seconds")
         lines.append(
@@ -5689,9 +5875,13 @@ def build_http_app(host=None, transport_security=None):
         # BE-B-013: consecutive failures + time since last success — surfaces
         # "breaker about to trip" vs. "breaker just tripped" vs. "breaker
         # down all day".
-        lines.append("# HELP tool_compass_embed_consecutive_failures Live consecutive Ollama failure count.")
+        lines.append(
+            "# HELP tool_compass_embed_consecutive_failures Live consecutive Ollama failure count."
+        )
         lines.append("# TYPE tool_compass_embed_consecutive_failures gauge")
-        lines.append(f"tool_compass_embed_consecutive_failures {_int_fmt(embed_consec)}")
+        lines.append(
+            f"tool_compass_embed_consecutive_failures {_int_fmt(embed_consec)}"
+        )
 
         if embed_last_success_ms is not None:
             lines.append(
@@ -5712,9 +5902,7 @@ def build_http_app(host=None, transport_security=None):
             "# HELP tool_compass_circuit_breaker_transitions_total "
             "Count of circuit-breaker state transitions."
         )
-        lines.append(
-            "# TYPE tool_compass_circuit_breaker_transitions_total counter"
-        )
+        lines.append("# TYPE tool_compass_circuit_breaker_transitions_total counter")
         transitions = _metric_counters["circuit_breaker_transitions_total"]
         emitted_any_transition = False
         for key, count in transitions.items():
@@ -5724,7 +5912,7 @@ def build_http_app(host=None, transport_security=None):
                 continue
             emitted_any_transition = True
             lines.append(
-                f'tool_compass_circuit_breaker_transitions_total'
+                f"tool_compass_circuit_breaker_transitions_total"
                 f'{{from="{_escape_label(from_state)}",to="{_escape_label(to_state)}",'
                 f'breaker="ollama"}} {_int_fmt(count)}'
             )
@@ -5732,7 +5920,7 @@ def build_http_app(host=None, transport_security=None):
             # Always emit at least one zero-valued line so dashboards don't
             # break with "no such metric" errors on a fresh process.
             lines.append(
-                'tool_compass_circuit_breaker_transitions_total'
+                "tool_compass_circuit_breaker_transitions_total"
                 '{from="closed",to="closed",breaker="ollama"} 0'
             )
 
@@ -5795,7 +5983,9 @@ def build_http_app(host=None, transport_security=None):
                 if isinstance(age, (int, float)):
                     index_age = float(age)
                 orphaned = int(istats.get("orphaned_vector_count", 0) or 0)
-                hnsw_p95_ms = float(istats.get("hnsw_search_latency_ms_p95", 0.0) or 0.0)
+                hnsw_p95_ms = float(
+                    istats.get("hnsw_search_latency_ms_p95", 0.0) or 0.0
+                )
                 hnsw = istats.get("hnsw") or {}
                 hnsw_ef = int(hnsw.get("ef_search", 0) or 0)
         except Exception as e:
@@ -5812,12 +6002,16 @@ def build_http_app(host=None, transport_security=None):
             f"{_float_fmt(hnsw_p95_ms / 1000.0)}"
         )
 
-        lines.append("# HELP tool_compass_index_age_seconds Seconds since the index was last built (0 if unknown).")
+        lines.append(
+            "# HELP tool_compass_index_age_seconds Seconds since the index was last built (0 if unknown)."
+        )
         lines.append("# TYPE tool_compass_index_age_seconds gauge")
         lines.append("# UNIT tool_compass_index_age_seconds seconds")
         lines.append(f"tool_compass_index_age_seconds {_float_fmt(index_age)}")
 
-        lines.append("# HELP tool_compass_orphaned_vectors HNSW entries with no DB mapping.")
+        lines.append(
+            "# HELP tool_compass_orphaned_vectors HNSW entries with no DB mapping."
+        )
         lines.append("# TYPE tool_compass_orphaned_vectors gauge")
         lines.append(f"tool_compass_orphaned_vectors {_int_fmt(orphaned)}")
 
@@ -5961,7 +6155,8 @@ def _make_bearer_auth_middleware(app, token: str):
         # Compare bytes, not str: hmac.compare_digest raises TypeError on non-ASCII str,
         # which turned a bad header into a 500 instead of a 401.
         if presented is None or not hmac.compare_digest(
-            presented.encode("utf-8", "surrogateescape"), token.encode("utf-8", "surrogateescape")
+            presented.encode("utf-8", "surrogateescape"),
+            token.encode("utf-8", "surrogateescape"),
         ):
             await _send_401(send)
             return
@@ -6113,16 +6308,29 @@ Workflow:
   3. Use compass() -> describe() -> execute() pattern
 
 For more info, see: https://github.com/mcp-tool-shop-org/tool-compass
-        """
+        """,
     )
-    parser.add_argument("--sync", action="store_true",
-                        help="Sync tools from backend MCP servers and rebuild the HNSW index")
-    parser.add_argument("--test", action="store_true",
-                        help="Run semantic search tests to verify index quality")
-    parser.add_argument("--config", action="store_true",
-                        help="Display current configuration including backends and settings")
-    parser.add_argument("--verbose", "-v", action="store_true",
-                        help="DEBUG logs (backend stderr, retries)")
+    parser.add_argument(
+        "--sync",
+        action="store_true",
+        help="Sync tools from backend MCP servers and rebuild the HNSW index",
+    )
+    parser.add_argument(
+        "--test",
+        action="store_true",
+        help="Run semantic search tests to verify index quality",
+    )
+    parser.add_argument(
+        "--config",
+        action="store_true",
+        help="Display current configuration including backends and settings",
+    )
+    parser.add_argument(
+        "--verbose",
+        "-v",
+        action="store_true",
+        help="DEBUG logs (backend stderr, retries)",
+    )
 
     args = parser.parse_args()
 
@@ -6172,6 +6380,7 @@ For more info, see: https://github.com/mcp-tool-shop-org/tool-compass
 
         # Select transport: PORT env var → HTTP (Fly.io), else stdio (local)
         import os
+
         port = os.environ.get("PORT")
         if port:
             # GW-SB-003: a malformed PORT used to raise a bare ValueError with

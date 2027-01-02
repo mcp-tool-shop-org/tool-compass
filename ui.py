@@ -352,14 +352,16 @@ def _lexical_fallback_for_ui(
                 confidence = 0.4
             else:
                 confidence = 0.3
-            scored.append({
-                "tool": row["name"],
-                "description": row["description"] or "",
-                "server": row["server"],
-                "category": row["category"],
-                "confidence": confidence,
-                "degraded": True,
-            })
+            scored.append(
+                {
+                    "tool": row["name"],
+                    "description": row["description"] or "",
+                    "server": row["server"],
+                    "category": row["category"],
+                    "confidence": confidence,
+                    "degraded": True,
+                }
+            )
         scored.sort(key=lambda m: m["confidence"], reverse=True)
         return scored[:top_k]
 
@@ -469,7 +471,10 @@ def search_tools(
     # Sanitize input
     query = sanitize_query(query)
     if not query:
-        return "<p role='alert' style='color: #ffcc80;'>Please enter a valid search query.</p>", "{}"
+        return (
+            "<p role='alert' style='color: #ffcc80;'>Please enter a valid search query.</p>",
+            "{}",
+        )
 
     try:
         index = get_index()
@@ -564,7 +569,8 @@ def search_tools(
     # grey lifted to #a0a0b0 (APCA Lc ~70 on #1a1a2e).
     safe_q = html.escape(truncate_text(query, 60), quote=True)
     count_text = (
-        f"Found {len(results)} tool" + ("s" if len(results) != 1 else "")
+        f"Found {len(results)} tool"
+        + ("s" if len(results) != 1 else "")
         + f' for "{safe_q}"'
     )
     html_parts.append(
@@ -583,9 +589,7 @@ def search_tools(
         f'aria-label="Tool search results" aria-owns="{option_ids}" '
         f'style="height: 0; margin: 0; padding: 0;"></div>'
     )
-    html_parts.append(
-        '<div id="search-result-cards" style="padding: 0; margin: 0;">'
-    )
+    html_parts.append('<div id="search-result-cards" style="padding: 0; margin: 0;">')
     json_results = []
 
     for idx_i, r in enumerate(results):
@@ -621,7 +625,7 @@ def search_tools(
                 f'<span class="deprecated" role="status" '
                 f'style="background: #5c2c2c; color: #ffb4b4; padding: 2px 8px; '
                 f'border-radius: 4px; font-size: 0.8em;">'
-                f'Deprecated since v{safe_dep_ver}</span>'
+                f"Deprecated since v{safe_dep_ver}</span>"
             )
 
         # F-5d41ce59: Run control on the card prefills the Execute playground
@@ -685,10 +689,10 @@ def _inline_fallback_banner() -> str:
         '<span aria-hidden="true">⚠️</span> '
         '<strong style="color: #ffb74d;">Showing keyword-based results.</strong> '
         '<span style="color: #d4d4d4;">'
-        'Semantic search is unavailable (Ollama unreachable). '
-        'Start Ollama and re-run the search for better matches.'
-        '</span>'
-        '</div>'
+        "Semantic search is unavailable (Ollama unreachable). "
+        "Start Ollama and re-run the search for better matches."
+        "</span>"
+        "</div>"
     )
 
 
@@ -753,7 +757,7 @@ def _render_no_results(query: str, suggestions: List[Dict]) -> str:
     if suggestions:
         parts.append(
             '<p style="font-size: 0.95em; color: #e8e8f0; margin-top: 16px;">'
-            'Did you mean one of these?</p>'
+            "Did you mean one of these?</p>"
         )
         parts.append(
             '<ul role="list" style="text-align: left; display: inline-block; '
@@ -768,19 +772,21 @@ def _render_no_results(query: str, suggestions: List[Dict]) -> str:
                 f'<li style="margin: 8px 0; color: #e8e8f0; line-height: 1.5;">'
                 f'<code style="color: #4fc3f7; font-family: {mono};">{safe_name}</code>'
                 f' — <span style="color: #a0a0b0;">{safe_desc}</span>'
-                f'</li>'
+                f"</li>"
             )
-        parts.append('</ul>')
-    parts.extend([
-        '<p style="font-size: 0.9em; color: #a0a0b0; margin-top: 16px;">'
-        'Or try:</p>',
-        '<ul style="text-align: left; display: inline-block; color: #a0a0b0; line-height: 1.5;">',
-        '<li>Broader or simpler terms</li>',
-        '<li>Lowering the confidence threshold</li>',
-        '<li>Removing the server or category filter</li>',
-        '</ul>',
-        '</div>',
-    ])
+        parts.append("</ul>")
+    parts.extend(
+        [
+            '<p style="font-size: 0.9em; color: #a0a0b0; margin-top: 16px;">'
+            "Or try:</p>",
+            '<ul style="text-align: left; display: inline-block; color: #a0a0b0; line-height: 1.5;">',
+            "<li>Broader or simpler terms</li>",
+            "<li>Lowering the confidence threshold</li>",
+            "<li>Removing the server or category filter</li>",
+            "</ul>",
+            "</div>",
+        ]
+    )
     return "".join(parts)
 
 
@@ -823,7 +829,9 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
         # FE-A2-001: escape query at the call boundary in addition to
         # format_error's own escape, so the raw query is never carried as
         # live HTML through any intermediate string.
-        return format_error(e, f"Workflow search failed for: {html.escape(query, quote=True)}")
+        return format_error(
+            e, f"Workflow search failed for: {html.escape(query, quote=True)}"
+        )
 
     # No results
     if not results:
@@ -849,10 +857,14 @@ def search_chains(query: str, top_k: int = 5, min_confidence: float = 0.3) -> st
         )
         tool_flow = " → ".join([t.split(":")[-1] for t in cr.chain.tools])
         safe_chain_name = html.escape(cr.chain.name, quote=True)
-        safe_chain_name_short = html.escape(truncate_text(cr.chain.name, 40), quote=True)
+        safe_chain_name_short = html.escape(
+            truncate_text(cr.chain.name, 40), quote=True
+        )
         safe_flow = html.escape(tool_flow, quote=True)
         safe_flow_short = html.escape(truncate_text(tool_flow, 80), quote=True)
-        safe_desc = html.escape(truncate_text(cr.chain.description or "", 100), quote=True)
+        safe_desc = html.escape(
+            truncate_text(cr.chain.description or "", 100), quote=True
+        )
 
         # FE-B-005: text-twin emoji.
         # SD-V-002: workflow card on the raised tonal step. SD-V-004:
@@ -1056,7 +1068,9 @@ def get_tool_details(tool_name: str) -> str:
     except Exception as e:
         # FE-A2-001: tool_name is user-controlled (input box). Escape at the
         # boundary even though format_error escapes context too.
-        return format_error(e, f"Could not search for tool: {html.escape(tool_name, quote=True)}")
+        return format_error(
+            e, f"Could not search for tool: {html.escape(tool_name, quote=True)}"
+        )
 
     # Tool not found
     if not row:
@@ -1142,7 +1156,14 @@ def get_tool_details(tool_name: str) -> str:
 # =============================================================================
 
 
-_SECRET_RESULT_HINTS = ("token", "authorization", "password", "secret", "api_key", "auth")
+_SECRET_RESULT_HINTS = (
+    "token",
+    "authorization",
+    "password",
+    "secret",
+    "api_key",
+    "auth",
+)
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _NON_LOOPBACK_NO_LOGIN_HINT = (
     "ERROR: Refusing to start UI on non-loopback host without a login; "
@@ -1442,9 +1463,7 @@ def execute_tool_ui(tool_name: str, args_json: str, timeout: float = 30) -> str:
                         "allow/deny policy and was not proxied."
                     ),
                 }
-            return await manager.execute_tool(
-                name, arguments, timeout=timeout_s
-            )
+            return await manager.execute_tool(name, arguments, timeout=timeout_s)
         finally:
             try:
                 await manager.disconnect_all()
@@ -1744,7 +1763,9 @@ def get_system_status() -> str:
     # SD-V-005: status indicators wrap emoji + label so SR users hear the
     # text-twin (Léonie Watson 2023) AND sighted users get the colour cue.
     # Label is the carrier; emoji is aria-hidden chrome.
-    index_status = '<span aria-hidden="true">✅</span> <span>Passed</span> &mdash; Loaded'
+    index_status = (
+        '<span aria-hidden="true">✅</span> <span>Passed</span> &mdash; Loaded'
+    )
     stats = {}
     index_path = "Unknown"
     try:
@@ -1757,17 +1778,23 @@ def get_system_status() -> str:
 
     # Check analytics — FE-A-013 carry-forward: private attr access remains
     # (analytics._hot_cache); flagged in skipped[] for backend domain.
-    analytics_status = '<span aria-hidden="true">✅</span> <span>Passed</span> &mdash; Available'
+    analytics_status = (
+        '<span aria-hidden="true">✅</span> <span>Passed</span> &mdash; Available'
+    )
     hot_cache_size = 0
     try:
         analytics = get_analytics_instance()
         hot_cache_size = len(analytics._hot_cache)
     except Exception as e:
         safe_err = html.escape(truncate_text(str(e), 50), quote=True)
-        analytics_status = f'<span aria-hidden="true">⚠️</span> <span>Warning</span> &mdash; {safe_err}'
+        analytics_status = (
+            f'<span aria-hidden="true">⚠️</span> <span>Warning</span> &mdash; {safe_err}'
+        )
 
     # Check Ollama
-    ollama_status = '<span aria-hidden="true">❓</span> <span>Unknown</span> &mdash; Not checked'
+    ollama_status = (
+        '<span aria-hidden="true">❓</span> <span>Unknown</span> &mdash; Not checked'
+    )
     try:
         from embedder import Embedder
 
@@ -1911,9 +1938,7 @@ def create_ui(share: bool = False, *, allow_no_login: bool = False) -> gr.Blocks
     _ui_share_mode = bool(share)
     _ui_no_login_opt_out = bool(allow_no_login)
     show_execute = (
-        False
-        if _ui_no_login_opt_out
-        else _execute_playground_visible(_ui_share_mode)
+        False if _ui_no_login_opt_out else _execute_playground_visible(_ui_share_mode)
     )
     _ui_execute_visible = show_execute
 
@@ -2665,10 +2690,15 @@ def main():
         # an actionable one-liner and exit with the argparse-style usage code
         # so shell scripts can distinguish "user error" from "crash."
         msg = str(e).lower()
-        if "address already in use" in msg or "eaddrinuse" in msg or e.errno in (
-            48,  # macOS
-            98,  # Linux
-            10048,  # Windows
+        if (
+            "address already in use" in msg
+            or "eaddrinuse" in msg
+            or e.errno
+            in (
+                48,  # macOS
+                98,  # Linux
+                10048,  # Windows
+            )
         ):
             print(
                 f"Port {args.port} is already in use. Try:\n"

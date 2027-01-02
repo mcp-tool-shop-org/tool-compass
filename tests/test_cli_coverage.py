@@ -413,9 +413,7 @@ class TestEnvelopeHelpers:
     """_is_error_envelope + _print_envelope_error + _dump_json shape checks."""
 
     def test_is_error_envelope_true(self):
-        assert cli._is_error_envelope(
-            {"error": {"code": "x", "title": "Y"}}
-        ) is True
+        assert cli._is_error_envelope({"error": {"code": "x", "title": "Y"}}) is True
 
     def test_is_error_envelope_no_code(self):
         # F-0aa8e487: a dict error without `code` is still an error envelope.
@@ -509,7 +507,9 @@ class TestCheckIndexInitialized:
         err = capsys.readouterr().err
         assert "sync" in err.lower()
 
-    def test_maybe_suggest_sync_silent_when_present(self, tmp_path, monkeypatch, capsys):
+    def test_maybe_suggest_sync_silent_when_present(
+        self, tmp_path, monkeypatch, capsys
+    ):
         fake_db = tmp_path / "tools.db"
         fake_db.write_text("ok")
         import indexer
@@ -928,7 +928,9 @@ class TestCmdAnalytics:
         assert rc == 0
 
     def test_analytics_no_color(self, monkeypatch, capsys):
-        _patch_gateway(monkeypatch, "compass_analytics", {"summary": {"total_calls": 0}})
+        _patch_gateway(
+            monkeypatch, "compass_analytics", {"summary": {"total_calls": 0}}
+        )
         rc = cli.main(["--no-color", "analytics"])
         out = capsys.readouterr().out
         assert "\x1b[" not in out
@@ -1113,9 +1115,11 @@ class TestCmdUI:
         monkeypatch.delitem(sys.modules, "ui", raising=False)
 
         # Force ImportError on `import ui`.
-        original_import = __builtins__["__import__"] if isinstance(
-            __builtins__, dict
-        ) else __builtins__.__import__
+        original_import = (
+            __builtins__["__import__"]
+            if isinstance(__builtins__, dict)
+            else __builtins__.__import__
+        )
 
         def fake_import(name, *args, **kwargs):
             if name == "ui":
@@ -1178,7 +1182,9 @@ class TestCmdUI:
         monkeypatch.setattr(
             real_ui, "get_analytics_dashboard", lambda *_a, **_kw: "<p>stub</p>"
         )
-        monkeypatch.setattr(real_ui, "get_chains_view", lambda *_a, **_kw: "<p>stub</p>")
+        monkeypatch.setattr(
+            real_ui, "get_chains_view", lambda *_a, **_kw: "<p>stub</p>"
+        )
         monkeypatch.setattr(
             real_ui, "get_system_status", lambda *_a, **_kw: "<p>stub</p>"
         )
@@ -1224,7 +1230,9 @@ class TestCmdUI:
         monkeypatch.setattr(
             real_ui, "get_analytics_dashboard", lambda *_a, **_kw: "<p>stub</p>"
         )
-        monkeypatch.setattr(real_ui, "get_chains_view", lambda *_a, **_kw: "<p>stub</p>")
+        monkeypatch.setattr(
+            real_ui, "get_chains_view", lambda *_a, **_kw: "<p>stub</p>"
+        )
         monkeypatch.setattr(
             real_ui, "get_system_status", lambda *_a, **_kw: "<p>stub</p>"
         )
@@ -1457,10 +1465,7 @@ class TestCmdSearchExtended:
         captured = capsys.readouterr()
         assert rc == 0
         assert "Search failed" not in captured.err
-        assert (
-            "No tools matched" in captured.out
-            or "no tools" in captured.out.lower()
-        )
+        assert "No tools matched" in captured.out or "no tools" in captured.out.lower()
 
     def test_search_help_text_promises_keyword_fallback(self):
         """cli-ui-001: the search subcommand help must still promise the keyword
@@ -1638,7 +1643,9 @@ class TestCmdDescribeExtended:
         assert "sync" in err.lower()
         assert rc == 1
 
-    def test_describe_unknown_tool_with_suggestions(self, tmp_path, monkeypatch, capsys):
+    def test_describe_unknown_tool_with_suggestions(
+        self, tmp_path, monkeypatch, capsys
+    ):
         _setup_describe_db(
             tmp_path,
             monkeypatch,
@@ -1821,9 +1828,7 @@ class TestCmdDoctorExtended:
         assert "missing" in out.lower()
         assert "ollama serve" in out.lower()
 
-    @pytest.mark.parametrize(
-        "provider", ["ollama", "openai", "openai-compatible"]
-    )
+    @pytest.mark.parametrize("provider", ["ollama", "openai", "openai-compatible"])
     def test_doctor_text_recovery_follows_embedding_provider(
         self, monkeypatch, capsys, provider
     ):
@@ -2152,8 +2157,14 @@ class TestMainDispatch:
 
         class _BadParser:
             def parse_args(self, argv=None):
-                ns = SimpleNamespace(command="ui", no_color=False, port=7860,
-                                     host="x", share=False, auth=None)
+                ns = SimpleNamespace(
+                    command="ui",
+                    no_color=False,
+                    port=7860,
+                    host="x",
+                    share=False,
+                    auth=None,
+                )
                 return ns
 
         # We can't easily inject an exception in main without controlling args.
@@ -2318,8 +2329,14 @@ class TestMainDispatch:
         ran = {"http": None, "stdio": 0}
 
         # Neutralize the blocking transports so main() returns.
-        monkeypatch.setattr(gateway, "_run_http", lambda port: ran.__setitem__("http", port))
-        monkeypatch.setattr(gateway.mcp, "run", lambda *a, **k: ran.__setitem__("stdio", ran["stdio"] + 1))
+        monkeypatch.setattr(
+            gateway, "_run_http", lambda port: ran.__setitem__("http", port)
+        )
+        monkeypatch.setattr(
+            gateway.mcp,
+            "run",
+            lambda *a, **k: ran.__setitem__("stdio", ran["stdio"] + 1),
+        )
         # Ensure stdio path (no PORT) for the bare-serve case.
         monkeypatch.delenv("PORT", raising=False)
 
@@ -2344,10 +2361,16 @@ class TestMainDispatch:
         import gateway
 
         ran = {"http": None}
-        monkeypatch.setattr(gateway, "_run_http", lambda port: ran.__setitem__("http", port))
-        monkeypatch.setattr(gateway.mcp, "run", lambda *a, **k: pytest.fail(
-            "stdio transport reached despite --http 9001 (PORT not exported)"
-        ))
+        monkeypatch.setattr(
+            gateway, "_run_http", lambda port: ran.__setitem__("http", port)
+        )
+        monkeypatch.setattr(
+            gateway.mcp,
+            "run",
+            lambda *a, **k: pytest.fail(
+                "stdio transport reached despite --http 9001 (PORT not exported)"
+            ),
+        )
         monkeypatch.delenv("PORT", raising=False)
 
         try:
@@ -2471,7 +2494,9 @@ class TestDescribeOperationalError:
         # DatabaseError is the base; OperationalError subclasses it. Confirm the
         # injected type is genuinely NOT an OperationalError so the test probes
         # the real gap rather than the already-covered subclass.
-        assert not issubclass(sqlite3_module.DatabaseError, sqlite3_module.OperationalError)
+        assert not issubclass(
+            sqlite3_module.DatabaseError, sqlite3_module.OperationalError
+        )
 
         db_path = tmp_path / "tools.db"
         db_path.write_text("dummy")  # exists -> path check passes
@@ -2553,6 +2578,7 @@ class TestGatewayImportFailure:
     def test_status_gateway_import_fail(self, monkeypatch, capsys):
         """If `from gateway import compass_status` raises, return rc=2."""
         import builtins
+
         original_import = builtins.__import__
 
         def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -2568,6 +2594,7 @@ class TestGatewayImportFailure:
 
     def test_categories_gateway_import_fail(self, monkeypatch, capsys):
         import builtins
+
         original_import = builtins.__import__
 
         def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -2582,6 +2609,7 @@ class TestGatewayImportFailure:
 
     def test_audit_gateway_import_fail(self, monkeypatch, capsys):
         import builtins
+
         original_import = builtins.__import__
 
         def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -2596,6 +2624,7 @@ class TestGatewayImportFailure:
 
     def test_analytics_gateway_import_fail(self, monkeypatch, capsys):
         import builtins
+
         original_import = builtins.__import__
 
         def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -2610,6 +2639,7 @@ class TestGatewayImportFailure:
 
     def test_chains_gateway_import_fail(self, monkeypatch, capsys):
         import builtins
+
         original_import = builtins.__import__
 
         def fake_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -2669,7 +2699,9 @@ class TestBootstrapOllamaProbe:
 
         # Reachability gate fails -> short-circuit False, never touches httpx.
         monkeypatch.setattr(config, "_ollama_reachable", lambda u, t=2.0: False)
-        assert bootstrap._ollama_has_model("http://x:11434", "nomic-embed-text") is False
+        assert (
+            bootstrap._ollama_has_model("http://x:11434", "nomic-embed-text") is False
+        )
 
     def test_true_when_reachable_and_model_present(self, monkeypatch):
         import bootstrap
@@ -2874,7 +2906,9 @@ class TestCmdInit:
         assert rc == 0
         assert "\x1b[" not in out
 
-    def test_init_copies_example_when_present(self, init_config_path, monkeypatch, capsys):
+    def test_init_copies_example_when_present(
+        self, init_config_path, monkeypatch, capsys
+    ):
         """When the repo example is locatable, its bytes are copied verbatim —
         so a field a sibling agent adds to the example is picked up for free."""
         # Force _locate_example_config to return a temp example carrying a
@@ -2892,7 +2926,9 @@ class TestCmdInit:
         # The sentinel field flowed through untouched (we copy, never reparse).
         assert written["embedding_provider"] == "future_field"
 
-    def test_init_minimal_fallback_when_no_example(self, init_config_path, monkeypatch, capsys):
+    def test_init_minimal_fallback_when_no_example(
+        self, init_config_path, monkeypatch, capsys
+    ):
         """When no example is locatable, a minimal valid config is written from
         the live dataclass defaults (round-trips through to_dict)."""
         monkeypatch.setattr(cli, "_locate_example_config", lambda: None)
@@ -3032,9 +3068,7 @@ class TestParseExecute:
 
     def test_parser_execute_positional_tool_and_args(self):
         parser = cli._build_parser()
-        args = parser.parse_args(
-            ["execute", "bridge:read_file", '{"path": "/tmp/x"}']
-        )
+        args = parser.parse_args(["execute", "bridge:read_file", '{"path": "/tmp/x"}'])
         assert args.command == "execute"
         assert args.tool == "bridge:read_file"
         assert args.args == '{"path": "/tmp/x"}'
@@ -3104,9 +3138,7 @@ class TestCmdExecute:
     def test_execute_json_error_envelope_still_exit_nonzero(self, monkeypatch, capsys):
         """--json on a failing call dumps the raw envelope but still exits nonzero."""
         _patch_manager(monkeypatch, _StubManager(_TOOL_ERROR_ENVELOPE))
-        rc = cli.main(
-            ["execute", "bridge:read_file", '{"path": "/nope"}', "--json"]
-        )
+        rc = cli.main(["execute", "bridge:read_file", '{"path": "/nope"}', "--json"])
         out = capsys.readouterr().out.strip()
         assert rc != 0
         parsed = json.loads(out)
@@ -3136,9 +3168,7 @@ class TestCmdExecute:
 
     def test_execute_timeout_forwarded_to_manager(self, monkeypatch, capsys):
         mgr = _patch_manager(monkeypatch, _StubManager(_SUCCESS_ENVELOPE))
-        rc = cli.main(
-            ["execute", "bridge:read_file", "{}", "--timeout", "7.5"]
-        )
+        rc = cli.main(["execute", "bridge:read_file", "{}", "--timeout", "7.5"])
         assert rc == 0
         # The --timeout value reaches manager.execute_tool(timeout=...).
         assert mgr.calls[0][2] == 7.5
@@ -3331,9 +3361,7 @@ class TestCmdExecute:
         mgr.ensure_connected.assert_not_awaited()
 
         # Wrong type + bad enum -> exit 2, text mode, never connects.
-        rc_bad = cli.main(
-            ["execute", "bridge:read_file", '{"path": 123, "mode": "w"}']
-        )
+        rc_bad = cli.main(["execute", "bridge:read_file", '{"path": 123, "mode": "w"}'])
         err_bad = capsys.readouterr().err
         assert rc_bad == 2
         assert "schema validation" in err_bad.lower()

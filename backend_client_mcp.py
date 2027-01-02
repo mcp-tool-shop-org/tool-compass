@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 # Timeout constants (in seconds)
 # NOTE: Claude Code's MCP timeout is ~30s, so we need faster connections
 CONNECTION_TIMEOUT = 15  # Max time to establish backend connection
-TOOL_CALL_TIMEOUT = 20   # Max time for a single tool execution
+TOOL_CALL_TIMEOUT = 20  # Max time for a single tool execution
 
 
 @dataclass
@@ -242,7 +242,12 @@ class BackendConnection:
                 if hasattr(res, "model_dump"):
                     items.append(res.model_dump(mode="json"))
                 else:
-                    items.append({"uri": str(getattr(res, "uri", "")), "name": getattr(res, "name", None)})
+                    items.append(
+                        {
+                            "uri": str(getattr(res, "uri", "")),
+                            "name": getattr(res, "name", None),
+                        }
+                    )
             cursor = getattr(result, "nextCursor", None)
             if not isinstance(cursor, str) or not cursor:
                 break
@@ -254,6 +259,7 @@ class BackendConnection:
         if not self.session or not self._connected:
             raise RuntimeError(f"Not connected to backend: {self.name}")
         from pydantic import AnyUrl
+
         result = await self.session.read_resource(AnyUrl(uri))
         contents = []
         for item in result.contents or []:
@@ -487,9 +493,7 @@ class BackendManager:
                     try:
                         await extra.disconnect()
                     except Exception as e:
-                        logger.debug(
-                            f"Extra-connection disconnect for {name}: {e}"
-                        )
+                        logger.debug(f"Extra-connection disconnect for {name}: {e}")
             finally:
                 if slot is not None and not slot.done():
                     slot.set_result(result)
@@ -577,7 +581,7 @@ class BackendManager:
             server_name = self._tool_index[qualified_name]
             prefix = f"{server_name}:"
             if qualified_name.startswith(prefix):
-                tool_name = qualified_name[len(prefix):]
+                tool_name = qualified_name[len(prefix) :]
             else:
                 tool_name = qualified_name
         elif ":" in qualified_name:
@@ -607,9 +611,7 @@ class BackendManager:
                     return {
                         "success": False,
                         "error_kind": "backend_unavailable",
-                        "error": (
-                            f"Failed to connect to backend: {server_name}"
-                        ),
+                        "error": (f"Failed to connect to backend: {server_name}"),
                         "backend": server_name,
                         "retryable": True,
                     }

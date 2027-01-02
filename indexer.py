@@ -41,6 +41,7 @@ def _try_import_hnswlib():
         return hnswlib
     try:
         import hnswlib as _hnsw
+
         return _hnsw
     except ImportError:
         return None
@@ -49,6 +50,7 @@ def _try_import_hnswlib():
 def _sqlite_vec_available() -> bool:
     try:
         import sqlite_vec  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -234,9 +236,7 @@ class NumpyVectorStore(VectorStore):
             self._deleted.discard(label)
             v = np.asarray(vec, dtype=np.float32).reshape(-1)
             if v.shape[0] != self.dim:
-                raise RuntimeError(
-                    f"vector dim {v.shape[0]} != store dim {self.dim}"
-                )
+                raise RuntimeError(f"vector dim {v.shape[0]} != store dim {self.dim}")
             self._vectors[label] = v
         self._invalidate_cache()
 
@@ -518,6 +518,7 @@ def resolve_runtime_tools_db_path(
     from config import resolve_tools_db_path
 
     return resolve_tools_db_path(cfg)
+
 
 # HNSW Parameters (tuned for ~100-1000 tools). Defaults preserved here;
 # CompassConfig (BE-B-008) overrides them at CompassIndex.__init__.
@@ -1079,9 +1080,7 @@ class CompassIndex:
 
         embed_start = time.time()
         if miss_texts:
-            logger.info(
-                f"Generating {len(miss_texts)} embeddings via Ollama..."
-            )
+            logger.info(f"Generating {len(miss_texts)} embeddings via Ollama...")
             miss_embeddings = await self.embedder.embed_batch(miss_texts)
             if miss_embeddings.shape != (len(miss_texts), dim):
                 raise RuntimeError(
@@ -1106,9 +1105,7 @@ class CompassIndex:
             embeddings[i] = vec
         for j, mi in enumerate(miss_indices):
             embeddings[mi] = miss_embeddings[j]
-        logger.info(
-            f"Assembled {len(embeddings)} embeddings in {embed_time:.2f}s"
-        )
+        logger.info(f"Assembled {len(embeddings)} embeddings in {embed_time:.2f}s")
 
         if embeddings.shape != (len(tools), dim):
             raise RuntimeError(
@@ -1142,9 +1139,7 @@ class CompassIndex:
                 for tool, embedding_text in zip(tools, embedding_texts):
                     raw_schema = getattr(tool, "raw_schema", None)
                     raw_schema_json = (
-                        json.dumps(raw_schema)
-                        if raw_schema is not None
-                        else None
+                        json.dumps(raw_schema) if raw_schema is not None else None
                     )
                     cursor = self.db.execute(
                         """
@@ -1165,9 +1160,7 @@ class CompassIndex:
                     )
                     tool_ids.append(cursor.lastrowid)
 
-                logger.info(
-                    f"Inserted {len(tools)} tools into database (uncommitted)"
-                )
+                logger.info(f"Inserted {len(tools)} tools into database (uncommitted)")
 
                 logger.info("Building HNSW index...")
                 # F-57869654: build into a local Index; assign self.index
@@ -1218,9 +1211,7 @@ class CompassIndex:
                 self.db.rollback()
                 self._deferred_cache_ops = None
                 self._unlink_quietly(tmp_path)
-                logger.error(
-                    "build_index failed; rolled back SQLite transaction"
-                )
+                logger.error("build_index failed; rolled back SQLite transaction")
                 raise
             self._publish_hnsw(new_index, tmp_path)
             self._load_id_mapping()
@@ -1308,9 +1299,7 @@ class CompassIndex:
             # restored index supports mark_deleted + replace_deleted on the
             # add_single_tool UPDATE path. Without it, persisted indexes
             # silently revert to default-strict mode after restart.
-            self.index.load_index(
-                str(self.index_path), allow_replace_deleted=True
-            )
+            self.index.load_index(str(self.index_path), allow_replace_deleted=True)
             self.index.set_ef(self.hnsw_ef_search)
 
             # Post-load sanity: HNSW count vs DB mapping. A mismatch hurts
@@ -1564,9 +1553,7 @@ class CompassIndex:
         stats["index_age_seconds"] = None
         try:
             if built_at_raw is not None:
-                stats["index_age_seconds"] = max(
-                    0.0, time.time() - float(built_at_raw)
-                )
+                stats["index_age_seconds"] = max(0.0, time.time() - float(built_at_raw))
             elif build_time_raw is not None:
                 # Legacy: if build_time happens to look like a unix timestamp,
                 # treat it as one. Otherwise leave as None.
@@ -1593,9 +1580,7 @@ class CompassIndex:
             # mapping. Clamp at 0 — DB can legitimately have rows not yet
             # loaded into the id mapping, and we don't want a negative count
             # confusing operators.
-            stats["orphaned_vector_count"] = max(
-                0, hnsw_count - len(self._id_to_name)
-            )
+            stats["orphaned_vector_count"] = max(0, hnsw_count - len(self._id_to_name))
         else:
             stats["orphaned_vector_count"] = 0
 
@@ -1658,9 +1643,7 @@ class CompassIndex:
                 self._cache_misses += 1
                 embedding = await self.embedder.embed(embedding_text)
                 provider = getattr(self.embedder, "base_url", "unknown")
-                self._cache_put(
-                    text_hash, embedding, self._embedding_dim(), provider
-                )
+                self._cache_put(text_hash, embedding, self._embedding_dim(), provider)
 
             expected_dim = self._embedding_dim()
             if (
@@ -1676,9 +1659,7 @@ class CompassIndex:
             # (as JSON, or SQL NULL when absent) so sync's add-based branch keeps
             # schema fidelity alongside the full-rebuild branch.
             raw_schema = getattr(tool, "raw_schema", None)
-            raw_schema_json = (
-                json.dumps(raw_schema) if raw_schema is not None else None
-            )
+            raw_schema_json = json.dumps(raw_schema) if raw_schema is not None else None
 
             # F-acb311bc: existence SELECT + writes share one lock so a
             # concurrent search_sync cannot use the connection mid-read.
@@ -1736,7 +1717,10 @@ class CompassIndex:
                         tool_id = cursor.lastrowid
 
                     # Check if we need to resize the index
-                    if self.index.get_current_count() >= self.index.get_max_elements() - 1:
+                    if (
+                        self.index.get_current_count()
+                        >= self.index.get_max_elements() - 1
+                    ):
                         # Need to resize - HNSW doesn't support dynamic resize, so we extend
                         new_max = self.index.get_max_elements() * 2
                         self.index.resize_index(new_max)
@@ -1755,9 +1739,7 @@ class CompassIndex:
                             # marked deleted (idempotent for our purposes) or
                             # not present in the index (HNSW/DB drift — treat
                             # as a fresh add). Log and continue.
-                            logger.debug(
-                                f"mark_deleted({tool_id}) skipped: {mark_err}"
-                            )
+                            logger.debug(f"mark_deleted({tool_id}) skipped: {mark_err}")
                         self.index.add_items(
                             embedding.reshape(1, -1),
                             [tool_id],
@@ -1973,9 +1955,7 @@ class CompassIndex:
                             try:
                                 self.index.mark_deleted(tid)
                             except RuntimeError as mark_err:
-                                logger.debug(
-                                    f"mark_deleted({tid}) skipped: {mark_err}"
-                                )
+                                logger.debug(f"mark_deleted({tid}) skipped: {mark_err}")
                         self.index.add_items(
                             np.stack(update_vecs).astype(np.float32),
                             update_ids,
@@ -2054,9 +2034,7 @@ class CompassIndex:
                     try:
                         self.index.mark_deleted(tool_id)
                     except RuntimeError as mark_err:
-                        logger.debug(
-                            f"mark_deleted({tool_id}) skipped: {mark_err}"
-                        )
+                        logger.debug(f"mark_deleted({tool_id}) skipped: {mark_err}")
 
             # Remove from ID mapping
             self._id_to_name.pop(tool_id, None)
@@ -2155,9 +2133,7 @@ class CompassIndex:
             vectors.append(np.asarray(vec, dtype=np.float32).reshape(-1))
 
         if rows and not ids:
-            logger.error(
-                "compact_index: no cached vectors; refusing to replace index"
-            )
+            logger.error("compact_index: no cached vectors; refusing to replace index")
             return {
                 "tools_compacted": 0,
                 "orphaned_vector_count_before": before,

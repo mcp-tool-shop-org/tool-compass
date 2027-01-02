@@ -77,6 +77,7 @@ hyp_settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
 # picking up protections when it's present.
 try:  # pragma: no cover - import probe only
     import pytest_timeout  # noqa: F401
+
     _HAS_PYTEST_TIMEOUT = True
 except ImportError:  # pragma: no cover
     _HAS_PYTEST_TIMEOUT = False

@@ -138,9 +138,7 @@ class TestGoldenSetFixture:
                     missing.append(f"{tool} (referenced by query: {q['query']!r})")
             for tool in q.get("forbidden") or []:
                 if tool not in names:
-                    missing.append(
-                        f"{tool} (forbidden by query: {q['query']!r})"
-                    )
+                    missing.append(f"{tool} (forbidden by query: {q['query']!r})")
         assert not missing, (
             "queries.yaml references tools not in the golden corpus:\n  "
             + "\n  ".join(missing)
@@ -243,8 +241,7 @@ class TestGoldenSetRetrieval:
         # If the suite passes today, a regression that drops avg recall below
         # 0.80 represents a meaningful retrieval-quality loss.
         assert avg_recall >= 0.80, (
-            f"Recall@5 = {avg_recall:.3f} < 0.80 floor. Misses:\n"
-            + "\n".join(misses)
+            f"Recall@5 = {avg_recall:.3f} < 0.80 floor. Misses:\n" + "\n".join(misses)
         )
 
     @pytest.mark.asyncio
@@ -309,9 +306,9 @@ class TestGoldenSetRetrieval:
                     f"    forbidden outranked expected: {leaked}\n"
                     f"    top-3: {top3}"
                 )
-        assert scored >= 8, (
-            f"too few forbidden rows had expected in top-3 to score ({scored})"
-        )
+        assert (
+            scored >= 8
+        ), f"too few forbidden rows had expected in top-3 to score ({scored})"
         assert not leaks, "hard-negative outranked expected:\n" + "\n".join(leaks)
 
     @pytest.mark.asyncio
@@ -528,9 +525,9 @@ class TestGoldenSetFusedPathDISC02:
                     f"    forbidden outranked expected: {leaked}\n"
                     f"    top-3: {top3}"
                 )
-        assert scored >= 4, (
-            f"too few fused forbidden rows had expected in top-3 ({scored})"
-        )
+        assert (
+            scored >= 4
+        ), f"too few fused forbidden rows had expected in top-3 ({scored})"
         assert not leaks, "fused path hard-negative outranked expected:\n" + "\n".join(
             leaks
         )

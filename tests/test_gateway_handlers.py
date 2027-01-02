@@ -91,9 +91,7 @@ class TestHttpReady:
     """The /ready handler is the deep readiness probe (GW-FT-003)."""
 
     @pytest.mark.asyncio
-    async def test_ready_all_checks_pass(
-        self, test_index, test_config_with_backends
-    ):
+    async def test_ready_all_checks_pass(self, test_index, test_config_with_backends):
         """200 when index loaded, Ollama up, at least one backend connected."""
         import gateway
 
@@ -140,9 +138,7 @@ class TestHttpReady:
         assert body["checks"]["index"]["ok"] is False
 
     @pytest.mark.asyncio
-    async def test_ready_ollama_down(
-        self, test_index, test_config_with_backends
-    ):
+    async def test_ready_ollama_down(self, test_index, test_config_with_backends):
         """503 when Ollama is unreachable (breaker not closed)."""
         import gateway
 
@@ -232,7 +228,9 @@ class TestHttpReady:
 
         mgr = Mock()
         # Accessing config raises.
-        type(mgr).config = property(lambda self: (_ for _ in ()).throw(RuntimeError("nope")))
+        type(mgr).config = property(
+            lambda self: (_ for _ in ()).throw(RuntimeError("nope"))
+        )
         gateway._backend_manager = mgr
 
         routes = _extract_http_routes()
@@ -274,9 +272,7 @@ class TestHttpReady:
         assert json.loads(r1.body) == json.loads(r2.body)
 
     @pytest.mark.asyncio
-    async def test_ready_no_configured_backends_passes(
-        self, test_index, test_config
-    ):
+    async def test_ready_no_configured_backends_passes(self, test_index, test_config):
         """When no backends are configured, backend_ok is True (degenerate)."""
         import gateway
 
@@ -299,9 +295,7 @@ class TestHttpReady:
         assert body["checks"]["backends"]["ok"] is True
 
     @pytest.mark.asyncio
-    async def test_ready_index_check_exception_handled(
-        self, test_config_with_backends
-    ):
+    async def test_ready_index_check_exception_handled(self, test_config_with_backends):
         """If the index check itself raises, ready handler still produces a
         body with index.ok=False."""
         import gateway
@@ -310,7 +304,9 @@ class TestHttpReady:
         # working embedder so the second probe (Ollama breaker) doesn't blow
         # up serialization.
         bad_index = Mock()
-        type(bad_index).db = property(lambda self: (_ for _ in ()).throw(RuntimeError("bad")))
+        type(bad_index).db = property(
+            lambda self: (_ for _ in ()).throw(RuntimeError("bad"))
+        )
         # embedder.circuit_breaker_state returns a real string so the JSON
         # serializer doesn't fail on a Mock value.
         bad_index.embedder.circuit_breaker_state = Mock(return_value="closed")
@@ -339,9 +335,7 @@ class TestHttpMetrics:
     """The /metrics handler emits OpenMetrics text."""
 
     @pytest.mark.asyncio
-    async def test_metrics_basic_emission(
-        self, test_index, test_config_with_backends
-    ):
+    async def test_metrics_basic_emission(self, test_index, test_config_with_backends):
         """Even with no data, /metrics emits all required gauges and the EOF
         terminator."""
         import gateway
@@ -355,14 +349,16 @@ class TestHttpMetrics:
         # Wire embedder.circuit_breaker_state + get_stats so the metric body
         # populates real numbers.
         test_index.embedder.circuit_breaker_state = Mock(return_value="closed")
-        test_index.embedder.get_stats = Mock(return_value={
-            "p95_latency_ms": 12.5,
-            "total_failures": 0,
-            "inflight": 1,
-            "consecutive_failures": 0,
-            "time_since_last_success_ms": 5000,
-            "queue_wait_ms_p95": 10.0,
-        })
+        test_index.embedder.get_stats = Mock(
+            return_value={
+                "p95_latency_ms": 12.5,
+                "total_failures": 0,
+                "inflight": 1,
+                "consecutive_failures": 0,
+                "time_since_last_success_ms": 5000,
+                "queue_wait_ms_p95": 10.0,
+            }
+        )
 
         routes = _extract_http_routes()
         metrics_handler = routes["/metrics"]
@@ -392,9 +388,7 @@ class TestHttpMetrics:
         assert "openmetrics-text" in response.media_type
 
     @pytest.mark.asyncio
-    async def test_metrics_with_analytics(
-        self, test_index, test_config_with_backends
-    ):
+    async def test_metrics_with_analytics(self, test_index, test_config_with_backends):
         """/metrics consults analytics for total search count."""
         import gateway
 
@@ -406,9 +400,11 @@ class TestHttpMetrics:
 
         analytics = Mock()
         # Common-shape return — has 'total_searches' on root.
-        analytics.get_analytics_summary = AsyncMock(return_value={
-            "total_searches": 42,
-        })
+        analytics.get_analytics_summary = AsyncMock(
+            return_value={
+                "total_searches": 42,
+            }
+        )
         gateway._analytics = analytics
 
         routes = _extract_http_routes()
@@ -432,9 +428,11 @@ class TestHttpMetrics:
         test_index.embedder.get_stats = Mock(return_value={})
 
         analytics = Mock()
-        analytics.get_analytics_summary = AsyncMock(return_value={
-            "search_stats": {"total": 17},
-        })
+        analytics.get_analytics_summary = AsyncMock(
+            return_value={
+                "search_stats": {"total": 17},
+            }
+        )
         gateway._analytics = analytics
 
         routes = _extract_http_routes()
@@ -485,11 +483,13 @@ class TestHttpMetrics:
 
         mgr = Mock()
         mgr.config = test_config_with_backends
-        mgr.get_stats = Mock(return_value={
-            "configured_backends": ["test_backend"],
-            "connected_backends": ["test_backend"],
-            "stats": {"test_backend": {"total_calls": 10, "failed_calls": 2}},
-        })
+        mgr.get_stats = Mock(
+            return_value={
+                "configured_backends": ["test_backend"],
+                "connected_backends": ["test_backend"],
+                "stats": {"test_backend": {"total_calls": 10, "failed_calls": 2}},
+            }
+        )
         gateway._backend_manager = mgr
 
         routes = _extract_http_routes()
@@ -498,8 +498,14 @@ class TestHttpMetrics:
 
         assert 'tool_compass_backend_up{name="test_backend"} 1' in body
         # 10 total - 2 failed = 8 success.
-        assert 'tool_compass_backend_call_total{name="test_backend",status="success"} 8' in body
-        assert 'tool_compass_backend_call_total{name="test_backend",status="error"} 2' in body
+        assert (
+            'tool_compass_backend_call_total{name="test_backend",status="success"} 8'
+            in body
+        )
+        assert (
+            'tool_compass_backend_call_total{name="test_backend",status="error"} 2'
+            in body
+        )
 
     @pytest.mark.asyncio
     async def test_metrics_backend_disconnected(
@@ -516,11 +522,13 @@ class TestHttpMetrics:
 
         mgr = Mock()
         mgr.config = test_config_with_backends
-        mgr.get_stats = Mock(return_value={
-            "configured_backends": ["test_backend"],
-            "connected_backends": [],
-            "stats": {"test_backend": {"total_calls": 0, "failed_calls": 0}},
-        })
+        mgr.get_stats = Mock(
+            return_value={
+                "configured_backends": ["test_backend"],
+                "connected_backends": [],
+                "stats": {"test_backend": {"total_calls": 0, "failed_calls": 0}},
+            }
+        )
         gateway._backend_manager = mgr
 
         routes = _extract_http_routes()
@@ -568,15 +576,25 @@ class TestHttpMetrics:
         test_index.embedder.get_stats = Mock(return_value={})
 
         # Inject some transitions.
-        gateway._metric_counters["circuit_breaker_transitions_total"]["closed->open"] = 3
-        gateway._metric_counters["circuit_breaker_transitions_total"]["open->half_open"] = 1
+        gateway._metric_counters["circuit_breaker_transitions_total"][
+            "closed->open"
+        ] = 3
+        gateway._metric_counters["circuit_breaker_transitions_total"][
+            "open->half_open"
+        ] = 1
 
         routes = _extract_http_routes()
         response = await routes["/metrics"](Mock())
         body = response.body.decode("utf-8")
 
-        assert 'tool_compass_circuit_breaker_transitions_total{from="closed",to="open",breaker="ollama"} 3' in body
-        assert 'tool_compass_circuit_breaker_transitions_total{from="open",to="half_open",breaker="ollama"} 1' in body
+        assert (
+            'tool_compass_circuit_breaker_transitions_total{from="closed",to="open",breaker="ollama"} 3'
+            in body
+        )
+        assert (
+            'tool_compass_circuit_breaker_transitions_total{from="open",to="half_open",breaker="ollama"} 1'
+            in body
+        )
 
         # Cleanup.
         gateway._metric_counters["circuit_breaker_transitions_total"].clear()
@@ -625,7 +643,10 @@ class TestHttpMetrics:
         response = await routes["/metrics"](Mock())
         body = response.body.decode("utf-8")
 
-        assert 'tool_compass_degraded_responses_total{reason="ollama_unavailable"} 7' in body
+        assert (
+            'tool_compass_degraded_responses_total{reason="ollama_unavailable"} 7'
+            in body
+        )
 
         gateway._metric_counters["degraded_responses_total"].clear()
 
@@ -644,15 +665,17 @@ class TestHttpMetrics:
 
         # Patch get_stats to surface the relevant gauges.
         original_get_stats = test_index.get_stats
-        test_index.get_stats = Mock(return_value={
-            "total_tools": 100,
-            "by_category": {},
-            "by_server": {},
-            "index_age_seconds": 3600,
-            "orphaned_vector_count": 5,
-            "hnsw_search_latency_ms_p95": 12.0,
-            "hnsw": {"ef_search": 80},
-        })
+        test_index.get_stats = Mock(
+            return_value={
+                "total_tools": 100,
+                "by_category": {},
+                "by_server": {},
+                "index_age_seconds": 3600,
+                "orphaned_vector_count": 5,
+                "hnsw_search_latency_ms_p95": 12.0,
+                "hnsw": {"ef_search": 80},
+            }
+        )
 
         try:
             routes = _extract_http_routes()
@@ -738,9 +761,7 @@ class TestHttpMetrics:
         assert "tool_compass_ollama_available 1" in body
 
     @pytest.mark.asyncio
-    async def test_metrics_escapes_labels(
-        self, test_index, test_config_with_backends
-    ):
+    async def test_metrics_escapes_labels(self, test_index, test_config_with_backends):
         """Backend names with special chars are escaped in label values."""
         import gateway
 
@@ -753,11 +774,13 @@ class TestHttpMetrics:
         mgr = Mock()
         mgr.config = test_config_with_backends
         # Name with a backslash + quote -> needs escaping.
-        mgr.get_stats = Mock(return_value={
-            "configured_backends": ['back\\quoted"name'],
-            "connected_backends": [],
-            "stats": {},
-        })
+        mgr.get_stats = Mock(
+            return_value={
+                "configured_backends": ['back\\quoted"name'],
+                "connected_backends": [],
+                "stats": {},
+            }
+        )
         gateway._backend_manager = mgr
 
         routes = _extract_http_routes()
@@ -796,7 +819,10 @@ class TestHttpMetricsEmptyDefaults:
         response = await routes["/metrics"](Mock())
         body = response.body.decode("utf-8")
 
-        assert 'tool_compass_circuit_breaker_transitions_total{from="closed",to="closed",breaker="ollama"} 0' in body
+        assert (
+            'tool_compass_circuit_breaker_transitions_total{from="closed",to="closed",breaker="ollama"} 0'
+            in body
+        )
 
     @pytest.mark.asyncio
     async def test_metrics_zero_fallback_emits_placeholder(
@@ -836,7 +862,10 @@ class TestHttpMetricsEmptyDefaults:
         response = await routes["/metrics"](Mock())
         body = response.body.decode("utf-8")
 
-        assert 'tool_compass_degraded_responses_total{reason="ollama_unavailable"} 0' in body
+        assert (
+            'tool_compass_degraded_responses_total{reason="ollama_unavailable"} 0'
+            in body
+        )
 
 
 # =============================================================================
@@ -863,7 +892,9 @@ class TestRunHttpHostEnvVarWarning:
                 _extract_http_routes()
             # WARNING about non-loopback was emitted.
             assert any(
-                "non-loopback" in r.message or "non-loopback" in str(r) or "0.0.0.0" in r.message
+                "non-loopback" in r.message
+                or "non-loopback" in str(r)
+                or "0.0.0.0" in r.message
                 for r in caplog.records
             )
         finally:
@@ -887,10 +918,7 @@ class TestRunHttpHostEnvVarWarning:
             with caplog.at_level("WARNING"):
                 _extract_http_routes()
             # No 'non-loopback' warning.
-            assert not any(
-                "non-loopback" in (r.message or "")
-                for r in caplog.records
-            )
+            assert not any("non-loopback" in (r.message or "") for r in caplog.records)
         finally:
             if old_host is None:
                 os.environ.pop("HOST", None)
@@ -968,7 +996,7 @@ def _parse_dockerfile_stages(dockerfile_text: str) -> dict[str, dict]:
                         current["env"][key] = val
             elif env_tokens:
                 key = env_tokens[0]
-                val = rest[len(key):].strip()
+                val = rest[len(key) :].strip()
                 current["env"][key] = val
         elif current is not None and instr in ("ENTRYPOINT", "CMD"):
             target_key = instr.lower()
@@ -1296,9 +1324,7 @@ class TestRunHttpFailClosedOffLoopback:
         # Valid bearer token passes through to inner app.
         auth_header = [(b"authorization", f"Bearer {made_up_tok}".encode("latin-1"))]
         assert (
-            asyncio.run(
-                _drive_asgi_http(wrapped_app, path="/mcp", headers=auth_header)
-            )
+            asyncio.run(_drive_asgi_http(wrapped_app, path="/mcp", headers=auth_header))
             == 200
         )
         assert inner_calls == ["/mcp"]
@@ -1310,9 +1336,7 @@ class TestRunHttpFailClosedOffLoopback:
         )
         assert inner_calls == ["/mcp", "/health"]
 
-    def test_loopback_no_token_starts_as_today(
-        self, monkeypatch, tmp_path, caplog
-    ):
+    def test_loopback_no_token_starts_as_today(self, monkeypatch, tmp_path, caplog):
         import gateway
 
         fake_uvicorn, _, _ = _make_fake_uvicorn()
@@ -1332,9 +1356,7 @@ class TestRunHttpFailClosedOffLoopback:
             # just transport. Assert transport selection, not the exact kwargs.
             mock_mcp_run.assert_called_once()
             assert mock_mcp_run.call_args.kwargs.get("transport") == "streamable-http"
-            assert not any(
-                "non-loopback" in r.getMessage() for r in caplog.records
-            )
+            assert not any("non-loopback" in r.getMessage() for r in caplog.records)
         fake_uvicorn.Server.assert_not_called()
 
     def test_loopback_case_and_whitespace_host_normalized_without_warning(
@@ -1367,9 +1389,7 @@ class TestRunHttpFailClosedOffLoopback:
                 assert mock_mcp_run.call_args.kwargs.get("host") == expected_bind
             mock_mcp_run.assert_called_once()
             assert mock_mcp_run.call_args.kwargs.get("transport") == "streamable-http"
-            assert not any(
-                "non-loopback" in r.getMessage() for r in caplog.records
-            )
+            assert not any("non-loopback" in r.getMessage() for r in caplog.records)
 
     def test_cli_serve_http_non_loopback_no_token_exits_2(
         self, monkeypatch, tmp_path, capsys

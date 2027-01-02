@@ -592,9 +592,7 @@ def _skip_unless_ollama_true(result, request) -> None:
         return
     expr = getattr(request.config.option, "markexpr", "") or ""
     if "integration" in expr and "not integration" not in expr:
-        pytest.fail(
-            "health_check() returned False under pytest -m integration"
-        )
+        pytest.fail("health_check() returned False under pytest -m integration")
     pytest.skip("Ollama not available")
 
 
@@ -762,9 +760,7 @@ def _ok_embed_response():
     """A 200-OK httpx-like response carrying a valid embedding."""
     resp = Mock()
     resp.status_code = 200
-    resp.json.return_value = {
-        "embeddings": [np.random.randn(EMBEDDING_DIM).tolist()]
-    }
+    resp.json.return_value = {"embeddings": [np.random.randn(EMBEDDING_DIM).tolist()]}
     return resp
 
 
@@ -844,9 +840,9 @@ class TestConcurrencyCapMultiLoop:
             f"RuntimeError(s): {errors}"
         )
         assert results_seen, "no thread completed an embed"
-        assert all(c == n_concurrent for c in results_seen), (
-            f"each loop should embed {n_concurrent} texts; got {results_seen}"
-        )
+        assert all(
+            c == n_concurrent for c in results_seen
+        ), f"each loop should embed {n_concurrent} texts; got {results_seen}"
 
     def test_sequential_loops_reuse_then_rebind_cleanly(self):
         """A simpler, deterministic form: loop A forms waiters on the global
@@ -883,6 +879,7 @@ class TestMetricsTotalCallsAccounting:
         """One embed: 2 failed attempts (HTTP 500) then success ->
         total_calls == 1.
         """
+
         # No real backoff sleeps.
         async def _no_sleep(_s):
             return None
@@ -933,9 +930,7 @@ class TestMetricsTotalCallsAccounting:
         mock_client.post = AsyncMock(return_value=_ok_embed_response())
         try:
             before = emb.get_stats()["total_calls"]
-            with patch.object(
-                emb, "_get_client", AsyncMock(return_value=mock_client)
-            ):
+            with patch.object(emb, "_get_client", AsyncMock(return_value=mock_client)):
                 await emb.embed("once")
             after = emb.get_stats()["total_calls"]
             assert after - before == 1
@@ -1108,9 +1103,7 @@ class TestOpenAICompatibleProvider:
         models = Mock()
         models.status_code = 200
         models.content = b'{"data":[]}'
-        models.json.return_value = {
-            "data": [{"id": "text-embedding-3-small"}]
-        }
+        models.json.return_value = {"data": [{"id": "text-embedding-3-small"}]}
         mock_client = AsyncMock()
         mock_client.get = AsyncMock(return_value=models)
         mock_client.post = AsyncMock()
@@ -1195,9 +1188,7 @@ class TestProviderRegistry:
         assert "openai-compatible" in names
 
     def test_create_provider_builds_requested(self):
-        p = embedder_module.create_provider(
-            "openai", base_url="http://x:1", model="m"
-        )
+        p = embedder_module.create_provider("openai", base_url="http://x:1", model="m")
         assert isinstance(p, embedder_module.OpenAICompatibleProvider)
         assert p.endpoint_path == "/v1/embeddings"
 

@@ -116,7 +116,11 @@ async def test_compass_chains_run_action_exists():
     import gateway
 
     result = await gateway.compass_chains(action="not-a-real-action")
-    assert "error" in result or "error_envelope" in result or result.get("success") is False
+    assert (
+        "error" in result
+        or "error_envelope" in result
+        or result.get("success") is False
+    )
 
 
 @pytest.mark.asyncio
@@ -238,5 +242,3 @@ def test_backend_breaker_trips_and_recovers():
     stats.record_call(success=False, latency_ms=2)
     stats.record_call(success=True, latency_ms=2)
     stats.record_call(outcome="not-a-real-outcome", latency_ms=1)
-
-

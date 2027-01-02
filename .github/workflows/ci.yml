@@ -94,13 +94,8 @@ jobs:
 
       # CT-B-018: run the pre-commit hooks (ruff format + ruff check +
       # standard hygiene + gitleaks). Same hooks the contributor runs
-      # locally; this is the CI-side enforcement. Soft-fail for the first
-      # cycle to surface formatting drift without blocking PRs while
-      # contributors install pre-commit locally.
-      # TODO(swarm): flip continue-on-error to false after one full release
-      # cycle so the pre-commit gate becomes blocking.
+      # locally; blocking CI gate (486018aa).
       - name: Run pre-commit hooks
-        continue-on-error: true
         uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd # v3.0.1
 
       # CDS-FT-001: SCORECARD drift guard — now BLOCKING. The dogfood-swarm v3
@@ -116,15 +111,13 @@ jobs:
           fi
 
       # CT-B-008 cross-domain: verify that /metrics emits the expected
-      # Four Golden Signals surface. Soft-fail because the saturation
-      # gauges land in BE-B-002 (backend domain); flip to fatal once that
-      # work merges.
+      # Four Golden Signals surface (blocking CI gate — 486018aa; saturation
+      # gauges remain warn-only inside scripts/verify-metrics.sh until BE-B-002).
       - name: Verify metrics surface (Four Golden Signals)
-        continue-on-error: true
         run: |
           if [ -f Makefile ] && grep -q "^verify-metrics:" Makefile; then
-            python -m pip install --require-hashes --no-deps -r requirements/runtime.txt || true
-            make verify-metrics || true
+            python -m pip install --require-hashes --no-deps -r requirements/runtime.txt
+            make verify-metrics
           else
             echo "Makefile verify-metrics target missing — skipping"
           fi
@@ -522,7 +515,6 @@ jobs:
       - name: Run integration tests
         run: |
           pytest -v -m integration
-        continue-on-error: true  # Integration tests may be flaky
 
   docker:
     name: Docker ${{ matrix.target }}

@@ -72,9 +72,9 @@ class TestBEA001CircuitBreakerStateCalledAsMethod:
         )
         # And no attribute-only lookups of the same name.
         bad = re.findall(r"\.circuit_breaker_state(?!\s*\()", text)
-        assert not bad, (
-            f"circuit_breaker_state referenced as attribute (no parens) at: {bad}"
-        )
+        assert (
+            not bad
+        ), f"circuit_breaker_state referenced as attribute (no parens) at: {bad}"
 
 
 # =============================================================================
@@ -90,9 +90,7 @@ class TestBEA003CheckSameThreadFalse:
     drops the flag will fail this test loudly."""
 
     @pytest.mark.asyncio
-    async def test_indexer_db_allows_cross_thread_access(
-        self, test_index
-    ):
+    async def test_indexer_db_allows_cross_thread_access(self, test_index):
         # If check_same_thread=False is set, executing a SELECT from a non-
         # owning thread succeeds. If the flag regressed to default True,
         # sqlite3 raises ProgrammingError.
@@ -100,9 +98,7 @@ class TestBEA003CheckSameThreadFalse:
 
         def worker():
             try:
-                cur = test_index.db.execute(
-                    "SELECT COUNT(*) AS c FROM tools"
-                )
+                cur = test_index.db.execute("SELECT COUNT(*) AS c FROM tools")
                 result_holder["count"] = cur.fetchone()["c"]
             except sqlite3.ProgrammingError as e:
                 result_holder["error"] = e
@@ -196,9 +192,7 @@ class TestBEA005AddChainResolvesCanonicalId:
     The fix re-SELECTs by chain_name."""
 
     @pytest.mark.asyncio
-    async def test_add_chain_uses_canonical_id_on_conflict(
-        self, test_chain_indexer
-    ):
+    async def test_add_chain_uses_canonical_id_on_conflict(self, test_chain_indexer):
         # First add — fresh row.
         c1 = await test_chain_indexer.add_chain(
             name="test:flow",
@@ -262,9 +256,7 @@ class TestBEA2001ReplaceDeletedOnUpdate:
         )
 
     @pytest.mark.asyncio
-    async def test_chain_indexer_conflict_path_does_not_raise(
-        self, test_chain_indexer
-    ):
+    async def test_chain_indexer_conflict_path_does_not_raise(self, test_chain_indexer):
         # Add and re-add — the second call hits the ON CONFLICT branch in
         # SQLite AND the duplicate-label branch in HNSW.
         await test_chain_indexer.add_chain(

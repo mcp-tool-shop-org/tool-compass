@@ -265,8 +265,7 @@ class ChainIndexer:
         need = [c for c in chains if c.embedding is None]
         if need:
             texts = [
-                (c.embedding_text or self.create_chain_embedding_text(c))
-                for c in need
+                (c.embedding_text or self.create_chain_embedding_text(c)) for c in need
             ]
             for chain, text in zip(need, texts):
                 chain.embedding_text = text
@@ -417,9 +416,7 @@ class ChainIndexer:
             # BE-A2-002: pass allow_replace_deleted=True at load so the
             # restored chain index supports mark_deleted + replace_deleted on
             # add_chain's ON CONFLICT path after a restart.
-            self.index.load_index(
-                str(self.index_path), allow_replace_deleted=True
-            )
+            self.index.load_index(str(self.index_path), allow_replace_deleted=True)
             self.index.set_ef(CHAIN_HNSW_EF_SEARCH)
 
             # Build ID mapping
@@ -470,10 +467,12 @@ class ChainIndexer:
             # Cast numpy int64 → Python int so dict lookup matches int keys.
             chain = self._id_to_chain.get(int(label))
             if chain:
-                results.append(ChainSearchResult(
-                    chain=chain,
-                    score=float(similarity)  # Convert numpy float to Python float
-                ))
+                results.append(
+                    ChainSearchResult(
+                        chain=chain,
+                        score=float(similarity),  # Convert numpy float to Python float
+                    )
+                )
 
         # Sort by score and limit
         results.sort(key=lambda x: x.score, reverse=True)
@@ -606,9 +605,7 @@ class ChainIndexer:
                 try:
                     self.index.mark_deleted(chain_id)
                 except RuntimeError as mark_err:
-                    logger.debug(
-                        f"mark_deleted({chain_id}) skipped: {mark_err}"
-                    )
+                    logger.debug(f"mark_deleted({chain_id}) skipped: {mark_err}")
                 self.index.add_items(
                     embedding.reshape(1, -1).astype(np.float32),
                     [chain_id],

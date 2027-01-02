@@ -291,9 +291,9 @@ class TestRedactConfig:
 
         blob = json.dumps(redacted)
         for secret in self._secret_values():
-            assert secret not in blob, (
-                f"secret value leaked into redacted dump: {secret!r}"
-            )
+            assert (
+                secret not in blob
+            ), f"secret value leaked into redacted dump: {secret!r}"
 
         backends = redacted["backends"]
         # Header value redacted, but the 'Authorization' key still visible.
@@ -314,21 +314,25 @@ class TestRedactConfig:
         """End-to-end: a config file with resolved ${VAR} secrets in a
         header + env must not surface those secret values from doctor()."""
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {
-                "remote": {
-                    "type": "http",
-                    "url": "http://localhost:9000/mcp",
-                    "headers": {"Authorization": "Bearer ${MY_API_TOKEN}"},
-                },
-                "local": {
-                    "type": "stdio",
-                    "command": "python",
-                    "args": ["-m", "server", "${MY_CLI_ARG}"],
-                    "env": {"GITHUB_TOKEN": "${MY_GH_TOKEN}"},
-                },
-            }
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {
+                        "remote": {
+                            "type": "http",
+                            "url": "http://localhost:9000/mcp",
+                            "headers": {"Authorization": "Bearer ${MY_API_TOKEN}"},
+                        },
+                        "local": {
+                            "type": "stdio",
+                            "command": "python",
+                            "args": ["-m", "server", "${MY_CLI_ARG}"],
+                            "env": {"GITHUB_TOKEN": "${MY_GH_TOKEN}"},
+                        },
+                    }
+                }
+            )
+        )
 
         # built at runtime so secret scanners don't flag a test fixture
         gh_env_secret = "ghp" + "_live_env_secret_222"
@@ -380,8 +384,7 @@ class TestRedactUrlCredentials:
 
         # No credentials -> unchanged, host:port intact.
         assert (
-            redact_url_credentials("http://localhost:11434")
-            == "http://localhost:11434"
+            redact_url_credentials("http://localhost:11434") == "http://localhost:11434"
         )
 
     def test_redact_config_scrubs_ollama_url_userinfo(self):
@@ -398,10 +401,14 @@ class TestRedactUrlCredentials:
         """End-to-end: doctor() must not surface the ollama_url userinfo secret
         but must keep host:port for diagnosability."""
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "ollama_url": "http://u:${OLLAMA_PW}@h:11434",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "ollama_url": "http://u:${OLLAMA_PW}@h:11434",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "OLLAMA_PW": "livesecret",
@@ -432,10 +439,10 @@ class TestValidateAndClampCoercion:
         defaults = CompassConfig()
         data = {
             "backends": {},
-            "min_confidence": "high",          # non-numeric string
-            "default_top_k": None,             # null
-            "sync_polling_interval": "soon",   # non-numeric string
-            "hot_cache_size": None,            # null
+            "min_confidence": "high",  # non-numeric string
+            "default_top_k": None,  # null
+            "sync_polling_interval": "soon",  # non-numeric string
+            "hot_cache_size": None,  # null
             "chain_detection_min_occurrences": "lots",
             "ollama_breaker_failure_threshold": None,
             "ollama_breaker_open_seconds": "forever",
@@ -461,8 +468,7 @@ class TestValidateAndClampCoercion:
             == defaults.ollama_breaker_failure_threshold
         )
         assert (
-            config.ollama_breaker_open_seconds
-            == defaults.ollama_breaker_open_seconds
+            config.ollama_breaker_open_seconds == defaults.ollama_breaker_open_seconds
         )
         assert config.ollama_retry_attempts == defaults.ollama_retry_attempts
         assert config.hnsw_m == defaults.hnsw_m
@@ -473,12 +479,16 @@ class TestValidateAndClampCoercion:
         """from_file on a syntactically-valid JSON with bad numeric types
         must load without crashing (the docstring's stated guarantee)."""
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "min_confidence": "high",
-            "default_top_k": None,
-            "embedding_model": "custom-model",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "min_confidence": "high",
+                    "default_top_k": None,
+                    "embedding_model": "custom-model",
+                }
+            )
+        )
         with patch.dict(os.environ, {"TOOL_COMPASS_CONFIG": str(config_file)}):
             config = load_config()  # must not raise
         # Non-numeric fields untouched, numeric fields reset to defaults.
@@ -588,23 +598,17 @@ class TestTopChainsCacheSizeClamp:
         Old behavior: -3 passed straight through to chains[:-3], silently
         dropping the last three chains. This asserts the clamp, failing pre-fix.
         """
-        config = CompassConfig.from_dict(
-            {"backends": {}, "top_chains_cache_size": -3}
-        )
+        config = CompassConfig.from_dict({"backends": {}, "top_chains_cache_size": -3})
         assert config.top_chains_cache_size == 0
 
     def test_zero_top_chains_cache_size_preserved(self):
         """0 is allowed (disables the cache) and not bumped up."""
-        config = CompassConfig.from_dict(
-            {"backends": {}, "top_chains_cache_size": 0}
-        )
+        config = CompassConfig.from_dict({"backends": {}, "top_chains_cache_size": 0})
         assert config.top_chains_cache_size == 0
 
     def test_string_top_chains_cache_size_coerced(self):
         """A numeric string is coerced through the coerce loop."""
-        config = CompassConfig.from_dict(
-            {"backends": {}, "top_chains_cache_size": "8"}
-        )
+        config = CompassConfig.from_dict({"backends": {}, "top_chains_cache_size": "8"})
         assert config.top_chains_cache_size == 8
 
     def test_non_numeric_top_chains_cache_size_resets_to_default(self):
@@ -694,12 +698,16 @@ class TestEmbeddingProviderConfig:
 
     def test_doctor_does_not_leak_embedding_api_key(self, tmp_path):
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "embedding_provider": "openai",
-            "embedding_base_url": "http://x:1",
-            "embedding_api_key": "${MY_EMBED_KEY}",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "embedding_provider": "openai",
+                    "embedding_base_url": "http://x:1",
+                    "embedding_api_key": "${MY_EMBED_KEY}",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "MY_EMBED_KEY": "live_embed_secret_777",
@@ -712,12 +720,16 @@ class TestEmbeddingProviderConfig:
 
     def test_env_var_overrides_api_key(self, tmp_path):
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "embedding_provider": "openai",
-            "embedding_base_url": "http://x:1",
-            "embedding_api_key": "file-key",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "embedding_provider": "openai",
+                    "embedding_base_url": "http://x:1",
+                    "embedding_api_key": "file-key",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "TOOL_COMPASS_EMBEDDING_API_KEY": "env-wins-key",
@@ -729,10 +741,14 @@ class TestEmbeddingProviderConfig:
 
     def test_empty_env_api_key_does_not_blank_file_value(self, tmp_path):
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "embedding_api_key": "file-key",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "embedding_api_key": "file-key",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "TOOL_COMPASS_EMBEDDING_API_KEY": "",  # exported but empty
@@ -1065,8 +1081,7 @@ class TestSearchAndRetentionConfig:
             {"backends": {}, "analytics_retention_days": "forever"}
         )
         assert (
-            config.analytics_retention_days
-            == CompassConfig().analytics_retention_days
+            config.analytics_retention_days == CompassConfig().analytics_retention_days
         )
 
 
@@ -1096,10 +1111,14 @@ class TestGatewayAuthToken:
     def test_doctor_does_not_leak_gateway_auth_token(self, tmp_path):
         """End-to-end: a ${VAR}-resolved token must not surface from doctor()."""
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "gateway_auth_token": "${MY_GATEWAY_TOKEN}",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "gateway_auth_token": "${MY_GATEWAY_TOKEN}",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "MY_GATEWAY_TOKEN": "live_gateway_secret_444",
@@ -1125,10 +1144,14 @@ class TestGatewayAuthToken:
     def test_env_var_overrides_file_value(self, tmp_path):
         """The env var wins over a file value (operator-intent signal)."""
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "gateway_auth_token": "file-token",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "gateway_auth_token": "file-token",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "TOOL_COMPASS_GATEWAY_AUTH_TOKEN": "env-token",
@@ -1139,10 +1162,14 @@ class TestGatewayAuthToken:
 
     def test_empty_env_does_not_blank_file_value(self, tmp_path):
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {},
-            "gateway_auth_token": "file-token",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {},
+                    "gateway_auth_token": "file-token",
+                }
+            )
+        )
         env = {
             "TOOL_COMPASS_CONFIG": str(config_file),
             "TOOL_COMPASS_GATEWAY_AUTH_TOKEN": "",  # exported but empty
@@ -1171,11 +1198,7 @@ class TestBackendNameColonRejected:
 
         with pytest.raises(ValueError, match=r"contains ':'"):
             CompassConfig.from_dict(
-                {
-                    "backends": {
-                        "grp:svc": {"type": "stdio", "command": "python"}
-                    }
-                }
+                {"backends": {"grp:svc": {"type": "stdio", "command": "python"}}}
             )
 
     def test_colon_in_http_backend_name_rejected(self):
@@ -1184,11 +1207,7 @@ class TestBackendNameColonRejected:
 
         with pytest.raises(ValueError, match=r"contains ':'"):
             CompassConfig.from_dict(
-                {
-                    "backends": {
-                        "github:org": {"type": "http", "url": "http://x:1"}
-                    }
-                }
+                {"backends": {"github:org": {"type": "http", "url": "http://x:1"}}}
             )
 
     def test_colon_in_import_backend_name_rejected(self):
@@ -1197,11 +1216,7 @@ class TestBackendNameColonRejected:
 
         with pytest.raises(ValueError, match=r"contains ':'"):
             CompassConfig.from_dict(
-                {
-                    "backends": {
-                        "internal:secure": {"type": "import", "module": "m"}
-                    }
-                }
+                {"backends": {"internal:secure": {"type": "import", "module": "m"}}}
             )
 
     def test_error_message_names_the_offending_backend(self):
@@ -1211,11 +1226,7 @@ class TestBackendNameColonRejected:
 
         with pytest.raises(ValueError) as excinfo:
             CompassConfig.from_dict(
-                {
-                    "backends": {
-                        "bad:name": {"type": "stdio", "command": "python"}
-                    }
-                }
+                {"backends": {"bad:name": {"type": "stdio", "command": "python"}}}
             )
         msg = str(excinfo.value)
         assert "bad:name" in msg
@@ -1325,21 +1336,17 @@ class TestStateDirResolution:
         assert resolve_tools_db_path(cfg) == custom_db.resolve()
         assert resolve_state_dir(cfg) == custom_db.resolve().parent
         assert (
-            resolve_hnsw_index_path(cfg)
-            == custom_db.resolve().parent / "compass.hnsw"
+            resolve_hnsw_index_path(cfg) == custom_db.resolve().parent / "compass.hnsw"
         )
         assert (
             resolve_analytics_db_path(cfg)
             == custom_db.resolve().parent / "compass_analytics.db"
         )
         assert (
-            resolve_chain_index_path(cfg)
-            == custom_db.resolve().parent / "chains.hnsw"
+            resolve_chain_index_path(cfg) == custom_db.resolve().parent / "chains.hnsw"
         )
 
-    def test_precedence_explicit_index_dir_over_data_dir(
-        self, tmp_path, monkeypatch
-    ):
+    def test_precedence_explicit_index_dir_over_data_dir(self, tmp_path, monkeypatch):
         """Explicit non-default cfg.index_dir beats TOOL_COMPASS_DATA_DIR."""
         from config import resolve_state_dir, resolve_tools_db_path
 
@@ -1353,11 +1360,15 @@ class TestStateDirResolution:
         assert resolve_tools_db_path(cfg_abs) == abs_dir.resolve() / "tools.db"
 
         cfg_rel = CompassConfig(index_dir="./custom_state")
-        assert resolve_state_dir(cfg_rel) == (tmp_path / "base" / "custom_state").resolve()
+        assert (
+            resolve_state_dir(cfg_rel) == (tmp_path / "base" / "custom_state").resolve()
+        )
 
         # Default "./db" falls through to TOOL_COMPASS_DATA_DIR
         cfg_default = CompassConfig(index_dir="./db")
-        assert resolve_state_dir(cfg_default) == (tmp_path / "data_dir").resolve() / "db"
+        assert (
+            resolve_state_dir(cfg_default) == (tmp_path / "data_dir").resolve() / "db"
+        )
 
     def test_site_packages_and_dist_packages_never_write_next_to_module(
         self, tmp_path, monkeypatch

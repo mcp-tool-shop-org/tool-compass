@@ -93,7 +93,9 @@ class TestBatchedIncrementalSync:
     """e3c66cd2: incremental sync batches embed + SQLite commit + HNSW save."""
 
     @pytest.mark.asyncio
-    async def test_sync_saves_hnsw_once_commits_once_and_batches_embeds(self, tmp_path: Path):
+    async def test_sync_saves_hnsw_once_commits_once_and_batches_embeds(
+        self, tmp_path: Path
+    ):
         dim = 8
         embedder = _make_fake_embedder(dim=dim)
         idx = CompassIndex(
@@ -201,7 +203,9 @@ class TestVectorSearchBatchHydration:
         real_db = idx.db
         proxy = _CountingConnProxy(real_db)
         idx.db = proxy
-        idx._get_tool_by_id = MagicMock(side_effect=AssertionError("N+1 _get_tool_by_id called"))
+        idx._get_tool_by_id = MagicMock(
+            side_effect=AssertionError("N+1 _get_tool_by_id called")
+        )
         try:
             results = await idx.search("utility tool", top_k=10)
         finally:
@@ -209,7 +213,9 @@ class TestVectorSearchBatchHydration:
 
         assert len(results) == 10
         hydrate_queries = [q for q in proxy.queries if "WHERE id IN (" in q]
-        assert len(hydrate_queries) == 1, f"expected 1 batch hydration query, got {proxy.queries}"
+        assert (
+            len(hydrate_queries) == 1
+        ), f"expected 1 batch hydration query, got {proxy.queries}"
         assert not any("WHERE id = ?" in q for q in proxy.queries)
         await idx.close()
 
@@ -239,7 +245,9 @@ class TestCompassSingleScanAndExactLookup:
                 examples=[],
                 raw_schema={
                     "type": "object",
-                    "properties": {"path": {"type": "string", "description": "x" * 2048}},
+                    "properties": {
+                        "path": {"type": "string", "description": "x" * 2048}
+                    },
                 },
             )
             for i in range(10)
@@ -262,15 +270,18 @@ class TestCompassSingleScanAndExactLookup:
 
         # Ensure idx_tools_name_nocase exists.
         indexes = {
-            r[1]
-            for r in idx.db.execute("PRAGMA index_list('tools')").fetchall()
+            r[1] for r in idx.db.execute("PRAGMA index_list('tools')").fetchall()
         }
         assert "idx_tools_name_nocase" in indexes
 
         cfg = CompassConfig(
             backends={
-                "alpha": StdioBackend(command="echo", args=[], description="Documents and files"),
-                "beta": StdioBackend(command="echo", args=[], description="Audio synthesis"),
+                "alpha": StdioBackend(
+                    command="echo", args=[], description="Documents and files"
+                ),
+                "beta": StdioBackend(
+                    command="echo", args=[], description="Audio synthesis"
+                ),
             },
             hybrid_search=True,
             exact_name_boost=True,
@@ -302,26 +313,37 @@ class TestCompassSingleScanAndExactLookup:
             return orig_rank(*args, **kwargs)
 
         try:
-            with patch.object(gateway, "get_config", return_value=cfg), \
-                 patch.object(gateway, "get_index", AsyncMock(return_value=idx)), \
-                 patch.object(gateway, "get_analytics_instance", AsyncMock(return_value=None)), \
-                 patch.object(gateway, "maybe_startup_sync", AsyncMock()), \
-                 patch.object(gateway, "_rank_servers_for_query", side_effect=_spy_rank):
+            with (
+                patch.object(gateway, "get_config", return_value=cfg),
+                patch.object(gateway, "get_index", AsyncMock(return_value=idx)),
+                patch.object(
+                    gateway, "get_analytics_instance", AsyncMock(return_value=None)
+                ),
+                patch.object(gateway, "maybe_startup_sync", AsyncMock()),
+                patch.object(gateway, "_rank_servers_for_query", side_effect=_spy_rank),
+            ):
                 resp = await gateway.compass("read document artifact", top_k=5)
         finally:
             real_db.set_trace_callback(None)
 
         assert resp.get("matches")
         assert rank_calls == 1, f"expected 1 server ranking pass, got {rank_calls}"
-        assert not any("raw_schema" in q for q in sql_log), f"unexpected raw_schema read: {sql_log}"
-        assert not any("lower(name)" in q.lower() for q in sql_log), f"unexpected lower(name) scan: {sql_log}"
+        assert not any(
+            "raw_schema" in q for q in sql_log
+        ), f"unexpected raw_schema read: {sql_log}"
+        assert not any(
+            "lower(name)" in q.lower() for q in sql_log
+        ), f"unexpected lower(name) scan: {sql_log}"
 
         # Verify exact-name lookup works case-insensitively and respects filters.
         hit = gateway._exact_name_boost_lookup(idx, "ALPHA:READ_DOC_0")
         assert hit is not None and hit["tool"] == "alpha:read_doc_0"
         bare_hit = gateway._exact_name_boost_lookup(idx, "synth_audio_2", server="beta")
         assert bare_hit is not None and bare_hit["tool"] == "beta:synth_audio_2"
-        assert gateway._exact_name_boost_lookup(idx, "synth_audio_2", server="alpha") is None
+        assert (
+            gateway._exact_name_boost_lookup(idx, "synth_audio_2", server="alpha")
+            is None
+        )
         assert gateway._exact_name_boost_lookup(idx, "does_not_exist_at_all") is None
 
         await idx.close()
@@ -407,11 +429,17 @@ class TestUiAccessibilityRemediations:
             backends={},
         )
         fake_idx = MagicMock()
-        fake_idx.get_stats.return_value = {"total_tools": 0, "by_server": {}, "by_category": {}}
+        fake_idx.get_stats.return_value = {
+            "total_tools": 0,
+            "by_server": {},
+            "by_category": {},
+        }
         fake_idx.db = None
 
-        with patch.object(ui, "get_index", return_value=fake_idx), \
-             patch.object(ui, "_check_ollama_banner", return_value=""):
+        with (
+            patch.object(ui, "get_index", return_value=fake_idx),
+            patch.object(ui, "_check_ollama_banner", return_value=""),
+        ):
             demo = ui.create_ui()
 
         # Gradio 5 exposes .css; Gradio 6 moves constructor css= to _deprecated_css.
@@ -432,7 +460,7 @@ class TestUiAccessibilityRemediations:
         )
         # Keyboard nav & tabpanel ARIA linkage in JS.
         assert "aria-controls" in blob
-        assert 'role\', \'tabpanel' in blob or "role', 'tabpanel" in blob
+        assert "role', 'tabpanel" in blob or "role', 'tabpanel" in blob
         assert "aria-labelledby" in blob
         for key in ("ArrowDown", "ArrowUp", "Enter", "Escape"):
             assert key in blob
@@ -465,9 +493,7 @@ class TestUiAccessibilityRemediations:
                         }
                     ],
                 },
-                "failures": [
-                    {"tool": "alpha:bad", "error": "timeout", "count": 2}
-                ],
+                "failures": [{"tool": "alpha:bad", "error": "timeout", "count": 2}],
                 "hot_cache": {"size": 1, "tools": ["alpha:read_file"]},
             }
         )
@@ -495,7 +521,14 @@ class TestUiAccessibilityRemediations:
         )
         conn.execute(
             "INSERT INTO tools VALUES (?, ?, ?, ?, ?, ?)",
-            ("alpha:read", "Read data", "file", "alpha", '{"path": "string"}', '["read(path=\'a\')"]'),
+            (
+                "alpha:read",
+                "Read data",
+                "file",
+                "alpha",
+                '{"path": "string"}',
+                "[\"read(path='a')\"]",
+            ),
         )
         fake_idx = MagicMock(db=conn)
         with patch.object(ui, "get_index", return_value=fake_idx):
@@ -531,15 +564,19 @@ class TestUiAccessibilityRemediations:
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=True)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", return_value=fake_idx), \
-             patch.object(ui, "get_analytics_instance", return_value=fake_analytics), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", return_value=fake_idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
 
         assert 'role="status"' in out
         assert 'aria-live="polite"' in out
-        assert "Progressive disclosure: <span aria-hidden=\"true\">✅</span> Enabled" in out
-        assert "Auto sync: <span aria-hidden=\"true\">❌</span> Disabled" in out
+        assert (
+            'Progressive disclosure: <span aria-hidden="true">✅</span> Enabled' in out
+        )
+        assert 'Auto sync: <span aria-hidden="true">❌</span> Disabled' in out
         assert "<h2" in out
         assert "<h3" in out
         assert "<h4" not in out

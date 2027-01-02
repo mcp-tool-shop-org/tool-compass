@@ -78,7 +78,11 @@ class TestVersionConsistency:
     def test_cli_version_flag(self):
         """Verify the gateway module can be imported without crashing."""
         result = subprocess.run(
-            [sys.executable, "-c", "from _version import __version__; print(__version__)"],
+            [
+                sys.executable,
+                "-c",
+                "from _version import __version__; print(__version__)",
+            ],
             capture_output=True,
             text=True,
             cwd=str(ROOT),

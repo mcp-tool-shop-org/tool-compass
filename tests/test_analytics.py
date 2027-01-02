@@ -270,9 +270,7 @@ class TestChainDetection:
         assert isinstance(chains, list)
 
     @pytest.mark.asyncio
-    async def test_subsequence_counted_once_per_real_occurrence(
-        self, test_analytics
-    ):
+    async def test_subsequence_counted_once_per_real_occurrence(self, test_analytics):
         """ANL-A-004: a single real occurrence of a subsequence must be
         counted exactly once.
 
@@ -287,9 +285,7 @@ class TestChainDetection:
 
         # Strictly distinct tools => no subsequence ever truly repeats.
         for name in ["test:a", "test:b", "test:c", "test:d", "test:e", "test:f"]:
-            await test_analytics.record_tool_call(
-                name, success=True, latency_ms=1.0
-            )
+            await test_analytics.record_tool_call(name, success=True, latency_ms=1.0)
 
         db = test_analytics._get_db()
         rows = db.execute(
@@ -328,9 +324,7 @@ class TestChainDetection:
         # [a,b] pair genuinely occurs twice as a fresh suffix.
         seq = ["test:a", "test:b", "test:x", "test:y", "test:a", "test:b"]
         for name in seq:
-            await test_analytics.record_tool_call(
-                name, success=True, latency_ms=1.0
-            )
+            await test_analytics.record_tool_call(name, success=True, latency_ms=1.0)
 
         db = test_analytics._get_db()
         ab = db.execute(
@@ -390,9 +384,7 @@ class TestRetentionPrune:
         return db.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"]
 
     @pytest.mark.asyncio
-    async def test_prune_deletes_only_old_rows_and_returns_count(
-        self, test_analytics
-    ):
+    async def test_prune_deletes_only_old_rows_and_returns_count(self, test_analytics):
         """prune_old_records(30) deletes only rows older than 30 days across
         BOTH tables, returns the total deleted, and leaves recent rows."""
         # 2 old tool_calls (well past the window), 1 recent tool_call.
@@ -657,9 +649,7 @@ class TestCloseConcurrency:
     async def test_close_refuses_reopen(self, test_analytics):
         """After close(), a subsequent record must NOT silently reopen the DB."""
         # Open + use the DB once.
-        await test_analytics.record_tool_call(
-            "test:warm", success=True, latency_ms=1.0
-        )
+        await test_analytics.record_tool_call("test:warm", success=True, latency_ms=1.0)
         assert test_analytics.db is not None
 
         test_analytics.close()
@@ -669,9 +659,9 @@ class TestCloseConcurrency:
         await test_analytics.record_tool_call(
             "test:after_close", success=True, latency_ms=1.0
         )
-        assert test_analytics.db is None, (
-            "close() must refuse reopen; DB handle was resurrected"
-        )
+        assert (
+            test_analytics.db is None
+        ), "close() must refuse reopen; DB handle was resurrected"
 
     @pytest.mark.asyncio
     async def test_concurrent_close_and_record_no_crash(self, test_analytics):
@@ -762,7 +752,9 @@ class TestStateDirIsolation:
 
             ci = ci_mod.get_chain_indexer(mock_embedder, an)
             assert ci.index_path == isolated_dir.resolve() / "chains.hnsw"
-            assert ci.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+            assert (
+                ci.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+            )
             await ci.add_chain(
                 name="jam_lookup",
                 tools=["jam:list_songs", "jam:play_song"],
@@ -774,7 +766,9 @@ class TestStateDirIsolation:
             assert (isolated_dir / "chains.backend").exists()
 
             sm = sm_mod.SyncManager(CompassConfig(), Mock(), Mock())
-            assert sm.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+            assert (
+                sm.analytics_db_path == isolated_dir.resolve() / "compass_analytics.db"
+            )
         finally:
             if sm is not None:
                 sm.close()

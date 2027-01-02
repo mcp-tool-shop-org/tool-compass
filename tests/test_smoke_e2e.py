@@ -101,17 +101,17 @@ async def test_e2e_build_search_describe_execute(tmp_path: Path):
     )
     try:
         build_result = await index.build_index(FAKE_TOOLS)
-        assert build_result["tools_indexed"] == len(FAKE_TOOLS), (
-            "build step failed — wrong tool count indexed"
-        )
+        assert build_result["tools_indexed"] == len(
+            FAKE_TOOLS
+        ), "build step failed — wrong tool count indexed"
 
         # 3. Search — golden embedder, exact top hit (not "any of FAKE_TOOLS").
         results = await index.search("read a file", top_k=3)
         assert results, "search step failed — no results returned"
         top = results[0]
-        assert top.tool.name == "smoke:tool_one", (
-            f"search step failed — expected smoke:tool_one on top, got {top.tool.name}"
-        )
+        assert (
+            top.tool.name == "smoke:tool_one"
+        ), f"search step failed — expected smoke:tool_one on top, got {top.tool.name}"
 
         # 4. Describe the matched tool (direct DB path, matches gateway.describe).
         described = index._get_tool_by_id(
@@ -131,12 +131,12 @@ async def test_e2e_build_search_describe_execute(tmp_path: Path):
         manager._backends["smoke"] = conn
         manager._tool_index[described.name] = "smoke"
         exec_result = await manager.execute_tool(described.name, {})
-        assert conn.qualified_names == ["smoke:tool_one"], (
-            f"execute step failed — stub saw {conn.qualified_names!r}"
-        )
-        assert exec_result["success"] is True, (
-            "execute step failed — backend returned unsuccessful"
-        )
+        assert conn.qualified_names == [
+            "smoke:tool_one"
+        ], f"execute step failed — stub saw {conn.qualified_names!r}"
+        assert (
+            exec_result["success"] is True
+        ), "execute step failed — backend returned unsuccessful"
     finally:
         # TST-B-010 — guaranteed close.
         await index.close()

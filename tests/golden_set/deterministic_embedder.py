@@ -134,9 +134,7 @@ _CONCEPT_BASIS: np.ndarray = _RNG.standard_normal(
     (len(_CONCEPTS), EMBEDDING_DIM)
 ).astype(np.float32)
 # Normalize each row so summing isn't biased toward larger random vectors.
-_CONCEPT_BASIS = _CONCEPT_BASIS / np.linalg.norm(
-    _CONCEPT_BASIS, axis=1, keepdims=True
-)
+_CONCEPT_BASIS = _CONCEPT_BASIS / np.linalg.norm(_CONCEPT_BASIS, axis=1, keepdims=True)
 
 _WORD_RE = re.compile(r"[a-zA-Z]+")
 

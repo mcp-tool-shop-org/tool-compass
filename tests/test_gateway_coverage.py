@@ -295,9 +295,7 @@ class TestLexicalSearchFallback:
         assert _lexical_search_fallback(test_index, "    ", 5, None, None) == []
 
     @pytest.mark.asyncio
-    async def test_name_match_higher_confidence_than_description(
-        self, test_index
-    ):
+    async def test_name_match_higher_confidence_than_description(self, test_index):
         from gateway import _lexical_search_fallback
 
         # "read_file" is in tool name -> 0.6 confidence
@@ -450,9 +448,7 @@ class TestCompassFallback:
 
         from gateway import compass
 
-        result = await compass(
-            intent="read_file", top_k=2, include_chains=True
-        )
+        result = await compass(intent="read_file", top_k=2, include_chains=True)
         # compass() should not propagate the chain failure.
         assert "matches" in result
         # And it stamped a warning.
@@ -546,9 +542,9 @@ class TestDescribeErrorPaths:
         self, test_index, test_config
     ):
         """A sqlite error on the index lookup must:
-          - flip _health_state['index_available'] to False
-          - fall through to the backend lookup path
-          - still return a response (not raise)."""
+        - flip _health_state['index_available'] to False
+        - fall through to the backend lookup path
+        - still return a response (not raise)."""
         import gateway
 
         gateway._compass_index = test_index
@@ -557,11 +553,13 @@ class TestDescribeErrorPaths:
 
         # Mock the backend manager to return a schema for fallback.
         mock_mgr = Mock()
-        mock_mgr.get_tool_schema = Mock(return_value={
-            "name": "test:tool",
-            "description": "Backend served this",
-            "parameters": {},
-        })
+        mock_mgr.get_tool_schema = Mock(
+            return_value={
+                "name": "test:tool",
+                "description": "Backend served this",
+                "parameters": {},
+            }
+        )
         gateway._backend_manager = mock_mgr
 
         # Substitute index.db with a Mock that raises sqlite3.OperationalError
@@ -585,7 +583,9 @@ class TestDescribeErrorPaths:
         # And the response contains a "warnings" hint mentioning index
         # unhealthy + the rebuild action.
         assert "warnings" in result
-        assert any("rebuild" in w.lower() or "compass_sync" in w for w in result["warnings"])
+        assert any(
+            "rebuild" in w.lower() or "compass_sync" in w for w in result["warnings"]
+        )
 
     @pytest.mark.asyncio
     async def test_describe_not_found_returns_nearest_tools(
@@ -718,9 +718,7 @@ class TestExecuteUnhandledException:
     """execute() must trap raises from the backend client."""
 
     @pytest.mark.asyncio
-    async def test_execute_traps_backend_exception(
-        self, test_config
-    ):
+    async def test_execute_traps_backend_exception(self, test_config):
         """A raise from manager.execute_tool() must turn into an
         execute_unhandled_exception envelope, not propagate up."""
         import gateway
@@ -985,9 +983,7 @@ class TestCompassStatusErrorBlocks:
         async def broken_chain():
             raise RuntimeError("chain dead")
 
-        with patch(
-            "gateway.get_chain_indexer_instance", side_effect=broken_chain
-        ):
+        with patch("gateway.get_chain_indexer_instance", side_effect=broken_chain):
             from gateway import compass_status
 
             result = await compass_status()
@@ -1038,9 +1034,7 @@ class TestCompassStatusErrorBlocks:
             return_value={"degraded": True, "reason": "sqlite write failure"}
         )
 
-        with patch(
-            "gateway.get_analytics_instance", AsyncMock(return_value=analytics)
-        ):
+        with patch("gateway.get_analytics_instance", AsyncMock(return_value=analytics)):
             from gateway import compass_status
 
             result = await compass_status()
@@ -1066,9 +1060,7 @@ class TestCompassStatusErrorBlocks:
         analytics._hot_cache = {}
         analytics.get_health = Mock(return_value={"degraded": False, "reason": None})
 
-        with patch(
-            "gateway.get_analytics_instance", AsyncMock(return_value=analytics)
-        ):
+        with patch("gateway.get_analytics_instance", AsyncMock(return_value=analytics)):
             from gateway import compass_status
 
             result = await compass_status()
@@ -1142,9 +1134,7 @@ class TestCompassAuditErrorBlocks:
         async def broken_analytics():
             raise RuntimeError("analytics dead")
 
-        with patch(
-            "gateway.get_analytics_instance", side_effect=broken_analytics
-        ):
+        with patch("gateway.get_analytics_instance", side_effect=broken_analytics):
             from gateway import compass_audit
 
             result = await compass_audit()
@@ -1167,9 +1157,7 @@ class TestCompassAuditErrorBlocks:
         async def broken_chain():
             raise RuntimeError("chains dead")
 
-        with patch(
-            "gateway.get_chain_indexer_instance", side_effect=broken_chain
-        ):
+        with patch("gateway.get_chain_indexer_instance", side_effect=broken_chain):
             from gateway import compass_audit
 
             result = await compass_audit()
@@ -1193,9 +1181,7 @@ class TestCompassAuditErrorBlocks:
         async def broken_sync():
             raise RuntimeError("sync gone")
 
-        with patch(
-            "gateway.get_sync_manager_instance", side_effect=broken_sync
-        ):
+        with patch("gateway.get_sync_manager_instance", side_effect=broken_sync):
             from gateway import compass_audit
 
             result = await compass_audit()
@@ -1213,7 +1199,9 @@ class TestCompassAuditErrorBlocks:
 
         # Build a Mock index with no db attribute -> tools block degrades.
         mock_index = Mock()
-        mock_index.get_stats = Mock(return_value={"total_tools": 0, "by_category": {}, "by_server": {}})
+        mock_index.get_stats = Mock(
+            return_value={"total_tools": 0, "by_category": {}, "by_server": {}}
+        )
         mock_index.index_path = Path("/tmp/nope.hnsw")
         mock_index.db_path = Path("/tmp/nope.db")
         mock_index.db = None
@@ -1269,9 +1257,7 @@ class TestCompassAnalyticsErrors:
     """compass_analytics() error branches."""
 
     @pytest.mark.asyncio
-    async def test_analytics_not_initialized_envelope(
-        self, test_config_with_backends
-    ):
+    async def test_analytics_not_initialized_envelope(self, test_config_with_backends):
         """analytics_enabled=True but get_analytics_instance returns None."""
         import gateway
 
@@ -1292,9 +1278,7 @@ class TestCompassAnalyticsErrors:
         assert env["retryable"] is True
 
     @pytest.mark.asyncio
-    async def test_analytics_query_exception_envelope(
-        self, test_config_with_backends
-    ):
+    async def test_analytics_query_exception_envelope(self, test_config_with_backends):
         """analytics.get_analytics_summary raising returns envelope."""
         import gateway
 
@@ -1359,9 +1343,7 @@ class TestCompassChainsErrors:
         gateway._analytics = None
 
         # Force get_analytics_instance to return None.
-        with patch(
-            "gateway.get_analytics_instance", AsyncMock(return_value=None)
-        ):
+        with patch("gateway.get_analytics_instance", AsyncMock(return_value=None)):
             from gateway import compass_chains
 
             result = await compass_chains(action="detect")
@@ -1468,12 +1450,15 @@ class TestCompassChainsErrors:
             side_effect=RuntimeError("Ollama circuit breaker open")
         )
 
-        with patch(
-            "gateway.get_chain_indexer_instance",
-            AsyncMock(return_value=mock_chain),
-        ), patch(
-            "gateway.get_analytics_instance",
-            AsyncMock(return_value=mock_analytics),
+        with (
+            patch(
+                "gateway.get_chain_indexer_instance",
+                AsyncMock(return_value=mock_chain),
+            ),
+            patch(
+                "gateway.get_analytics_instance",
+                AsyncMock(return_value=mock_analytics),
+            ),
         ):
             from gateway import compass_chains
 
@@ -1486,9 +1471,7 @@ class TestCompassChainsErrors:
         assert env["retryable"] is True
 
     @pytest.mark.asyncio
-    async def test_chains_detect_indexes_into_hnsw(
-        self, test_config_with_backends
-    ):
+    async def test_chains_detect_indexes_into_hnsw(self, test_config_with_backends):
         """IDX-COMPOSED-003: detected chains must be added into the live chain
         HNSW index (via chain_indexer.add_chain), not merely raw-INSERTed into
         the DB. Assert add_chain is invoked for each detected chain."""
@@ -1510,12 +1493,15 @@ class TestCompassChainsErrors:
         mock_analytics = Mock()
         mock_analytics.detect_chains = AsyncMock(return_value=[detected_chain])
 
-        with patch(
-            "gateway.get_chain_indexer_instance",
-            AsyncMock(return_value=mock_chain),
-        ), patch(
-            "gateway.get_analytics_instance",
-            AsyncMock(return_value=mock_analytics),
+        with (
+            patch(
+                "gateway.get_chain_indexer_instance",
+                AsyncMock(return_value=mock_chain),
+            ),
+            patch(
+                "gateway.get_analytics_instance",
+                AsyncMock(return_value=mock_analytics),
+            ),
         ):
             from gateway import compass_chains
 
@@ -1651,9 +1637,7 @@ class TestHealthStateMutators:
         )
         gateway._record_degraded_response("ollama_unavailable")
         assert (
-            gateway._metric_counters["degraded_responses_total"][
-                "ollama_unavailable"
-            ]
+            gateway._metric_counters["degraded_responses_total"]["ollama_unavailable"]
             == before + 1
         )
 
@@ -1788,9 +1772,7 @@ class TestSingletonPaths:
         fake_chain.build_chain_index.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_get_analytics_loads_hot_cache(
-        self, test_config_with_backends
-    ):
+    async def test_get_analytics_loads_hot_cache(self, test_config_with_backends):
         """First call to get_analytics_instance triggers
         load_hot_cache_from_db()."""
         import gateway
@@ -1990,7 +1972,9 @@ class TestSyncExitStatus:
 
         monkeypatch.setattr(gateway, "BackendManager", lambda config: manager)
         monkeypatch.setattr(
-            gateway, "load_config", lambda: Mock(backends={"alpha": Mock(), "beta": Mock()})
+            gateway,
+            "load_config",
+            lambda: Mock(backends={"alpha": Mock(), "beta": Mock()}),
         )
 
         result = await gateway.sync_from_backends()
@@ -2172,9 +2156,7 @@ class TestEnvelopeContract:
     .category, and .retryable as a closed set."""
 
     @pytest.mark.asyncio
-    async def test_describe_not_found_envelope_contract(
-        self, test_index, test_config
-    ):
+    async def test_describe_not_found_envelope_contract(self, test_index, test_config):
         import gateway
         from gateway import _ERROR_CODES, _ERROR_CATEGORIES
 
@@ -2241,9 +2223,9 @@ class TestColdStartIndexEnvelope:
         from gateway import _ERROR_CODES, _ERROR_CATEGORIES
 
         assert isinstance(result, dict), "handler must return a dict, not raise"
-        assert "error_envelope" in result, (
-            f"cold-start must return the structured envelope, got: {result!r}"
-        )
+        assert (
+            "error_envelope" in result
+        ), f"cold-start must return the structured envelope, got: {result!r}"
         env = result["error_envelope"]
         assert env["code"] in {"ollama_unavailable", "index_unhealthy"}
         assert env["code"] in _ERROR_CODES
@@ -2271,9 +2253,7 @@ class TestColdStartIndexEnvelope:
         gateway._config = test_config
 
         async def cold_start():
-            raise RuntimeError(
-                "Ollama not available and no cached index found"
-            )
+            raise RuntimeError("Ollama not available and no cached index found")
 
         # No index, sync disabled (test_config.auto_sync is False).
         with patch("gateway.get_index", side_effect=cold_start):
@@ -2290,9 +2270,7 @@ class TestColdStartIndexEnvelope:
         gateway._config = test_config
 
         async def cold_start():
-            raise RuntimeError(
-                "Ollama not available and no cached index found"
-            )
+            raise RuntimeError("Ollama not available and no cached index found")
 
         with patch("gateway.get_index", side_effect=cold_start):
             from gateway import describe
@@ -2308,9 +2286,7 @@ class TestColdStartIndexEnvelope:
         gateway._config = test_config
 
         async def cold_start():
-            raise RuntimeError(
-                "Ollama not available and no cached index found"
-            )
+            raise RuntimeError("Ollama not available and no cached index found")
 
         with patch("gateway.get_index", side_effect=cold_start):
             from gateway import compass_categories
@@ -2344,9 +2320,7 @@ class TestColdStartIndexEnvelope:
             result = await compass_categories()
         assert result["error_envelope"]["code"] == "index_unhealthy"
 
-    @pytest.mark.parametrize(
-        "provider", ["ollama", "openai", "openai-compatible"]
-    )
+    @pytest.mark.parametrize("provider", ["ollama", "openai", "openai-compatible"])
     @pytest.mark.asyncio
     async def test_cold_start_suggestions_follow_embedding_provider(
         self, test_config, provider
@@ -2408,9 +2382,9 @@ class TestDescribeMalformedJson:
         result = await describe(tool_name="test:read_file")
 
         assert result["tool"] == "test:read_file"
-        assert result["parameters"] == {}, (
-            "malformed parameters JSON must fall back to {}"
-        )
+        assert (
+            result["parameters"] == {}
+        ), "malformed parameters JSON must fall back to {}"
         # The malformed blob flags the index unhealthy + the augmenter stamps
         # the degraded reason.
         assert gateway._health_state["index_available"] is False
@@ -2441,9 +2415,7 @@ class TestDescribeMalformedJson:
         result = await describe(tool_name="test:write_file")
 
         assert result["tool"] == "test:write_file"
-        assert result["examples"] == [], (
-            "malformed examples JSON must fall back to []"
-        )
+        assert result["examples"] == [], "malformed examples JSON must fall back to []"
         assert gateway._health_state["index_available"] is False
 
 
@@ -2468,9 +2440,9 @@ class TestLexicalFallbackPerToken:
             test_index, "missing file", top_k=5, category=None, server=None
         )
         names = {m["tool"] for m in matches}
-        assert "test:read_file" in names or "test:write_file" in names, (
-            f"per-token fallback should match a *_file tool, got: {names}"
-        )
+        assert (
+            "test:read_file" in names or "test:write_file" in names
+        ), f"per-token fallback should match a *_file tool, got: {names}"
 
     def test_token_only_match_takes_0_3_confidence(self, test_index):
         """The else-branch (0.3) is reachable: a row matched on a token but the
@@ -2495,9 +2467,7 @@ class TestLexicalFallbackPerToken:
         matches = _lexical_search_fallback(
             test_index, "read_file", top_k=5, category=None, server=None
         )
-        read_file = next(
-            (m for m in matches if m["tool"] == "test:read_file"), None
-        )
+        read_file = next((m for m in matches if m["tool"] == "test:read_file"), None)
         assert read_file is not None
         assert read_file["confidence"] == 0.6
 
@@ -2552,9 +2522,7 @@ class TestColdStartBypass:
         gateway._analytics = None
 
         async def cold_start():
-            raise RuntimeError(
-                "Ollama not available and no cached index found"
-            )
+            raise RuntimeError("Ollama not available and no cached index found")
 
         # Patch get_index so BOTH maybe_startup_sync's path and compass()'s
         # own guarded get_index() hit the cold-start RuntimeError.
@@ -2565,17 +2533,17 @@ class TestColdStartBypass:
             result = await compass(intent="read a file")
 
         assert isinstance(result, dict), "compass must return a dict, not raise"
-        assert "error_envelope" in result, (
-            f"cold-start must return the structured envelope, got: {result!r}"
-        )
+        assert (
+            "error_envelope" in result
+        ), f"cold-start must return the structured envelope, got: {result!r}"
         env = result["error_envelope"]
         assert env["category"] == "service_unavailable"
         assert env["retryable"] is True
         # The cold-start deferral must NOT latch the flag — a later call (once
         # Ollama/index is up) has to retry the startup sync.
-        assert gateway._startup_sync_done is False, (
-            "cold-start deferral must not latch _startup_sync_done"
-        )
+        assert (
+            gateway._startup_sync_done is False
+        ), "cold-start deferral must not latch _startup_sync_done"
 
     @pytest.mark.asyncio
     async def test_get_sync_manager_instance_returns_none_on_cold_start(
@@ -2597,9 +2565,9 @@ class TestColdStartBypass:
 
             result = await get_sync_manager_instance()
 
-        assert result is None, (
-            "cold-start get_index RuntimeError must degrade to None, not raise"
-        )
+        assert (
+            result is None
+        ), "cold-start get_index RuntimeError must degrade to None, not raise"
         # And it must NOT have cached a half-built sync manager.
         assert gateway._sync_manager is None
 
@@ -2665,9 +2633,7 @@ class TestPerLoopLocks:
             lock = gateway._loop_lock(name)
             # Two acquirers: the second queues as a waiter while the first
             # holds the lock, binding the lock's waiter to THIS loop.
-            results = await asyncio.gather(
-                _hold(lock, 0.02), _hold(lock, 0.0)
-            )
+            results = await asyncio.gather(_hold(lock, 0.02), _hold(lock, 0.0))
             # The returned lock must be usable (acquirable) in this loop.
             assert lock.locked() is False
             return all(results)
@@ -2695,12 +2661,11 @@ class TestPerLoopLocks:
             t.join(timeout=30)
 
         assert not errors, (
-            "per-loop lock raised cross-loop RuntimeError(s): "
-            f"{errors}"
+            "per-loop lock raised cross-loop RuntimeError(s): " f"{errors}"
         )
-        assert ok_seen and all(ok_seen), (
-            f"each loop should cleanly use the lock; got {ok_seen}"
-        )
+        assert ok_seen and all(
+            ok_seen
+        ), f"each loop should cleanly use the lock; got {ok_seen}"
 
     def test_loop_lock_sequential_loops_rebind_cleanly(self):
         """Deterministic form: loop A forms a waiter on _loop_lock('index'),
@@ -2754,17 +2719,21 @@ class TestShowConfigRedaction:
         # so the secret MUST sit within args[:2] — otherwise the SHOWSECRET
         # assertion would pass vacuously (truncated out) even un-redacted.
         config_file = tmp_path / "compass_config.json"
-        config_file.write_text(json.dumps({
-            "backends": {
-                "local": {
-                    "type": "stdio",
-                    "command": "python",
-                    "args": ["--password=SHOWSECRET", "-m"],
-                    "env": {},
-                },
-            },
-            "ollama_url": "http://u:URLSECRET@h:11434",
-        }))
+        config_file.write_text(
+            json.dumps(
+                {
+                    "backends": {
+                        "local": {
+                            "type": "stdio",
+                            "command": "python",
+                            "args": ["--password=SHOWSECRET", "-m"],
+                            "env": {},
+                        },
+                    },
+                    "ollama_url": "http://u:URLSECRET@h:11434",
+                }
+            )
+        )
 
         with patch.dict(os.environ, {"TOOL_COMPASS_CONFIG": str(config_file)}):
             from gateway import show_config
@@ -2850,9 +2819,7 @@ class TestExactNameBoostDISC02:
         gateway._startup_sync_done = True
         gateway._analytics = None
 
-        semantic = _mk_search_results(
-            sample_tools, [("test:generate_image", 0.9)]
-        )
+        semantic = _mk_search_results(sample_tools, [("test:generate_image", 0.9)])
         with _patch.object(test_index, "search", return_value=semantic):
             from gateway import compass
 
@@ -2884,18 +2851,14 @@ class TestExactNameBoostDISC02:
         with _patch.object(test_index, "search", return_value=semantic):
             from gateway import compass
 
-            result = await compass(
-                intent="test:read_file", min_confidence=0.9, top_k=5
-            )
+            result = await compass(intent="test:read_file", min_confidence=0.9, top_k=5)
 
         assert result["matches"], "boosted exact match must survive min_conf"
         assert result["matches"][0]["tool"] == "test:read_file"
         assert result["matches"][0]["confidence"] == 1.0
 
     @pytest.mark.asyncio
-    async def test_no_boost_when_disabled(
-        self, test_index, test_config, sample_tools
-    ):
+    async def test_no_boost_when_disabled(self, test_index, test_config, sample_tools):
         import gateway
         from unittest.mock import patch as _patch
 
@@ -2952,9 +2915,7 @@ class TestExactNameBoostRespectsFiltersGWDISC002:
         with _patch.object(test_index, "search", return_value=semantic):
             from gateway import compass
 
-            result = await compass(
-                intent="test:git_status", category="file", top_k=5
-            )
+            result = await compass(intent="test:git_status", category="file", top_k=5)
 
         names = [m["tool"] for m in result["matches"]]
         assert "test:git_status" not in names, (
@@ -2992,9 +2953,7 @@ class TestExactNameBoostRespectsFiltersGWDISC002:
         with _patch.object(test_index, "search", return_value=semantic):
             from gateway import compass
 
-            result = await compass(
-                intent="other:special_tool", server="test", top_k=5
-            )
+            result = await compass(intent="other:special_tool", server="test", top_k=5)
 
         names = [m["tool"] for m in result["matches"]]
         assert "other:special_tool" not in names, (
@@ -3028,9 +2987,7 @@ class TestExactNameBoostRespectsFiltersGWDISC002:
         with _patch.object(test_index, "search", return_value=semantic):
             from gateway import compass
 
-            result = await compass(
-                intent="test:write_file", category="file", top_k=5
-            )
+            result = await compass(intent="test:write_file", category="file", top_k=5)
 
         assert result["matches"], "expected the boosted match"
         assert result["matches"][0]["tool"] == "test:write_file"
@@ -3224,7 +3181,7 @@ class TestRRFReordersSemanticTopGWDISC003:
         from gateway import _rrf_fuse
 
         semantic = [
-            {"tool": "a:read", "confidence": 0.9},   # semantic #1
+            {"tool": "a:read", "confidence": 0.9},  # semantic #1
             {"tool": "b:write", "confidence": 0.4},  # semantic #2
         ]
         # Lexical false-friend match lands only on the rank-2 tool.
@@ -3388,9 +3345,7 @@ class TestDescribeFullSchemaFEAT01:
         assert result["parameters"] == {"filepath": "str"}
 
     @pytest.mark.asyncio
-    async def test_load_raw_schema_handles_missing_column_defensively(
-        self, test_index
-    ):
+    async def test_load_raw_schema_handles_missing_column_defensively(self, test_index):
         """Direct-unit: before B3's migration the column doesn't exist and the
         SELECT raises 'no such column'. _load_raw_schema must return None
         WITHOUT flipping index health to unhealthy (expected, not a fault)."""
@@ -3554,9 +3509,7 @@ class TestExecuteDenyAllowFEAT06:
     never proxies them; allowed tools proxy normally."""
 
     @pytest.mark.asyncio
-    async def test_denied_tool_returns_tool_denied_and_never_proxies(
-        self, test_config
-    ):
+    async def test_denied_tool_returns_tool_denied_and_never_proxies(self, test_config):
         import gateway
 
         gateway._config = test_config

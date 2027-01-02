@@ -97,7 +97,11 @@ GOLDEN_TOOLS: list[ToolDefinition] = [
         category="search",
         server="search",
         parameters={"name": "str", "path": "str?"},
-        examples=["find files by name", "locate file in directory tree", "filesystem find"],
+        examples=[
+            "find files by name",
+            "locate file in directory tree",
+            "filesystem find",
+        ],
     ),
     ToolDefinition(
         name="search:docs",
@@ -114,7 +118,11 @@ GOLDEN_TOOLS: list[ToolDefinition] = [
         category="ai",
         server="ai",
         parameters={"prompt": "str", "size": "str?"},
-        examples=["generate image from text", "text to image", "create artwork from prompt"],
+        examples=[
+            "generate image from text",
+            "text to image",
+            "create artwork from prompt",
+        ],
     ),
     ToolDefinition(
         name="ai:transcribe_audio",

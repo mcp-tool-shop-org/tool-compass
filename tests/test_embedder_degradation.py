@@ -35,12 +35,8 @@ from embedder import EMBEDDING_DIM, Embedder
 # ReadTimeout = Ollama hung mid-response, TimeoutException is the parent
 # class of both read/connect timeouts.
 TRANSIENT_EXCS = [
-    pytest.param(
-        lambda: httpx.ConnectError("Connection refused"), id="ConnectError"
-    ),
-    pytest.param(
-        lambda: httpx.ReadTimeout("Read timed out"), id="ReadTimeout"
-    ),
+    pytest.param(lambda: httpx.ConnectError("Connection refused"), id="ConnectError"),
+    pytest.param(lambda: httpx.ReadTimeout("Read timed out"), id="ReadTimeout"),
     pytest.param(
         lambda: httpx.TimeoutException("Generic timeout"),
         id="TimeoutException",
@@ -54,9 +50,7 @@ def _ok_response() -> AsyncMock:
 
     resp = Mock()
     resp.status_code = 200
-    resp.json.return_value = {
-        "embeddings": [np.random.randn(EMBEDDING_DIM).tolist()]
-    }
+    resp.json.return_value = {"embeddings": [np.random.randn(EMBEDDING_DIM).tolist()]}
     return resp
 
 
@@ -135,18 +129,18 @@ async def test_embedder_circuit_breaker_opens_after_3_failures(exc_factory):
             with pytest.raises(expected_exc):
                 await emb.embed("one")
 
-        assert emb.circuit_breaker_state() == "open", (
-            "breaker must open after threshold consecutive failures"
-        )
+        assert (
+            emb.circuit_breaker_state() == "open"
+        ), "breaker must open after threshold consecutive failures"
         calls_before_breaker = post_calls["n"]
 
         # Next call must fast-fail WITHOUT touching httpx.post.
         with patch.object(emb, "_get_client", AsyncMock(return_value=mock_client)):
             with pytest.raises(RuntimeError, match="circuit breaker"):
                 await emb.embed("two")
-        assert post_calls["n"] == calls_before_breaker, (
-            "breaker-open path must not make HTTP calls"
-        )
+        assert (
+            post_calls["n"] == calls_before_breaker
+        ), "breaker-open path must not make HTTP calls"
     finally:
         await emb.close()
 
@@ -236,7 +230,9 @@ async def test_embedder_metrics_track_failures(exc_factory):
 # =============================================================================
 
 
-def _http_status_error(status: int, body: str = "rate limited") -> httpx.HTTPStatusError:
+def _http_status_error(
+    status: int, body: str = "rate limited"
+) -> httpx.HTTPStatusError:
     req = httpx.Request("POST", "http://x/embed")
     resp = httpx.Response(status, text=body, request=req)
     return httpx.HTTPStatusError(f"HTTP {status}", request=req, response=resp)
@@ -474,4 +470,3 @@ async def test_httpstatuserror_503_is_retryable_shape():
         assert calls["n"] >= 1
     finally:
         await emb.close()
-

@@ -41,7 +41,22 @@ class _AriaDomParser(HTMLParser):
     """Minimal HTML tree parser for strict ARIA role/ownership assertions."""
 
     VOID_TAGS = frozenset(
-        {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+        {
+            "area",
+            "base",
+            "br",
+            "col",
+            "embed",
+            "hr",
+            "img",
+            "input",
+            "link",
+            "meta",
+            "param",
+            "source",
+            "track",
+            "wbr",
+        }
     )
 
     def __init__(self):
@@ -91,13 +106,14 @@ def _assert_live_status_region(markup: str, *, require_atomic: bool = False) -> 
     live = [
         n
         for n in p.nodes
-        if n["attrs"].get("role") == "status" and n["attrs"].get("aria-live") == "polite"
+        if n["attrs"].get("role") == "status"
+        and n["attrs"].get("aria-live") == "polite"
     ]
     assert live, f"missing role='status' aria-live='polite' in: {markup[:300]!r}"
     if require_atomic:
-        assert any(n["attrs"].get("aria-atomic") == "true" for n in live), (
-            f"missing aria-atomic='true' on live status region in: {markup[:300]!r}"
-        )
+        assert any(
+            n["attrs"].get("aria-atomic") == "true" for n in live
+        ), f"missing aria-atomic='true' on live status region in: {markup[:300]!r}"
 
 
 def _reference_knn(
@@ -112,7 +128,9 @@ def _reference_knn(
     if q.ndim == 1:
         q = q.reshape(1, -1)
     if not live_ids:
-        return np.zeros((q.shape[0], 0), dtype=np.int64), np.zeros((q.shape[0], 0), dtype=np.float32)
+        return np.zeros((q.shape[0], 0), dtype=np.int64), np.zeros(
+            (q.shape[0], 0), dtype=np.float32
+        )
     mat = np.stack([vectors[i] for i in live_ids]).astype(np.float32)
     id_arr = np.asarray(live_ids, dtype=np.int64)
     labels, dists_out = [], []
@@ -199,12 +217,18 @@ class TestComboboxListboxSemantics:
             assert opt["attrs"].get("aria-selected") == "false"
             desc = dom.descendants(opt)
             assert not any(d["tag"] == "button" for d in desc)
-            assert not any(d["attrs"].get("role") in ("button", "link", "option") for d in desc)
+            assert not any(
+                d["attrs"].get("role") in ("button", "link", "option") for d in desc
+            )
 
         listbox_desc = dom.descendants(listbox)
         assert not any(d["tag"] == "button" for d in listbox_desc)
 
-        run_buttons = [n for n in dom.nodes if n["tag"] == "button" and "tc-run-tool" in n["attrs"].get("class", "")]
+        run_buttons = [
+            n
+            for n in dom.nodes
+            if n["tag"] == "button" and "tc-run-tool" in n["attrs"].get("class", "")
+        ]
         assert len(run_buttons) == 3
 
     def test_create_ui_wires_combobox_activedescendant_and_listbox_helpers(self):
@@ -221,11 +245,17 @@ class TestComboboxListboxSemantics:
             backends={},
         )
         fake_idx = MagicMock()
-        fake_idx.get_stats.return_value = {"total_tools": 0, "by_server": {}, "by_category": {}}
+        fake_idx.get_stats.return_value = {
+            "total_tools": 0,
+            "by_server": {},
+            "by_category": {},
+        }
         fake_idx.db = None
 
-        with patch.object(ui, "get_index", return_value=fake_idx), \
-             patch.object(ui, "_check_ollama_banner", return_value=""):
+        with (
+            patch.object(ui, "get_index", return_value=fake_idx),
+            patch.object(ui, "_check_ollama_banner", return_value=""),
+        ):
             demo = ui.create_ui()
 
         blob = "\n".join(
@@ -249,13 +279,17 @@ class TestStatusViewLiveRegions:
 
         # Disabled chain indexing
         with patch.object(ui, "get_chain_indexer_instance", return_value=None):
-            _assert_live_status_region(ui.search_chains("workflow"), require_atomic=True)
+            _assert_live_status_region(
+                ui.search_chains("workflow"), require_atomic=True
+            )
 
         # No matches
         fake_ci = MagicMock()
         fake_ci.search_chains = AsyncMock(return_value=[])
         with patch.object(ui, "get_chain_indexer_instance", return_value=fake_ci):
-            _assert_live_status_region(ui.search_chains("nonexistent"), require_atomic=True)
+            _assert_live_status_region(
+                ui.search_chains("nonexistent"), require_atomic=True
+            )
 
         # Populated matches
         fake_hit = SimpleNamespace(
@@ -286,8 +320,12 @@ class TestStatusViewLiveRegions:
         with patch.object(ui, "get_all_tools", return_value=[]):
             _assert_live_status_region(ui.filter_tools("All", "All", ""))
         with patch.object(ui, "get_all_tools", return_value=sample_tools):
-            _assert_live_status_region(ui.filter_tools("beta", "All", ""), require_atomic=True)
-            _assert_live_status_region(ui.filter_tools("All", "All", "zzznomatch"), require_atomic=True)
+            _assert_live_status_region(
+                ui.filter_tools("beta", "All", ""), require_atomic=True
+            )
+            _assert_live_status_region(
+                ui.filter_tools("All", "All", "zzznomatch"), require_atomic=True
+            )
 
     def test_get_tool_details_all_non_error_states_have_live_regions(self):
         # Empty input
@@ -300,13 +338,24 @@ class TestStatusViewLiveRegions:
         )
         conn.execute(
             "INSERT INTO tools VALUES (?, ?, ?, ?, ?, ?)",
-            ("alpha:read", "Read data", "file", "alpha", '{"path": "string"}', '["read()"]'),
+            (
+                "alpha:read",
+                "Read data",
+                "file",
+                "alpha",
+                '{"path": "string"}',
+                '["read()"]',
+            ),
         )
         fake_idx = MagicMock(db=conn)
         try:
             with patch.object(ui, "get_index", return_value=fake_idx):
-                _assert_live_status_region(ui.get_tool_details("missing_tool"), require_atomic=True)
-                _assert_live_status_region(ui.get_tool_details("alpha:read"), require_atomic=True)
+                _assert_live_status_region(
+                    ui.get_tool_details("missing_tool"), require_atomic=True
+                )
+                _assert_live_status_region(
+                    ui.get_tool_details("alpha:read"), require_atomic=True
+                )
         finally:
             conn.close()
 
@@ -332,11 +381,17 @@ class TestStatusViewLiveRegions:
             backends={},
         )
         fake_idx = MagicMock()
-        fake_idx.get_stats.return_value = {"total_tools": 0, "by_server": {}, "by_category": {}}
+        fake_idx.get_stats.return_value = {
+            "total_tools": 0,
+            "by_server": {},
+            "by_category": {},
+        }
         fake_idx.db = None
 
-        with patch.object(ui, "get_index", return_value=fake_idx), \
-             patch.object(ui, "_check_ollama_banner", return_value=""):
+        with (
+            patch.object(ui, "get_index", return_value=fake_idx),
+            patch.object(ui, "_check_ollama_banner", return_value=""),
+        ):
             demo = ui.create_ui()
 
         placeholder_blocks = [
@@ -353,7 +408,9 @@ class TestNumpyVectorStoreCache:
     """[dfe0162f] Cached normalized matrix avoids per-query rebuild & matches mutations."""
 
     @pytest.mark.parametrize("space", ["cosine", "ip", "l2"])
-    def test_cache_reuse_invalidation_and_exact_parity(self, tmp_path: Path, space: str):
+    def test_cache_reuse_invalidation_and_exact_parity(
+        self, tmp_path: Path, space: str
+    ):
         rng = np.random.default_rng(42)
         dim = 64
         store = NumpyVectorStore(dim=dim, space=space)
@@ -364,7 +421,9 @@ class TestNumpyVectorStoreCache:
 
         query = rng.standard_normal((3, dim)).astype(np.float32)
         got_labels, got_dists = store.knn_query(query, k=10)
-        ref_labels, ref_dists = _reference_knn(store._vectors, store._deleted, query, 10, space)
+        ref_labels, ref_dists = _reference_knn(
+            store._vectors, store._deleted, query, 10, space
+        )
         np.testing.assert_array_equal(got_labels, ref_labels)
         np.testing.assert_allclose(got_dists, ref_dists, atol=1e-5, rtol=1e-5)
 
@@ -372,7 +431,10 @@ class TestNumpyVectorStoreCache:
         assert cached_mat is not None and not store._dirty
 
         # Subsequent query must reuse the cached matrix without rebuilding.
-        with patch("indexer.np.stack", side_effect=AssertionError("np.stack called on warm cache")):
+        with patch(
+            "indexer.np.stack",
+            side_effect=AssertionError("np.stack called on warm cache"),
+        ):
             got_labels_2, got_dists_2 = store.knn_query(query, k=10)
         assert store._cached_matrix is cached_mat
         np.testing.assert_array_equal(got_labels_2, ref_labels)
@@ -383,7 +445,9 @@ class TestNumpyVectorStoreCache:
         store.mark_deleted(ids[5])
         assert store._dirty is True
         del_labels, del_dists = store.knn_query(query, k=10)
-        ref_labels, ref_dists = _reference_knn(store._vectors, store._deleted, query, 10, space)
+        ref_labels, ref_dists = _reference_knn(
+            store._vectors, store._deleted, query, 10, space
+        )
         np.testing.assert_array_equal(del_labels, ref_labels)
         np.testing.assert_allclose(del_dists, ref_dists, atol=1e-5, rtol=1e-5)
 
@@ -392,7 +456,9 @@ class TestNumpyVectorStoreCache:
         store.add_items(replacement, [ids[0]], replace_deleted=True)
         assert store._dirty is True
         rep_labels, rep_dists = store.knn_query(query, k=10)
-        ref_labels, ref_dists = _reference_knn(store._vectors, store._deleted, query, 10, space)
+        ref_labels, ref_dists = _reference_knn(
+            store._vectors, store._deleted, query, 10, space
+        )
         np.testing.assert_array_equal(rep_labels, ref_labels)
         np.testing.assert_allclose(rep_dists, ref_dists, atol=1e-5, rtol=1e-5)
 
@@ -453,7 +519,9 @@ class TestNumpyVectorStoreCache:
             _ = 1.0 - (mat @ q) / np.clip(nn * qn, 1e-12, None)
         naive_s = time.perf_counter() - t1
 
-        assert cached_s < naive_s, f"cached ({cached_s:.4f}s) should beat naive ({naive_s:.4f}s)"
+        assert (
+            cached_s < naive_s
+        ), f"cached ({cached_s:.4f}s) should beat naive ({naive_s:.4f}s)"
 
 
 class _DelayedInProcessProvider(EmbeddingProvider):
@@ -489,11 +557,15 @@ class TestInProcessEmbedderOffload:
         assert vec.shape == (8,)
         assert ticks1 >= 3, f"event loop stalled during embed(): ticks={ticks1}"
 
-        qvec, ticks2 = await _run_with_heartbeat(emb.embed_query("query"), tick_interval=0.01)
+        qvec, ticks2 = await _run_with_heartbeat(
+            emb.embed_query("query"), tick_interval=0.01
+        )
         assert qvec.shape == (8,)
         assert ticks2 >= 3, f"event loop stalled during embed_query(): ticks={ticks2}"
 
-        batch, ticks3 = await _run_with_heartbeat(emb.embed_batch(["a", "b"]), tick_interval=0.01)
+        batch, ticks3 = await _run_with_heartbeat(
+            emb.embed_batch(["a", "b"]), tick_interval=0.01
+        )
         assert batch.shape == (2, 8)
         assert ticks3 >= 3, f"event loop stalled during embed_batch(): ticks={ticks3}"
         await emb.close()
@@ -521,15 +593,19 @@ class TestInProcessEmbedderOffload:
         emb = Embedder(provider="local", model="mock/mini-model", embedding_dim=8)
         assert isinstance(emb._provider, LocalEmbeddingProvider)
 
-        with patch.dict(sys.modules, {"sentence_transformers": fake_mod}), \
-             patch("embedder._sentence_transformers_available", return_value=True):
+        with (
+            patch.dict(sys.modules, {"sentence_transformers": fake_mod}),
+            patch("embedder._sentence_transformers_available", return_value=True),
+        ):
             results, ticks = await _run_with_heartbeat(
                 asyncio.gather(*[emb.embed_query(f"q-{i}") for i in range(4)]),
                 tick_interval=0.01,
             )
             assert await emb._provider.pull_model(None) is True
 
-        assert init_calls == 1, f"expected single SentenceTransformer init, got {init_calls}"
+        assert (
+            init_calls == 1
+        ), f"expected single SentenceTransformer init, got {init_calls}"
         assert ticks >= 4, f"event loop stalled during cold ST load: ticks={ticks}"
         normed = expected_vec / np.linalg.norm(expected_vec)
         for vec in results:
@@ -537,21 +613,29 @@ class TestInProcessEmbedderOffload:
         await emb.close()
 
     @pytest.mark.asyncio
-    async def test_local_st_skips_default_model_handles_load_error_and_health_check(self):
+    async def test_local_st_skips_default_model_handles_load_error_and_health_check(
+        self,
+    ):
         class _RaisingST:
             def __init__(self, model_name: str):
                 raise RuntimeError(f"cannot load {model_name}")
 
         fake_mod = SimpleNamespace(SentenceTransformer=_RaisingST)
-        with patch.dict(sys.modules, {"sentence_transformers": fake_mod}), \
-             patch("embedder._sentence_transformers_available", return_value=True):
+        with (
+            patch.dict(sys.modules, {"sentence_transformers": fake_mod}),
+            patch("embedder._sentence_transformers_available", return_value=True),
+        ):
             # Default Ollama model name skips ST and falls back to hash.
-            default_prov = LocalEmbeddingProvider(base_url="", model="nomic-embed-text", embedding_dim=8)
+            default_prov = LocalEmbeddingProvider(
+                base_url="", model="nomic-embed-text", embedding_dim=8
+            )
             assert default_prov._maybe_st_model() is None
             assert await default_prov.health_check(None) is True
 
             # Load error logs warning and falls back to hash (returning None).
-            bad_prov = LocalEmbeddingProvider(base_url="", model="org/broken-model", embedding_dim=8)
+            bad_prov = LocalEmbeddingProvider(
+                base_url="", model="org/broken-model", embedding_dim=8
+            )
             assert bad_prov._maybe_st_model() is None
             assert bad_prov._st_load_attempted is True
             assert await bad_prov.health_check(None) is False
@@ -561,7 +645,9 @@ class TestAnalyticsNonBlockingAndSingleCommit:
     """[84428c54] Single-transaction writes, background refresh, non-blocking prune/vacuum."""
 
     @pytest.mark.asyncio
-    async def test_record_tool_call_uses_single_commit_including_chain_patterns(self, tmp_path: Path):
+    async def test_record_tool_call_uses_single_commit_including_chain_patterns(
+        self, tmp_path: Path
+    ):
         analytics = CompassAnalytics(db_path=tmp_path / "analytics.db")
         db = analytics._get_db()
         real_commit = db.commit
@@ -579,19 +665,27 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         analytics.db = _CommitSpy()
         try:
             await analytics.record_tool_call("srv:first", success=True, latency_ms=10.0)
-            await analytics.record_tool_call("srv:second", success=True, latency_ms=20.0)
-            await analytics.record_tool_call("srv:third", success=False, latency_ms=30.0, error_message="boom")
+            await analytics.record_tool_call(
+                "srv:second", success=True, latency_ms=20.0
+            )
+            await analytics.record_tool_call(
+                "srv:third", success=False, latency_ms=30.0, error_message="boom"
+            )
         finally:
             analytics.db = db
 
-        assert commit_count == 3, f"expected 1 commit per record_tool_call, got {commit_count}"
+        assert (
+            commit_count == 3
+        ), f"expected 1 commit per record_tool_call, got {commit_count}"
         assert db.execute("SELECT COUNT(*) FROM tool_calls").fetchone()[0] == 3
         assert db.execute("SELECT COUNT(*) FROM tool_usage_stats").fetchone()[0] == 3
         assert db.execute("SELECT COUNT(*) FROM chain_patterns").fetchone()[0] > 0
         analytics.close()
 
     @pytest.mark.asyncio
-    async def test_record_tool_call_rolls_back_and_skips_deque_on_sqlite_error(self, tmp_path: Path):
+    async def test_record_tool_call_rolls_back_and_skips_deque_on_sqlite_error(
+        self, tmp_path: Path
+    ):
         analytics = CompassAnalytics(db_path=tmp_path / "analytics_err.db")
         db = analytics._get_db()
         await analytics.record_tool_call("srv:ok", success=True, latency_ms=5.0)
@@ -624,11 +718,18 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         assert spy.rolled_back is True
         assert analytics._degraded is True
         assert list(analytics._session_tool_sequence) == ["srv:ok"]
-        assert db.execute("SELECT COUNT(*) FROM tool_calls WHERE tool_name = 'srv:fail'").fetchone()[0] == 0
+        assert (
+            db.execute(
+                "SELECT COUNT(*) FROM tool_calls WHERE tool_name = 'srv:fail'"
+            ).fetchone()[0]
+            == 0
+        )
         analytics.close()
 
     @pytest.mark.asyncio
-    async def test_delayed_record_and_prune_keep_event_loop_responsive(self, tmp_path: Path):
+    async def test_delayed_record_and_prune_keep_event_loop_responsive(
+        self, tmp_path: Path
+    ):
         analytics = CompassAnalytics(db_path=tmp_path / "analytics_async.db")
         db = analytics._get_db()
         mode = db.execute("PRAGMA auto_vacuum").fetchone()[0]
@@ -640,12 +741,16 @@ class TestAnalyticsNonBlockingAndSingleCommit:
             time.sleep(0.1)
             return orig_record_sync(*args, **kwargs)
 
-        with patch.object(analytics, "_record_tool_call_sync", side_effect=_slow_record_sync):
+        with patch.object(
+            analytics, "_record_tool_call_sync", side_effect=_slow_record_sync
+        ):
             _, rec_ticks = await _run_with_heartbeat(
                 analytics.record_tool_call("srv:slow", success=True, latency_ms=12.0),
                 tick_interval=0.01,
             )
-        assert rec_ticks >= 3, f"event loop stalled during record_tool_call: ticks={rec_ticks}"
+        assert (
+            rec_ticks >= 3
+        ), f"event loop stalled during record_tool_call: ticks={rec_ticks}"
 
         # Insert an old row so prune triggers reclaim.
         db.execute(
@@ -673,11 +778,15 @@ class TestAnalyticsNonBlockingAndSingleCommit:
             )
         assert deleted == 1
         assert lock_was_free_during_reclaim is True
-        assert prune_ticks >= 3, f"event loop stalled during prune_old_records: ticks={prune_ticks}"
+        assert (
+            prune_ticks >= 3
+        ), f"event loop stalled during prune_old_records: ticks={prune_ticks}"
         analytics.close()
 
     @pytest.mark.asyncio
-    async def test_100th_call_schedules_background_hot_cache_refresh(self, tmp_path: Path):
+    async def test_100th_call_schedules_background_hot_cache_refresh(
+        self, tmp_path: Path
+    ):
         analytics = CompassAnalytics(db_path=tmp_path / "analytics_bg.db")
         refresh_started = asyncio.Event()
         release_refresh = asyncio.Event()
@@ -707,7 +816,9 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         assert analytics._call_count_since_refresh == 0
         analytics.close()
 
-    def test_reclaim_space_sync_vacuums_legacy_db_without_incremental_mode(self, tmp_path: Path):
+    def test_reclaim_space_sync_vacuums_legacy_db_without_incremental_mode(
+        self, tmp_path: Path
+    ):
         legacy_path = tmp_path / "legacy.db"
         raw = sqlite3.connect(str(legacy_path))
         raw.execute("CREATE TABLE tool_calls (id INTEGER PRIMARY KEY, payload TEXT)")
@@ -724,7 +835,9 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         analytics.close()
 
     @pytest.mark.asyncio
-    async def test_refresh_hot_cache_hydrates_valid_rows_and_skips_corrupt_blob(self, tmp_path: Path):
+    async def test_refresh_hot_cache_hydrates_valid_rows_and_skips_corrupt_blob(
+        self, tmp_path: Path
+    ):
         analytics = CompassAnalytics(db_path=tmp_path / "analytics_hot.db")
         db = analytics._get_db()
         good_blob = np.ones(4, dtype=np.float32).tobytes()
@@ -780,7 +893,9 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         closed.close()
         closed._reclaim_space_sync()
 
-        with patch("analytics.sqlite3.connect", side_effect=sqlite3.OperationalError("locked")):
+        with patch(
+            "analytics.sqlite3.connect", side_effect=sqlite3.OperationalError("locked")
+        ):
             analytics._reclaim_space_sync()
 
         # Degraded record_search is a no-op.
