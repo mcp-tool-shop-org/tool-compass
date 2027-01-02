@@ -87,6 +87,26 @@ class TestGlobalCssA11y:
         ):
             assert needle in css, f"Missing {needle!r} in global.css"
 
+    def test_skip_link_focus_rule_is_unlayered_normal_flow(self) -> None:
+        css = (SITE_DIR / "src" / "styles" / "global.css").read_text(encoding="utf-8")
+        selector = 'body > a[href="#main"]:focus'
+        assert selector in css, f"Missing {selector!r} override in global.css"
+        # Must sit outside @layer components so it beats Tailwind v4 focus:fixed.
+        layer_start = css.index("@layer components")
+        rule_pos = css.index(selector)
+        assert rule_pos > css.index("\n}\n", layer_start), (
+            "Skip-link focus override must be unlayered (after @layer components)"
+        )
+        block = css[rule_pos:]
+        for needle in (
+            "position: static;",
+            "display: flex;",
+            "min-width: 24px;",
+            "min-height: 24px;",
+            "max-width: calc(100% - 2rem);",
+        ):
+            assert needle in block, f"Missing {needle!r} in skip-link focus override"
+
 
 class TestStarlightThemeContrast:
     def test_dark_tokens_scoped_not_bare_root(self) -> None:
@@ -248,3 +268,18 @@ class TestBuiltSiteHtml:
         assert ":root:not([data-theme=light])" in css_bundle
         assert ":root[data-theme=light]" in css_bundle
         assert "st-table-wrap" in css_bundle
+
+    def test_built_landing_css_unfixes_focused_skip_link(self) -> None:
+        css_bundle = "\n".join(
+            [
+                (DIST_DIR / "index.html").read_text(encoding="utf-8"),
+                *(
+                    p.read_text(encoding="utf-8")
+                    for p in (DIST_DIR / "_astro").glob("*.css")
+                ),
+            ]
+        )
+        assert re.search(
+            r'body\s*>\s*a\[href=(?:["\']?#main["\']?|\\#main)\]:focus\s*\{[^}]*position:\s*static',
+            css_bundle,
+        )

@@ -981,3 +981,37 @@ class TestWaveGG18A11yAndCI:
             ), f"checkout at line {idx + 1} missing persist-credentials: false"
         assert "if: matrix.os != 'ubuntu-latest'" in ci_text
         assert "npm audit --audit-level=high" in ci_text
+
+
+class TestWaveAHA11y:
+    """[3b4d7fde] Combobox Escape collapses results and stays synced."""
+
+    def test_combobox_escape_collapses_popup_and_stays_synced(self):
+        ui_src = (Path(__file__).resolve().parent.parent / "ui.py").read_text(
+            encoding="utf-8"
+        )
+        sync_start = ui_src.index("function syncComboboxState()")
+        sync_end = ui_src.index("function collapseSearchResults(")
+        sync_body = ui_src[sync_start:sync_end]
+        assert "dataset.tcDismissed === '1'" in sync_body
+        assert "list.hidden = dismissed;" in sync_body
+        assert "if (cards) cards.hidden = dismissed;" in sync_body
+        assert "dismissed ? 'false' : 'true'" in sync_body
+
+        collapse_end = ui_src.index("function expandSearchResults(")
+        collapse_body = ui_src[sync_end:collapse_end]
+        assert "list.dataset.tcDismissed = '1';" in collapse_body
+        assert "list.hidden = true;" in collapse_body
+        assert "if (cards) cards.hidden = true;" in collapse_body
+        assert "input.removeAttribute('aria-activedescendant');" in collapse_body
+        assert "input.setAttribute('aria-expanded', 'false');" in collapse_body
+
+        wire_start = ui_src.index("function wireResultKeyboardNav()")
+        enhance_start = ui_src.index("function enhanceCombobox()")
+        fill_start = ui_src.index("function fillExecField(")
+        wire_body = ui_src[wire_start:enhance_start]
+        enhance_body = ui_src[enhance_start:fill_start]
+        assert "collapseSearchResults(input);" in wire_body
+        assert "collapseSearchResults(input);" in enhance_body
+        assert "expandSearchResults(input);" in enhance_body
+        assert "if (input) input.focus();" in wire_body
