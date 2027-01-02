@@ -270,8 +270,7 @@ class TestBuildIndexAtomicRollbackWithCacheMiss:
         await index.build_index(sample_tools)
 
         pre_names = {
-            r["name"]
-            for r in index.db.execute("SELECT name FROM tools").fetchall()
+            r["name"] for r in index.db.execute("SELECT name FROM tools").fetchall()
         }
         assert pre_names == {t.name for t in sample_tools}, "precondition"
         pre_count = len(pre_names)
@@ -313,16 +312,13 @@ class TestBuildIndexAtomicRollbackWithCacheMiss:
         # THE INVARIANT: rollback restored the previous tools table — the
         # cache write did NOT prematurely commit the DELETE + new INSERTs.
         post_names = {
-            r["name"]
-            for r in index.db.execute("SELECT name FROM tools").fetchall()
+            r["name"] for r in index.db.execute("SELECT name FROM tools").fetchall()
         }
         assert post_names == pre_names, (
             "build_index rollback must leave the previous tools table intact; "
             "a cache-miss _cache_put committed the open rebuild transaction"
         )
-        post_count = index.db.execute(
-            "SELECT COUNT(*) AS c FROM tools"
-        ).fetchone()["c"]
+        post_count = index.db.execute("SELECT COUNT(*) AS c FROM tools").fetchone()["c"]
         assert post_count == pre_count
         # The failed rebuild's brand-new rows must NOT be present.
         assert "test:brand_new_alpha" not in post_names
@@ -349,9 +345,9 @@ class TestBuildIndexAtomicRollbackWithCacheMiss:
         cache_size = index.db.execute(
             "SELECT COUNT(*) AS c FROM embedding_cache"
         ).fetchone()["c"]
-        assert cache_size == len(sample_tools), (
-            "deferred cache puts must be flushed after a successful rebuild"
-        )
+        assert cache_size == len(
+            sample_tools
+        ), "deferred cache puts must be flushed after a successful rebuild"
 
         # Second identical build should be all cache HITS (proves the flushed
         # entries are readable and keyed correctly).
@@ -405,12 +401,8 @@ class TestGetToolByIdMalformedJson:
         tool = index._get_tool_by_id(bad_id)
         assert tool is not None
         assert tool.name == "test:read_file"
-        assert tool.parameters == {}, (
-            "malformed parameters JSON must fall back to {}"
-        )
-        assert tool.examples == [], (
-            "malformed examples JSON must fall back to []"
-        )
+        assert tool.parameters == {}, "malformed parameters JSON must fall back to {}"
+        assert tool.examples == [], "malformed examples JSON must fall back to []"
 
         await index.close()
 
@@ -556,9 +548,7 @@ class TestCacheKeyIncorporatesProvider:
             embedder=embedder,
         )
 
-    def test_hash_differs_across_provider_names(
-        self, temp_index_path, temp_db_path
-    ):
+    def test_hash_differs_across_provider_names(self, temp_index_path, temp_db_path):
         """Same text + same base_url + same model but DIFFERENT provider name
         -> different cache key."""
         from unittest.mock import Mock
@@ -575,16 +565,15 @@ class TestCacheKeyIncorporatesProvider:
 
         idx1 = self._index_with_embedder(e1, temp_index_path, temp_db_path)
         idx2 = self._index_with_embedder(
-            e2, temp_index_path.with_suffix(".2.hnsw"),
+            e2,
+            temp_index_path.with_suffix(".2.hnsw"),
             temp_db_path.with_suffix(".2.db"),
         )
 
         text = "read a file from disk"
         assert idx1._compute_text_hash(text) != idx2._compute_text_hash(text)
 
-    def test_hash_differs_across_base_urls(
-        self, temp_index_path, temp_db_path
-    ):
+    def test_hash_differs_across_base_urls(self, temp_index_path, temp_db_path):
         """Same provider + model but DIFFERENT base_url -> different key
         (two OpenAI-compatible endpoints can return different vectors)."""
         from unittest.mock import Mock
@@ -601,7 +590,8 @@ class TestCacheKeyIncorporatesProvider:
 
         idx1 = self._index_with_embedder(e1, temp_index_path, temp_db_path)
         idx2 = self._index_with_embedder(
-            e2, temp_index_path.with_suffix(".2.hnsw"),
+            e2,
+            temp_index_path.with_suffix(".2.hnsw"),
             temp_db_path.with_suffix(".2.db"),
         )
 
@@ -613,9 +603,7 @@ class TestCacheKeyIncorporatesProvider:
     ):
         """Identical embedder identity -> identical key (cache hits still
         work)."""
-        idx = self._index_with_embedder(
-            mock_embedder, temp_index_path, temp_db_path
-        )
+        idx = self._index_with_embedder(mock_embedder, temp_index_path, temp_db_path)
         text = "read a file from disk"
         assert idx._compute_text_hash(text) == idx._compute_text_hash(text)
 

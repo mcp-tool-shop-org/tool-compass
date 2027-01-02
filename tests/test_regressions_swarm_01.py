@@ -227,9 +227,7 @@ class TestIDXA002EmptyIndexSearch:
 
 class TestIDXA005Numpyint64Labels:
     @pytest.mark.asyncio
-    async def test_search_chains_casts_int64_label(
-        self, test_chain_indexer
-    ):
+    async def test_search_chains_casts_int64_label(self, test_chain_indexer):
         """hnswlib returns numpy int64 labels; the lookup dict is keyed by
         Python int. The production code must cast int(label) before
         dict.get(), otherwise results silently vanish.
@@ -279,9 +277,7 @@ class TestIDXA005Numpyint64Labels:
 
 class TestIDXA006CapacityResize:
     @pytest.mark.asyncio
-    async def test_add_chain_triggers_resize_at_capacity(
-        self, test_chain_indexer
-    ):
+    async def test_add_chain_triggers_resize_at_capacity(self, test_chain_indexer):
         """When the HNSW chain index reaches its max_elements, add_chain
         must call resize_index() instead of letting hnswlib raise."""
         # build_chain_index() returns early if there are no chains yet,
@@ -326,9 +322,7 @@ class TestIDXA006CapacityResize:
 
 class TestMCCA001RunningAverage:
     @pytest.mark.asyncio
-    async def test_three_known_latencies_produce_exact_average(
-        self, test_analytics
-    ):
+    async def test_three_known_latencies_produce_exact_average(self, test_analytics):
         """Record three tool calls with latencies 10, 20, 30. The running
         average in tool_usage_stats must be EXACTLY 20.0 — the SET-clause
         ordering in the UPDATE is load-bearing (avg must compute BEFORE
@@ -358,9 +352,7 @@ class TestMCCA001RunningAverage:
 
 class TestMCCA003ArgumentsHashByValue:
     @pytest.mark.asyncio
-    async def test_different_values_produce_different_hashes(
-        self, test_analytics
-    ):
+    async def test_different_values_produce_different_hashes(self, test_analytics):
         """{path: /foo} vs {path: /bar} must produce DIFFERENT hashes.
         Earlier revisions hashed only keys (both would collide)."""
         await test_analytics.record_tool_call(
@@ -396,9 +388,7 @@ class TestMCCA003ArgumentsHashByValue:
 
 
 class TestMCCA005ConcurrentRecordSearch:
-    def test_two_threads_recording_searches_do_not_raise(
-        self, test_analytics
-    ):
+    def test_two_threads_recording_searches_do_not_raise(self, test_analytics):
         """record_search shares a sqlite3 connection via check_same_thread
         and serializes writes under self._lock. Calling it from two threads
         concurrently must complete without raising.
@@ -536,9 +526,7 @@ class TestMCCFT003ConcurrentFirstTouchInit:
             except BaseException as exc:  # noqa: BLE001 — capture everything
                 errors.append(exc)
 
-        threads = [
-            threading.Thread(target=worker, args=(i,)) for i in range(n_threads)
-        ]
+        threads = [threading.Thread(target=worker, args=(i,)) for i in range(n_threads)]
         for t in threads:
             t.start()
         for t in threads:

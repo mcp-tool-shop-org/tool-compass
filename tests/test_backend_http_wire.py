@@ -160,9 +160,7 @@ class JsonRpcClientSession:
     def __init__(self, stub: StreamableHttpRpcStub, *args, **kwargs) -> None:
         self._stub = stub
         self._next_id = 0
-        self._client = httpx.AsyncClient(
-            transport=httpx.MockTransport(stub.handler)
-        )
+        self._client = httpx.AsyncClient(transport=httpx.MockTransport(stub.handler))
         self._initialized = False
 
     async def __aenter__(self):
@@ -247,17 +245,13 @@ class JsonRpcClientSession:
         return ListToolsResult(tools=tools, nextCursor=result.get("nextCursor"))
 
     async def call_tool(self, name: str, arguments: Dict[str, Any], **kwargs):
-        result = await self._rpc(
-            "tools/call", {"name": name, "arguments": arguments}
-        )
+        result = await self._rpc("tools/call", {"name": name, "arguments": arguments})
         content = [
             TextContent(type="text", text=block.get("text", ""))
             for block in result.get("content") or []
             if block.get("type") == "text"
         ]
-        return CallToolResult(
-            content=content, isError=bool(result.get("isError"))
-        )
+        return CallToolResult(content=content, isError=bool(result.get("isError")))
 
     async def send_ping(self):
         await self._rpc("ping", {})
@@ -305,9 +299,7 @@ def stub() -> StreamableHttpRpcStub:
     return StreamableHttpRpcStub()
 
 
-async def _connect(
-    stub: StreamableHttpRpcStub, monkeypatch
-) -> HttpBackendConnection:
+async def _connect(stub: StreamableHttpRpcStub, monkeypatch) -> HttpBackendConnection:
     _install_protocol_session(stub, monkeypatch)
     conn = HttpBackendConnection("http", _backend())
     ok = await conn.connect(timeout=5.0)
@@ -352,7 +344,9 @@ async def test_tools_list_nextcursor_page_two_is_consumable(stub, monkeypatch):
     try:
         stub.first("tools/list")
         assert "echo" in {t.name for t in conn.get_tools()}
-        page2 = await conn._session.list_tools(cursor=StreamableHttpRpcStub.PAGE2_CURSOR)
+        page2 = await conn._session.list_tools(
+            cursor=StreamableHttpRpcStub.PAGE2_CURSOR
+        )
         assert "paged_tool" in {t.name for t in page2.tools}
         list_calls = [m for m in stub.rpc if m.get("method") == "tools/list"]
         assert len(list_calls) >= 2
@@ -497,6 +491,7 @@ async def test_httpstatuserror_4xx_marks_disconnected_like_transport_error(
 async def test_active_probe_timeout_kind_on_hung_ping(stub, monkeypatch):
     conn = await _connect(stub, monkeypatch)
     try:
+
         async def slow_ping():
             import asyncio
 

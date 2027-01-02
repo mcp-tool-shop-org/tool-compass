@@ -18,9 +18,7 @@ from pathlib import Path
 
 
 def _table_names(db) -> set[str]:
-    rows = db.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()
+    rows = db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
     names = set()
     for row in rows:
         names.add(row["name"] if not isinstance(row, tuple) else row[0])
@@ -113,9 +111,7 @@ class TestSecurityFuzzing:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS tools (id INTEGER PRIMARY KEY, mark TEXT)"
             )
-            db.execute(
-                "INSERT OR REPLACE INTO tools (id, mark) VALUES (1, 'canary')"
-            )
+            db.execute("INSERT OR REPLACE INTO tools (id, mark) VALUES (1, 'canary')")
             db.commit()
             asyncio.run(
                 analytics.record_search(
@@ -128,9 +124,7 @@ class TestSecurityFuzzing:
             )
             assert "search_queries" in _table_names(db)
             assert "tools" in _table_names(db)
-            canary = db.execute(
-                "SELECT mark FROM tools WHERE id = 1"
-            ).fetchone()
+            canary = db.execute("SELECT mark FROM tools WHERE id = 1").fetchone()
             assert _row_value(canary, "mark") == "canary"
             # NUL does not round-trip through SQLite TEXT; every other
             # payload must be stored as a bound value, not executed.
@@ -319,9 +313,7 @@ class TestInputValidationFuzzing:
 
         import asyncio
 
-        results = asyncio.run(
-            test_index.search("file", top_k=5, server_filter=server)
-        )
+        results = asyncio.run(test_index.search("file", top_k=5, server_filter=server))
         assert isinstance(results, list)
         assert len(results) <= 5
         for hit in results:
@@ -789,8 +781,11 @@ class TestRetrievalPropertyBased:
 
     @pytest.mark.slow
     @given(st.text(min_size=0, max_size=1000))
-    @settings(max_examples=50, deadline=None,
-              suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(
+        max_examples=50,
+        deadline=None,
+        suppress_health_check=[HealthCheck.function_scoped_fixture],
+    )
     def test_search_never_crashes_on_arbitrary_text(self, test_index, query):
         """search() must return a list (not raise) for any text input.
 
@@ -799,6 +794,7 @@ class TestRetrievalPropertyBased:
         queries, unicode salad, control characters, mixed-script content.
         """
         import asyncio
+
         results = asyncio.run(test_index.search(query, top_k=5))
         assert isinstance(results, list)
         # Top_k is honored even for adversarial queries.
@@ -815,8 +811,11 @@ class TestRetrievalPropertyBased:
             max_size=200,
         )
     )
-    @settings(max_examples=50, deadline=None,
-              suppress_health_check=[HealthCheck.function_scoped_fixture])
+    @settings(
+        max_examples=50,
+        deadline=None,
+        suppress_health_check=[HealthCheck.function_scoped_fixture],
+    )
     def test_unicode_search_does_not_crash(self, test_index, query):
         """Every printable-category unicode codepoint in the query is safe.
 
@@ -825,6 +824,7 @@ class TestRetrievalPropertyBased:
         Space) must pump through to a result list cleanly.
         """
         import asyncio
+
         results = asyncio.run(test_index.search(query, top_k=3))
         assert isinstance(results, list)
 
@@ -858,18 +858,22 @@ class TestRetrievalPropertyBased:
         with tempfile.TemporaryDirectory() as tmp:
             analytics = CompassAnalytics(db_path=Path(tmp) / "test.db")
             try:
-                asyncio.run(analytics.record_tool_call(
-                    "fuzz:hash_check",
-                    success=True,
-                    latency_ms=1.0,
-                    arguments=args,
-                ))
-                asyncio.run(analytics.record_tool_call(
-                    "fuzz:hash_check",
-                    success=True,
-                    latency_ms=1.0,
-                    arguments=args,
-                ))
+                asyncio.run(
+                    analytics.record_tool_call(
+                        "fuzz:hash_check",
+                        success=True,
+                        latency_ms=1.0,
+                        arguments=args,
+                    )
+                )
+                asyncio.run(
+                    analytics.record_tool_call(
+                        "fuzz:hash_check",
+                        success=True,
+                        latency_ms=1.0,
+                        arguments=args,
+                    )
+                )
 
                 db = analytics._get_db()
                 rows = db.execute(

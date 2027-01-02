@@ -403,4 +403,3 @@ Latest `shipcheck audit`: **32 checked · 0 unchecked · 5 skipped · 100% pass 
 <p align="center">
   Built by <a href="https://mcp-tool-shop.github.io/">MCP Tool Shop</a>
 </p>
-

@@ -101,9 +101,9 @@ async def test_load_index_handles_count_mismatch(
         assert loaded is True, "mismatch is a warning, not a fatal error"
         # Must have logged a warning naming the integrity issue.
         warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
-        assert any("integrity" in r.getMessage().lower() for r in warnings), (
-            "count mismatch must emit a warning that operators can grep for"
-        )
+        assert any(
+            "integrity" in r.getMessage().lower() for r in warnings
+        ), "count mismatch must emit a warning that operators can grep for"
     finally:
         await fresh.close()
 
@@ -157,9 +157,7 @@ async def test_corrupt_hnsw_file_fails_gracefully(
 
 
 @pytest.mark.asyncio
-async def test_sqlite_db_locked_surfaces_error(
-    test_index, temp_db_path, mock_embedder
-):
+async def test_sqlite_db_locked_surfaces_error(test_index, temp_db_path, mock_embedder):
     """When another process holds an exclusive lock on the SQLite DB,
     an index mutation must surface an error quickly — not hang forever.
 

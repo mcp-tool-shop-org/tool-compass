@@ -101,14 +101,14 @@ async def test_tools_list_wire_emits_all_four_camelcase_hints():
     for t in tools:
         wire = t.model_dump(by_alias=True)
         ann = wire.get("annotations")
-        assert ann is not None, (
-            f"{t.name}: annotations absent from the tools/list wire payload"
-        )
+        assert (
+            ann is not None
+        ), f"{t.name}: annotations absent from the tools/list wire payload"
         for key in HINT_WIRE_KEYS:
             assert key in ann, f"{t.name}: {key} absent from tools/list annotations"
-            assert isinstance(ann[key], bool), (
-                f"{t.name}: {key}={ann[key]!r} is not an explicit boolean"
-            )
+            assert isinstance(
+                ann[key], bool
+            ), f"{t.name}: {key}={ann[key]!r} is not an explicit boolean"
 
 
 async def test_hint_values_match_audited_behavior():
@@ -137,9 +137,9 @@ async def test_read_only_tools_are_nondestructive_and_idempotent():
     for t in tools:
         ann = t.annotations
         if ann.read_only_hint:
-            assert ann.destructive_hint is False, (
-                f"{t.name}: read-only yet destructive_hint=True"
-            )
-            assert ann.idempotent_hint is True, (
-                f"{t.name}: read-only yet idempotent_hint=False"
-            )
+            assert (
+                ann.destructive_hint is False
+            ), f"{t.name}: read-only yet destructive_hint=True"
+            assert (
+                ann.idempotent_hint is True
+            ), f"{t.name}: read-only yet idempotent_hint=False"

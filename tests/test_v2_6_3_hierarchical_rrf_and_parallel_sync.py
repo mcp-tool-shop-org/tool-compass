@@ -566,12 +566,15 @@ class TestHierarchicalRrfAndSiblingDisambiguation:
             ToolDefinition(
                 name="voice:voice_dialogue",
                 description=(
-                    'Synthesize multi-speaker dialogue. Script format: one line per speaker as '
+                    "Synthesize multi-speaker dialogue. Script format: one line per speaker as "
                     '"Name: text", with optional [pause 500ms] directives.'
                 ),
                 category="voice",
                 server="voice",
-                parameters={"script": "string", "speed": "Base speed multiplier for all lines"},
+                parameters={
+                    "script": "string",
+                    "speed": "Base speed multiplier for all lines",
+                },
             ),
             ToolDefinition(
                 name="jam:compare_balance",
@@ -870,10 +873,16 @@ class TestCrossShellConfigEncodingsAndPipeInit:
         assert parsed["backends"]["remote"]["headers"] == {}
 
         # Preset init with TOOL_COMPASS_EMBEDDING_API_KEY set in env also omits secrets
-        rc_preset = cli.main(["init", "--preset", "minimal", "--embedder", "openai", "--stdout"])
+        rc_preset = cli.main(
+            ["init", "--preset", "minimal", "--embedder", "openai", "--stdout"]
+        )
         assert rc_preset == 0
         preset_out = capsys.readouterr().out
         assert "dummy_env_embed_secret" not in preset_out
         assert "dummy_env_gw_secret" not in preset_out
-        assert isinstance(CompassConfig.from_dict(parsed).backends["remote"], HttpBackend)
-        assert isinstance(CompassConfig.from_dict(parsed).backends["inproc"], ImportBackend)
+        assert isinstance(
+            CompassConfig.from_dict(parsed).backends["remote"], HttpBackend
+        )
+        assert isinstance(
+            CompassConfig.from_dict(parsed).backends["inproc"], ImportBackend
+        )

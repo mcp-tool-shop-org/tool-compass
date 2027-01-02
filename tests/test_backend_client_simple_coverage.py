@@ -164,9 +164,7 @@ class FakeProcess:
 
     def reply(self, msg: Dict[str, Any]) -> None:
         """Queue a JSON-RPC reply on stdout."""
-        self.stdout.queue.put_nowait(
-            (json.dumps(msg) + "\n").encode("utf-8")
-        )
+        self.stdout.queue.put_nowait((json.dumps(msg) + "\n").encode("utf-8"))
 
 
 def make_backend() -> StdioBackend:
@@ -184,9 +182,7 @@ def make_connection() -> Tuple[SimpleBackendConnection, FakeProcess]:
     proc = FakeProcess()
     conn._process = proc  # type: ignore[assignment]
     conn._connected = True
-    conn._tools = [
-        {"name": "echo", "description": "Echo a string", "inputSchema": {}}
-    ]
+    conn._tools = [{"name": "echo", "description": "Echo a string", "inputSchema": {}}]
     conn._ensure_async_primitives()
     return conn, proc
 
@@ -490,9 +486,7 @@ class TestSendRequestGuards:
         conn, proc = make_connection()
         conn._read_task = asyncio.create_task(conn._read_loop())
 
-        with patch(
-            "backend_client_simple.PER_REQUEST_TIMEOUT", 0.05
-        ):
+        with patch("backend_client_simple.PER_REQUEST_TIMEOUT", 0.05):
             with pytest.raises(asyncio.TimeoutError):
                 await conn._send_request("never_replied", {})
 
@@ -697,9 +691,7 @@ class TestCallToolEnvelopes:
                     "id": rid,
                     "result": {
                         "isError": True,
-                        "content": [
-                            {"type": "text", "text": "permission denied"}
-                        ],
+                        "content": [{"type": "text", "text": "permission denied"}],
                     },
                 }
             )
@@ -940,9 +932,7 @@ class TestActiveProbe:
                 if conn._pending:
                     break
             rid = next(iter(conn._pending.keys()))
-            proc.reply(
-                {"jsonrpc": "2.0", "id": rid, "result": {"tools": []}}
-            )
+            proc.reply({"jsonrpc": "2.0", "id": rid, "result": {"tools": []}})
 
         replier = asyncio.create_task(reply())
         try:
@@ -1123,9 +1113,7 @@ class TestReadStderr:
         proc.stderr._raise_once = ValueError(
             "Separator is found, but chunk is longer than limit"
         )
-        with patch(
-            "backend_client_simple.logger.warning", side_effect=capture_warning
-        ):
+        with patch("backend_client_simple.logger.warning", side_effect=capture_warning):
             task = asyncio.create_task(conn._read_stderr())
             proc.stderr.queue.put_nowait(b"")  # EOF after the oversize handling
             await asyncio.wait_for(task, timeout=2.0)
@@ -1160,9 +1148,7 @@ class TestReadStderr:
         def capture_warning(msg, *args, **kwargs):
             captured.append(str(msg))
 
-        with patch(
-            "backend_client_simple.logger.warning", side_effect=capture_warning
-        ):
+        with patch("backend_client_simple.logger.warning", side_effect=capture_warning):
             task = asyncio.create_task(conn._read_stderr())
             await asyncio.wait_for(task, timeout=2.0)
 
@@ -1195,6 +1181,7 @@ class TestConnectLifecycle:
     @staticmethod
     def _patch_subprocess(proc: FakeProcess):
         """Patch ``asyncio.create_subprocess_exec`` to return ``proc`` once."""
+
         async def fake_create(*_args, **_kwargs):
             return proc
 
@@ -1320,9 +1307,7 @@ class TestConnectLifecycle:
             except Exception:
                 return
             if msg.get("method") == "initialize":
-                proc.reply(
-                    {"jsonrpc": "2.0", "id": msg["id"], "error": "raw string"}
-                )
+                proc.reply({"jsonrpc": "2.0", "id": msg["id"], "error": "raw string"})
 
         proc.stdin.write = Mock(side_effect=auto_reply)
         with self._patch_subprocess(proc):
@@ -1342,9 +1327,7 @@ class TestConnectLifecycle:
     async def test_connect_already_connected_short_circuits(self):
         conn, _ = make_connection()
         # Already connected — connect() must return True without spawning.
-        with patch(
-            "backend_client_simple.asyncio.create_subprocess_exec"
-        ) as spawn:
+        with patch("backend_client_simple.asyncio.create_subprocess_exec") as spawn:
             ok = await conn.connect()
             assert ok is True
             spawn.assert_not_called()
@@ -1380,9 +1363,7 @@ class TestConnectLifecycle:
             if method == "initialize":
                 proc.reply({"jsonrpc": "2.0", "id": mid, "result": {}})
             elif method == "tools/list":
-                proc.reply(
-                    {"jsonrpc": "2.0", "id": mid, "result": {"tools": []}}
-                )
+                proc.reply({"jsonrpc": "2.0", "id": mid, "result": {"tools": []}})
 
         proc.stdin.write = Mock(side_effect=auto_reply)
 
@@ -1654,9 +1635,7 @@ class TestExecuteTool:
         self, config_one_backend
     ):
         mock_conn = Mock()
-        mock_conn.call_tool = AsyncMock(
-            side_effect=BackendOverloadedError("test", 64)
-        )
+        mock_conn.call_tool = AsyncMock(side_effect=BackendOverloadedError("test", 64))
         mgr = await self._make_manager_with_registered_conn(
             config_one_backend, mock_conn
         )
@@ -1678,9 +1657,7 @@ class TestExecuteTool:
         assert env["error_kind"] == OUTCOME_BACKEND_UNAVAILABLE
         assert env["retryable"] is True
 
-    async def test_execute_tool_protocol_error_carries_code(
-        self, config_one_backend
-    ):
+    async def test_execute_tool_protocol_error_carries_code(self, config_one_backend):
         mock_conn = Mock()
         mock_conn.call_tool = AsyncMock(
             side_effect=BackendProtocolError(-32601, "Method not found", {"x": 1})
@@ -1694,9 +1671,7 @@ class TestExecuteTool:
         assert env["data"] == {"x": 1}
         assert env["retryable"] is False
 
-    async def test_execute_tool_transport_error_retries_once(
-        self, config_one_backend
-    ):
+    async def test_execute_tool_transport_error_retries_once(self, config_one_backend):
         """BR-A-005: transport errors are the ONLY retried path."""
         first = Mock()
         first.is_connected = True
@@ -1724,9 +1699,7 @@ class TestExecuteTool:
         assert env["success"] is True
         second.call_tool.assert_awaited_once()
 
-    async def test_execute_tool_transport_error_retry_fails(
-        self, config_one_backend
-    ):
+    async def test_execute_tool_transport_error_retry_fails(self, config_one_backend):
         mock_conn = Mock()
         mock_conn.is_connected = True
         mock_conn.call_tool = AsyncMock(side_effect=BrokenPipeError("pipe broke"))
@@ -1801,9 +1774,7 @@ class TestExecuteTool:
         self, config_one_backend
     ):
         mock_conn = Mock()
-        mock_conn.call_tool = AsyncMock(
-            side_effect=RuntimeError("something blew up")
-        )
+        mock_conn.call_tool = AsyncMock(side_effect=RuntimeError("something blew up"))
         mgr = await self._make_manager_with_registered_conn(
             config_one_backend, mock_conn
         )
@@ -1832,9 +1803,7 @@ class TestStatsAndHealth:
         mgr = SimpleBackendManager(config_two_backends)
         c1 = Mock()
         c1.is_connected = True
-        c1.get_tools.return_value = [
-            ToolInfo("t1", "alpha:t1", "", "alpha", {})
-        ]
+        c1.get_tools.return_value = [ToolInfo("t1", "alpha:t1", "", "alpha", {})]
         c1.stats.total_calls = 5
         c1.stats.failed_calls = 1
         c1.stats.avg_latency_ms = 12.5
@@ -1853,11 +1822,11 @@ class TestStatsAndHealth:
         assert "beta" not in stats["connected_backends"]
         # Inflight peak surfaced.
         assert stats["stats"]["alpha"]["inflight_peak"] == 2
-        assert stats["stats"]["alpha"]["inflight_cap"] == MAX_INFLIGHT_REQUESTS_PER_BACKEND
+        assert (
+            stats["stats"]["alpha"]["inflight_cap"] == MAX_INFLIGHT_REQUESTS_PER_BACKEND
+        )
 
-    async def test_health_check_passive_disconnected_marked(
-        self, config_two_backends
-    ):
+    async def test_health_check_passive_disconnected_marked(self, config_two_backends):
         mgr = SimpleBackendManager(config_two_backends)
         c = Mock()
         c.is_connected = True
@@ -1953,9 +1922,7 @@ class TestManagerToolLookup:
         mgr = SimpleBackendManager(config_one_backend)
         c = Mock()
         c.is_connected = True
-        c.get_tools.return_value = [
-            ToolInfo("t", "test:t", "", "test", {})
-        ]
+        c.get_tools.return_value = [ToolInfo("t", "test:t", "", "test", {})]
         mgr._backends["test"] = c
         tools = mgr.get_backend_tools("test")
         assert len(tools) == 1
@@ -1978,9 +1945,7 @@ class TestManagerToolLookup:
         """Fallback path: tool not in index but qualified_name has a colon."""
         mgr = SimpleBackendManager(config_one_backend)
         c = Mock()
-        c.get_tools.return_value = [
-            ToolInfo("foo", "test:foo", "", "test", {})
-        ]
+        c.get_tools.return_value = [ToolInfo("foo", "test:foo", "", "test", {})]
         mgr._backends["test"] = c
         # Note: NOT in _tool_index — exercise the split fallback branch.
         schema = mgr.get_tool_schema("test:foo")
@@ -2011,6 +1976,7 @@ from mcp.types import (  # noqa: E402
     Tool,
     ErrorData,
 )
+
 # mcp 2.x renamed McpError -> MCPError (mcp.shared.exceptions); the dependency
 # floor spans both (mcp>=1.0.0,<3.0.0), so import whichever exists under the
 # name this module uses. The *constructor* also changed: 1.x takes a single
@@ -2047,9 +2013,7 @@ class FakeClientSession:
 
     def __init__(self, *args, **kwargs):
         self.initialize = AsyncMock(return_value=Mock())
-        self.list_tools = AsyncMock(
-            return_value=ListToolsResult(tools=[])
-        )
+        self.list_tools = AsyncMock(return_value=ListToolsResult(tools=[]))
         self.call_tool = AsyncMock()
         self.send_ping = AsyncMock(return_value=Mock())
         self.entered = False
@@ -2135,9 +2099,7 @@ def patch_sdk(
     from contextlib import ExitStack
 
     stack = ExitStack()
-    stack.enter_context(
-        patch.object(bcs, "streamablehttp_client", _fake_streamable)
-    )
+    stack.enter_context(patch.object(bcs, "streamablehttp_client", _fake_streamable))
     stack.enter_context(patch.object(bcs, "ClientSession", _fake_session_ctor))
     return stack
 
@@ -2278,9 +2240,7 @@ class TestHttpBackendConnectionCallTool:
 
     async def test_call_tool_transport_error_raises_and_marks_disconnected(self):
         session = FakeClientSession()
-        session.call_tool = AsyncMock(
-            side_effect=httpx.ReadError("connection dropped")
-        )
+        session.call_tool = AsyncMock(side_effect=httpx.ReadError("connection dropped"))
         conn = await self._connected(session)
         with pytest.raises(httpx.TransportError):
             await conn.call_tool("echo", {})
@@ -2291,9 +2251,7 @@ class TestHttpBackendConnectionCallTool:
 
     async def test_call_tool_streamable_http_error_maps_transport(self):
         session = FakeClientSession()
-        session.call_tool = AsyncMock(
-            side_effect=StreamableHTTPError("bad stream")
-        )
+        session.call_tool = AsyncMock(side_effect=StreamableHTTPError("bad stream"))
         conn = await self._connected(session)
         with pytest.raises(StreamableHTTPError):
             await conn.call_tool("echo", {})
@@ -2370,9 +2328,7 @@ class TestHttpBackendConnectionProbeAndDisconnect:
 
     async def test_probe_transport_error_returns_transport_kind(self):
         session = FakeClientSession()
-        session.send_ping = AsyncMock(
-            side_effect=httpx.ReadError("dropped")
-        )
+        session.send_ping = AsyncMock(side_effect=httpx.ReadError("dropped"))
         conn = await self._connected(session)
         result = await conn.active_probe(timeout=1.0)
         assert result["ok"] is False
@@ -2450,14 +2406,10 @@ class TestExecuteToolHttpTransportRetry:
     retries once, exactly like a broken subprocess pipe."""
 
     async def test_httpx_transport_error_retries_once(self):
-        cfg = CompassConfig(
-            backends={"web": make_http_backend()}, auto_sync=False
-        )
+        cfg = CompassConfig(backends={"web": make_http_backend()}, auto_sync=False)
         first = Mock()
         first.is_connected = True
-        first.call_tool = AsyncMock(
-            side_effect=httpx.ReadError("connection dropped")
-        )
+        first.call_tool = AsyncMock(side_effect=httpx.ReadError("connection dropped"))
 
         second = Mock()
         second.is_connected = True
@@ -2486,9 +2438,7 @@ class TestExecuteToolHttpTransportRetry:
         # transport fault. It must reconnect + retry once, symmetrically with
         # httpx.TransportError and the stdio BrokenPipeError path — not fall
         # through to the generic handler as a non-retried transport_error.
-        cfg = CompassConfig(
-            backends={"web": make_http_backend()}, auto_sync=False
-        )
+        cfg = CompassConfig(backends={"web": make_http_backend()}, auto_sync=False)
         first = Mock()
         first.is_connected = True
         first.call_tool = AsyncMock(
@@ -2517,14 +2467,10 @@ class TestExecuteToolHttpTransportRetry:
         second.call_tool.assert_awaited_once()
 
     async def test_httpx_transport_error_retry_fails(self):
-        cfg = CompassConfig(
-            backends={"web": make_http_backend()}, auto_sync=False
-        )
+        cfg = CompassConfig(backends={"web": make_http_backend()}, auto_sync=False)
         mock_conn = Mock()
         mock_conn.is_connected = True
-        mock_conn.call_tool = AsyncMock(
-            side_effect=httpx.ConnectError("down")
-        )
+        mock_conn.call_tool = AsyncMock(side_effect=httpx.ConnectError("down"))
         mgr = SimpleBackendManager(cfg)
         mgr._backends["web"] = mock_conn
         mgr._tool_index["web:fetch"] = "web"
@@ -2600,9 +2546,7 @@ class TestTimeoutResolution:
             tool_timeouts={"do": 45.0},
         )
         mgr = self._mgr(backend)
-        env, t = await _run_capture_timeout(
-            mgr, "srv:do", {}, timeout=7.5
-        )
+        env, t = await _run_capture_timeout(mgr, "srv:do", {}, timeout=7.5)
         assert env["success"] is True
         assert t == 7.5
 

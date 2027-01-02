@@ -800,7 +800,9 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
+        sync_manager.index.add_tools_batch = AsyncMock(
+            side_effect=lambda ts: [True] * len(ts)
+        )
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
@@ -846,7 +848,9 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
+        sync_manager.index.add_tools_batch = AsyncMock(
+            side_effect=lambda ts: [True] * len(ts)
+        )
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
@@ -862,7 +866,9 @@ class TestRebuildForBackends:
         ]
         sync_manager.backends.is_backend_connected = Mock(return_value=True)
         sync_manager.backends.get_backend_tools = Mock(return_value=tools)
-        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
+        sync_manager.index.add_tools_batch = AsyncMock(
+            side_effect=lambda ts: [True] * len(ts)
+        )
 
         await sync_manager._rebuild_for_backends(["backend1"])
 
@@ -896,7 +902,9 @@ class TestOrphanVectorCompaction:
             ]
         )
         sync_manager.index.remove_tool = AsyncMock(return_value=True)
-        sync_manager.index.add_tools_batch = AsyncMock(side_effect=lambda ts: [True] * len(ts))
+        sync_manager.index.add_tools_batch = AsyncMock(
+            side_effect=lambda ts: [True] * len(ts)
+        )
         sync_manager.index.build_index = AsyncMock(return_value={"tools_indexed": 1})
 
         await sync_manager._rebuild_for_backends(["backend1"])
@@ -1107,9 +1115,9 @@ class TestCrossThreadReadLock:
         names = sync_manager._get_backend_tool_names("backend1")
 
         assert names == {"backend1:t"}
-        assert held_during_execute["value"], (
-            "_get_backend_tool_names must hold index._db_write_lock during the read"
-        )
+        assert held_during_execute[
+            "value"
+        ], "_get_backend_tool_names must hold index._db_write_lock during the read"
         # Lock released afterward (no leak).
         assert not real_lock.locked()
 
@@ -1136,9 +1144,9 @@ class TestCrossThreadReadLock:
         await sync_manager.full_sync()
 
         # At least one baseline SELECT ran with the index write lock held.
-        assert any(lock_states), (
-            "full_sync baseline read must hold index._db_write_lock"
-        )
+        assert any(
+            lock_states
+        ), "full_sync baseline read must hold index._db_write_lock"
         assert not real_lock.locked()
 
 
@@ -1517,9 +1525,7 @@ class TestSchemaFidelityFEAT01:
         assert d.raw_schema == self._RICH_SCHEMA
         assert d.raw_schema["required"] == ["path"]
         assert d.raw_schema["properties"]["mode"]["enum"] == ["r", "rb"]
-        assert (
-            d.raw_schema["properties"]["path"]["description"] == "File path to read"
-        )
+        assert d.raw_schema["properties"]["path"]["description"] == "File path to read"
 
     def test_collapsed_parameters_unchanged(self, sync_manager):
         """The collapsed `parameters` view is kept exactly as before —
@@ -1581,10 +1587,9 @@ class TestChangeDetectionFingerprintFEAT02:
             ToolInfo("t1", "backend1:t1", "REVISED description", "backend1", {}),
         ]
 
-        assert (
-            sync_manager._compute_tool_hash(before)
-            != sync_manager._compute_tool_hash(after)
-        )
+        assert sync_manager._compute_tool_hash(
+            before
+        ) != sync_manager._compute_tool_hash(after)
 
     def test_changed_input_schema_changes_hash(self, sync_manager):
         """Same names + description, but a changed inputSchema -> DIFFERENT
@@ -1608,10 +1613,9 @@ class TestChangeDetectionFingerprintFEAT02:
             ),
         ]
 
-        assert (
-            sync_manager._compute_tool_hash(before)
-            != sync_manager._compute_tool_hash(after)
-        )
+        assert sync_manager._compute_tool_hash(
+            before
+        ) != sync_manager._compute_tool_hash(after)
 
     def test_identical_tool_sets_same_hash(self, sync_manager):
         """Two structurally-identical tool sets still produce the SAME hash —
@@ -1637,10 +1641,7 @@ class TestChangeDetectionFingerprintFEAT02:
             ToolInfo("t2", "backend1:t2", "Desc two", "backend1", {}),
         ]
 
-        assert (
-            sync_manager._compute_tool_hash(a)
-            == sync_manager._compute_tool_hash(b)
-        )
+        assert sync_manager._compute_tool_hash(a) == sync_manager._compute_tool_hash(b)
 
     def test_schema_key_reordering_does_not_change_hash(self, sync_manager):
         """Canonicalization: reordering dict keys in the inputSchema must NOT
@@ -1672,10 +1673,9 @@ class TestChangeDetectionFingerprintFEAT02:
             ),
         ]
 
-        assert (
-            sync_manager._compute_tool_hash(ordered)
-            == sync_manager._compute_tool_hash(reordered)
-        )
+        assert sync_manager._compute_tool_hash(
+            ordered
+        ) == sync_manager._compute_tool_hash(reordered)
 
     @pytest.mark.asyncio
     async def test_check_backend_changes_detects_description_revision(
@@ -1707,9 +1707,9 @@ class TestChangeDetectionFingerprintFEAT02:
 
         result = await sync_manager.check_backend_changes("backend1")
 
-        assert result is True, (
-            "a same-name description revision must trip change detection"
-        )
+        assert (
+            result is True
+        ), "a same-name description revision must trip change detection"
 
 
 # =============================================================================
@@ -1728,7 +1728,9 @@ class TestToolFilteringAtSyncFEAT06:
     def _backend_names(self, defs):
         return {d.name for d in defs}
 
-    def test_deny_glob_excludes_matching_tool(self, mock_index, mock_backends, temp_sync_db):
+    def test_deny_glob_excludes_matching_tool(
+        self, mock_index, mock_backends, temp_sync_db
+    ):
         """deny_tools=['*secret*'] must not index a tool named 'read_secret'."""
         config = CompassConfig(
             backends={
@@ -1743,7 +1745,9 @@ class TestToolFilteringAtSyncFEAT06:
             manager = SyncManager(config, mock_index, mock_backends)
             try:
                 tools = [
-                    ToolInfo("read_secret", "backend1:read_secret", "Secret", "backend1", {}),
+                    ToolInfo(
+                        "read_secret", "backend1:read_secret", "Secret", "backend1", {}
+                    ),
                     ToolInfo("read_file", "backend1:read_file", "File", "backend1", {}),
                 ]
                 defs = manager._tool_infos_to_definitions(tools)
@@ -1754,7 +1758,9 @@ class TestToolFilteringAtSyncFEAT06:
         assert "backend1:read_secret" not in names
         assert "backend1:read_file" in names
 
-    def test_allow_glob_indexes_only_matching(self, mock_index, mock_backends, temp_sync_db):
+    def test_allow_glob_indexes_only_matching(
+        self, mock_index, mock_backends, temp_sync_db
+    ):
         """allow_tools=['read_*'] must index only read_* tools."""
         config = CompassConfig(
             backends={
@@ -1796,7 +1802,9 @@ class TestToolFilteringAtSyncFEAT06:
             manager = SyncManager(config, mock_index, mock_backends)
             try:
                 tools = [
-                    ToolInfo("read_secret", "backend1:read_secret", "S", "backend1", {}),
+                    ToolInfo(
+                        "read_secret", "backend1:read_secret", "S", "backend1", {}
+                    ),
                     ToolInfo("read_file", "backend1:read_file", "F", "backend1", {}),
                 ]
                 defs = manager._tool_infos_to_definitions(tools)
@@ -1823,13 +1831,17 @@ class TestToolFilteringAtSyncFEAT06:
             "backend1:anything",
         }
 
-    def test_filter_uses_resolving_backend_config(self, mock_index, mock_backends, temp_sync_db):
+    def test_filter_uses_resolving_backend_config(
+        self, mock_index, mock_backends, temp_sync_db
+    ):
         """The filter is resolved from the tool's OWN backend config — a tool
         whose qualified name resolves to backend2 uses backend2's deny list,
         not backend1's."""
         config = CompassConfig(
             backends={
-                "backend1": StdioBackend(command="python", args=[], deny_tools=["*secret*"]),
+                "backend1": StdioBackend(
+                    command="python", args=[], deny_tools=["*secret*"]
+                ),
                 "backend2": StdioBackend(command="python", args=[]),  # no filters
             }
         )
@@ -1838,7 +1850,9 @@ class TestToolFilteringAtSyncFEAT06:
             try:
                 tools = [
                     # backend2's secret tool is NOT denied (backend2 has no deny list).
-                    ToolInfo("read_secret", "backend2:read_secret", "S", "backend2", {}),
+                    ToolInfo(
+                        "read_secret", "backend2:read_secret", "S", "backend2", {}
+                    ),
                 ]
                 defs = manager._tool_infos_to_definitions(tools)
             finally:

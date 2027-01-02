@@ -179,7 +179,9 @@ def _bootstrap_embedding_settings():
             base_url = getattr(cfg, "embedding_base_url", None) or ollama_url
     except Exception:
         pass
-    provider = env_provider or _raw_provider_from_config_file() or cfg_provider or "ollama"
+    provider = (
+        env_provider or _raw_provider_from_config_file() or cfg_provider or "ollama"
+    )
     if not base_url:
         base_url = ollama_url
     return provider, model, base_url, ollama_url
@@ -221,8 +223,7 @@ def main():
     if provider in _OLLAMA_PROVIDERS:
         if not _ollama_has_model(ollama_url, model):
             print(
-                f"⚠ Ollama not reachable at {ollama_url}, or "
-                f"{model} not available"
+                f"⚠ Ollama not reachable at {ollama_url}, or " f"{model} not available"
             )
             print(f"  Please run: ollama pull {model}")
             print("  Then re-run this script")
@@ -230,9 +231,7 @@ def main():
         print(f"✓ Ollama ready with {model}")
     else:
         if not _embedding_endpoint_reachable(base_url):
-            print(
-                f"⚠ Embedding provider {provider!r} not reachable at {base_url}"
-            )
+            print(f"⚠ Embedding provider {provider!r} not reachable at {base_url}")
             print("  Set embedding_base_url in compass_config.json")
             print(
                 "  For openai / openai-compatible, set "

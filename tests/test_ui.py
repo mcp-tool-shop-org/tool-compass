@@ -80,10 +80,15 @@ def _reset_ui_globals():
 # =============================================================================
 
 
-def _fake_result(name: str, description: str, score: float,
-                 server: str = "test", category: str = "file",
-                 parameters: dict | None = None,
-                 deprecated_since: str | None = None) -> SimpleNamespace:
+def _fake_result(
+    name: str,
+    description: str,
+    score: float,
+    server: str = "test",
+    category: str = "file",
+    parameters: dict | None = None,
+    deprecated_since: str | None = None,
+) -> SimpleNamespace:
     """Build a SearchResult duck so search_tools' render loop works."""
     tool_attrs = dict(
         name=name,
@@ -97,9 +102,14 @@ def _fake_result(name: str, description: str, score: float,
     return SimpleNamespace(tool=SimpleNamespace(**tool_attrs), score=score)
 
 
-def _fake_chain_result(name: str, tools: list[str], description: str,
-                      score: float, use_count: int = 1,
-                      is_auto_detected: bool = True) -> SimpleNamespace:
+def _fake_chain_result(
+    name: str,
+    tools: list[str],
+    description: str,
+    score: float,
+    use_count: int = 1,
+    is_auto_detected: bool = True,
+) -> SimpleNamespace:
     """Build a ChainSearchResult duck."""
     chain = SimpleNamespace(
         name=name,
@@ -147,12 +157,14 @@ def _make_mock_index(rows: list[dict] | None = None) -> MagicMock:
         )
     db.commit()
     mock.db = db
-    mock.get_stats = MagicMock(return_value={
-        "total_tools": len(rows),
-        "core_tools": 0,
-        "by_server": {"test": len(rows)} if rows else {},
-        "by_category": {"file": len(rows)} if rows else {},
-    })
+    mock.get_stats = MagicMock(
+        return_value={
+            "total_tools": len(rows),
+            "core_tools": 0,
+            "by_server": {"test": len(rows)} if rows else {},
+            "by_category": {"file": len(rows)} if rows else {},
+        }
+    )
     return mock
 
 
@@ -262,9 +274,9 @@ def _assert_provider_recovery_copy(blob: str, provider: str) -> None:
     if provider == "ollama":
         assert "ollama serve" in text
         return
-    assert "ollama serve" not in text, (
-        f"{provider} recovery copy must not instruct `ollama serve`: {blob!r}"
-    )
+    assert (
+        "ollama serve" not in text
+    ), f"{provider} recovery copy must not instruct `ollama serve`: {blob!r}"
     assert "ollama pull nomic-embed-text" not in text
     assert (
         "embedding service" in text
@@ -347,8 +359,11 @@ class TestFormatError:
         assert "x" * 500 not in out
 
     def test_role_alert_present_in_all_branches(self):
-        for err in (ConnectionError("conn"), RuntimeError("index missing"),
-                    ValueError("misc")):
+        for err in (
+            ConnectionError("conn"),
+            RuntimeError("index missing"),
+            ValueError("misc"),
+        ):
             assert 'role="alert"' in ui.format_error(err)
 
 
@@ -411,12 +426,22 @@ class TestLexicalFallback:
 
     def test_match_via_gateway_path(self):
         """Happy path — gateway._lexical_search_fallback handles it."""
-        idx = _make_mock_index(rows=[
-            {"name": "test:read_file", "description": "Read contents of a file",
-             "category": "file", "server": "test"},
-            {"name": "test:write_file", "description": "Write content to a file",
-             "category": "file", "server": "test"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "test:read_file",
+                    "description": "Read contents of a file",
+                    "category": "file",
+                    "server": "test",
+                },
+                {
+                    "name": "test:write_file",
+                    "description": "Write content to a file",
+                    "category": "file",
+                    "server": "test",
+                },
+            ]
+        )
         results = ui._lexical_fallback_for_ui(idx, "read", 5, None, None)
         assert len(results) >= 1
         names = [r["tool"] for r in results]
@@ -426,12 +451,22 @@ class TestLexicalFallback:
 
     def test_inline_fallback_when_gateway_import_fails(self):
         """Force the except branch (lines ~256-298) — inline LIKE scan."""
-        idx = _make_mock_index(rows=[
-            {"name": "tool:alpha", "description": "alpha read tool",
-             "category": "file", "server": "srv1"},
-            {"name": "tool:beta", "description": "beta tool",
-             "category": "web", "server": "srv2"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "tool:alpha",
+                    "description": "alpha read tool",
+                    "category": "file",
+                    "server": "srv1",
+                },
+                {
+                    "name": "tool:beta",
+                    "description": "beta tool",
+                    "category": "web",
+                    "server": "srv2",
+                },
+            ]
+        )
         # Patch the gateway import inside ui._lexical_fallback_for_ui so the
         # try-block raises and we fall through to the inline implementation.
         with patch.dict("sys.modules", {"gateway": None}):
@@ -445,24 +480,44 @@ class TestLexicalFallback:
         assert results[0]["confidence"] >= 0.4
 
     def test_inline_fallback_with_category_filter(self):
-        idx = _make_mock_index(rows=[
-            {"name": "a:tool", "description": "alpha matching",
-             "category": "file", "server": "s1"},
-            {"name": "b:tool", "description": "alpha matching",
-             "category": "web", "server": "s1"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "a:tool",
+                    "description": "alpha matching",
+                    "category": "file",
+                    "server": "s1",
+                },
+                {
+                    "name": "b:tool",
+                    "description": "alpha matching",
+                    "category": "web",
+                    "server": "s1",
+                },
+            ]
+        )
         with patch.dict("sys.modules", {"gateway": None}):
             results = ui._lexical_fallback_for_ui(idx, "alpha", 5, "file", None)
         assert len(results) == 1
         assert results[0]["category"] == "file"
 
     def test_inline_fallback_with_server_filter(self):
-        idx = _make_mock_index(rows=[
-            {"name": "a:tool", "description": "match",
-             "category": "file", "server": "s1"},
-            {"name": "b:tool", "description": "match",
-             "category": "file", "server": "s2"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "a:tool",
+                    "description": "match",
+                    "category": "file",
+                    "server": "s1",
+                },
+                {
+                    "name": "b:tool",
+                    "description": "match",
+                    "category": "file",
+                    "server": "s2",
+                },
+            ]
+        )
         with patch.dict("sys.modules", {"gateway": None}):
             results = ui._lexical_fallback_for_ui(idx, "match", 5, None, "s2")
         assert len(results) == 1
@@ -483,10 +538,16 @@ class TestLexicalFallback:
         Without the fix, '%a_pha%' matches 'alpha' (the '_' wildcard eats the
         'l'), producing over-broad results.
         """
-        idx = _make_mock_index(rows=[
-            {"name": "alpha", "description": "a tool",
-             "category": "file", "server": "s1"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "alpha",
+                    "description": "a tool",
+                    "category": "file",
+                    "server": "s1",
+                },
+            ]
+        )
         with patch.dict("sys.modules", {"gateway": None}):
             results = ui._lexical_fallback_for_ui(idx, "a_pha", 5, None, None)
         assert results == []
@@ -496,10 +557,16 @@ class TestLexicalFallback:
         Querying 'a%a' must NOT match 'alpha' once escaping + ESCAPE land.
         Without the fix, '%a%a%' matches 'alpha'.
         """
-        idx = _make_mock_index(rows=[
-            {"name": "alpha", "description": "a tool",
-             "category": "file", "server": "s1"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "alpha",
+                    "description": "a tool",
+                    "category": "file",
+                    "server": "s1",
+                },
+            ]
+        )
         with patch.dict("sys.modules", {"gateway": None}):
             results = ui._lexical_fallback_for_ui(idx, "a%a", 5, None, None)
         assert results == []
@@ -508,10 +575,16 @@ class TestLexicalFallback:
         """FE-SA-002: escaping must not break legitimate literal matches —
         a query whose '_' really appears in the tool name still matches.
         """
-        idx = _make_mock_index(rows=[
-            {"name": "read_file", "description": "reads a file",
-             "category": "file", "server": "s1"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "read_file",
+                    "description": "reads a file",
+                    "category": "file",
+                    "server": "s1",
+                },
+            ]
+        )
         with patch.dict("sys.modules", {"gateway": None}):
             results = ui._lexical_fallback_for_ui(idx, "read_file", 5, None, None)
         assert len(results) == 1
@@ -521,15 +594,26 @@ class TestLexicalFallback:
 class TestNearestMatches:
     def test_returns_empty_on_exception(self):
         # _nearest_matches catches any exception from _lexical_fallback_for_ui.
-        with patch.object(ui, "_lexical_fallback_for_ui",
-                          side_effect=RuntimeError("boom")):
+        with patch.object(
+            ui, "_lexical_fallback_for_ui", side_effect=RuntimeError("boom")
+        ):
             assert ui._nearest_matches(None, "q") == []
 
     def test_passes_through_to_fallback(self):
-        with patch.object(ui, "_lexical_fallback_for_ui",
-                          return_value=[{"tool": "a", "description": "d",
-                                         "server": "s", "category": "c",
-                                         "confidence": 0.5, "degraded": True}]):
+        with patch.object(
+            ui,
+            "_lexical_fallback_for_ui",
+            return_value=[
+                {
+                    "tool": "a",
+                    "description": "d",
+                    "server": "s",
+                    "category": "c",
+                    "confidence": 0.5,
+                    "degraded": True,
+                }
+            ],
+        ):
             out = ui._nearest_matches(MagicMock(), "q", max_results=3)
         assert len(out) == 1
         assert out[0]["tool"] == "a"
@@ -646,10 +730,11 @@ class TestGetChainIndexerInstance:
         fake_ci = MagicMock()
         fake_ci.load_chain_index = AsyncMock(return_value=None)
 
-        with patch.object(ui, "get_index", return_value=fake_index), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch.object(ui, "get_chain_indexer", return_value=fake_ci):
+        with (
+            patch.object(ui, "get_index", return_value=fake_index),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch.object(ui, "get_chain_indexer", return_value=fake_ci),
+        ):
             out = ui.get_chain_indexer_instance()
         assert out is fake_ci
         assert ui._chain_indexer is fake_ci
@@ -659,7 +744,8 @@ class TestGetChainIndexerInstance:
         ui._chain_indexer = None
         ui._config = MagicMock(chain_indexing_enabled=True)
         with patch.object(
-            ui, "get_index",
+            ui,
+            "get_index",
             side_effect=RuntimeError("Failed to load index. Run: tool-compass sync"),
         ):
             out = ui.get_chain_indexer_instance()
@@ -673,12 +759,15 @@ class TestGetChainIndexerInstance:
         fake_index.embedder = "emb"
         fake_ci = MagicMock()
         fake_ci.load_chain_index = AsyncMock(return_value=None)
-        with patch.object(ui, "get_index", return_value=fake_index), \
-             patch.object(
-                 ui, "get_analytics_instance",
-                 side_effect=sqlite3.OperationalError("db locked"),
-             ), \
-             patch.object(ui, "get_chain_indexer", return_value=fake_ci) as mock_ci:
+        with (
+            patch.object(ui, "get_index", return_value=fake_index),
+            patch.object(
+                ui,
+                "get_analytics_instance",
+                side_effect=sqlite3.OperationalError("db locked"),
+            ),
+            patch.object(ui, "get_chain_indexer", return_value=fake_ci) as mock_ci,
+        ):
             out = ui.get_chain_indexer_instance()
         assert out is fake_ci
         mock_ci.assert_called_once_with("emb", None)
@@ -720,8 +809,10 @@ class TestCheckOllamaBanner:
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=False)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "load_config", return_value=ui._config), \
-             patch("embedder.Embedder", return_value=fake_embedder) as ctor:
+        with (
+            patch.object(ui, "load_config", return_value=ui._config),
+            patch("embedder.Embedder", return_value=fake_embedder) as ctor,
+        ):
             out = ui._check_ollama_banner()
         if provider != "ollama" and "ollama serve" in out.lower():
             pytest.skip(
@@ -733,12 +824,16 @@ class TestCheckOllamaBanner:
             # Non-Ollama must probe the configured embed endpoint, not Ollama.
             kwargs = ctor.call_args.kwargs if ctor.call_args else {}
             args = ctor.call_args.args if ctor.call_args else ()
-            blob = " ".join(str(a) for a in args) + " " + " ".join(
-                f"{k}={v}" for k, v in kwargs.items()
+            blob = (
+                " ".join(str(a) for a in args)
+                + " "
+                + " ".join(f"{k}={v}" for k, v in kwargs.items())
             )
-            assert "1234" in blob or kwargs.get("provider") in {
-                "openai", "openai-compatible", provider
-            } or kwargs.get("base_url") == _LMSTUDIO
+            assert (
+                "1234" in blob
+                or kwargs.get("provider") in {"openai", "openai-compatible", provider}
+                or kwargs.get("base_url") == _LMSTUDIO
+            )
 
     def test_exception_returns_generic_banner(self):
         ui._config = MagicMock(ollama_url="http://localhost:11434")
@@ -800,18 +895,23 @@ class TestSearchTools:
         # Index is populated (total_tools > 0) — the precondition for the
         # search path. An empty index now short-circuits to the sync card
         # (FE-SB-002), so search-path tests must seed a non-empty index.
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
 
         async def fake_search(query, top_k, category_filter, server_filter):
             return [_fake_result("test:read_file", "Read a file", 0.85)]
 
         idx.search = fake_search
         with patch.object(ui, "get_index", return_value=idx):
-            html_out, json_out = ui.search_tools("read", top_k=5,
-                                                  min_confidence=0.3)
+            html_out, json_out = ui.search_tools("read", top_k=5, min_confidence=0.3)
         assert "test:read_file" in html_out
         assert "Read a file" in html_out
         # confidence label visible
@@ -821,10 +921,16 @@ class TestSearchTools:
         assert data[0]["confidence"] == 0.85
 
     def test_results_filtered_by_min_confidence(self):
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
             return [
@@ -840,16 +946,28 @@ class TestSearchTools:
 
     def test_xss_in_tool_metadata_is_escaped(self):
         """FE-A2-001: tool names from MCP servers are untrusted."""
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
-            return [_fake_result(
-                "<script>alert(1)</script>",
-                "<img src=x onerror=alert(1)>",
-                0.9, server="<svg/>", category="<b>", parameters={})]
+            return [
+                _fake_result(
+                    "<script>alert(1)</script>",
+                    "<img src=x onerror=alert(1)>",
+                    0.9,
+                    server="<svg/>",
+                    category="<b>",
+                    parameters={},
+                )
+            ]
 
         idx.search = lambda **kw: fake_search(**kw)
         with patch.object(ui, "get_index", return_value=idx):
@@ -862,10 +980,16 @@ class TestSearchTools:
 
     def test_query_is_escaped_in_count_heading(self):
         """The result count heading interpolates the query — escape it."""
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
             return [_fake_result("a:b", "desc", 0.9)]
@@ -877,14 +1001,23 @@ class TestSearchTools:
         assert "&lt;script&gt;" in html_out
 
     def test_deprecated_badge_rendered(self):
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
-            return [_fake_result("old:tool", "deprecated thing", 0.8,
-                                 deprecated_since="2.0.0")]
+            return [
+                _fake_result(
+                    "old:tool", "deprecated thing", 0.8, deprecated_since="2.0.0"
+                )
+            ]
 
         idx.search = lambda **kw: fake_search(**kw)
         with patch.object(ui, "get_index", return_value=idx):
@@ -892,10 +1025,16 @@ class TestSearchTools:
         assert "Deprecated since v2.0.0" in html_out
 
     def test_zero_results_renders_did_you_mean(self):
-        idx = _make_mock_index(rows=[
-            {"name": "test:read_file", "description": "Read a file",
-             "category": "file", "server": "test"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "test:read_file",
+                    "description": "Read a file",
+                    "category": "file",
+                    "server": "test",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
             return []
@@ -935,18 +1074,23 @@ class TestSearchTools:
         assert search_called["n"] == 0
 
     def test_semantic_failure_triggers_lexical_fallback_banner(self):
-        idx = _make_mock_index(rows=[
-            {"name": "test:read_file", "description": "Read a file",
-             "category": "file", "server": "test"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "test:read_file",
+                    "description": "Read a file",
+                    "category": "file",
+                    "server": "test",
+                },
+            ]
+        )
 
         async def fake_search(**kwargs):
             raise ConnectionError("ollama down")
 
         idx.search = lambda **kw: fake_search(**kw)
         with patch.object(ui, "get_index", return_value=idx):
-            html_out, json_out = ui.search_tools("read", top_k=5,
-                                                  min_confidence=0.3)
+            html_out, json_out = ui.search_tools("read", top_k=5, min_confidence=0.3)
         # The inline fallback banner should be present.
         assert "keyword-based results" in html_out.lower()
         assert "test:read_file" in html_out
@@ -954,10 +1098,16 @@ class TestSearchTools:
         assert data[0]["degraded"] is True
 
     def test_category_and_server_filters_passed_to_search(self):
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
         captured = {}
 
         async def fake_search(query, top_k, category_filter, server_filter):
@@ -972,10 +1122,16 @@ class TestSearchTools:
         assert captured["server"] == "test"
 
     def test_all_filter_value_becomes_none(self):
-        idx = _make_mock_index(rows=[
-            {"name": "seed:tool", "description": "seed", "category": "file",
-             "server": "seed"},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "seed:tool",
+                    "description": "seed",
+                    "category": "file",
+                    "server": "seed",
+                },
+            ]
+        )
         captured = {}
 
         async def fake_search(query, top_k, category_filter, server_filter):
@@ -1013,14 +1169,16 @@ class TestSearchChains:
         fake_ci = MagicMock()
 
         async def fake_search(query, top_k, min_confidence):
-            return [_fake_chain_result(
-                "modify-flow",
-                tools=["bridge:read_file", "bridge:write_file"],
-                description="Read then write",
-                score=0.85,
-                use_count=3,
-                is_auto_detected=True,
-            )]
+            return [
+                _fake_chain_result(
+                    "modify-flow",
+                    tools=["bridge:read_file", "bridge:write_file"],
+                    description="Read then write",
+                    score=0.85,
+                    use_count=3,
+                    is_auto_detected=True,
+                )
+            ]
 
         fake_ci.search_chains = fake_search
         with patch.object(ui, "get_chain_indexer_instance", return_value=fake_ci):
@@ -1074,9 +1232,11 @@ class TestSearchChains:
         fake_ci = MagicMock()
 
         async def fake_search(query, top_k, min_confidence):
-            return [_fake_chain_result(
-                "manual-flow", ["a:b", "c:d"], "desc", 0.7,
-                is_auto_detected=False)]
+            return [
+                _fake_chain_result(
+                    "manual-flow", ["a:b", "c:d"], "desc", 0.7, is_auto_detected=False
+                )
+            ]
 
         fake_ci.search_chains = fake_search
         with patch.object(ui, "get_chain_indexer_instance", return_value=fake_ci):
@@ -1091,10 +1251,18 @@ class TestSearchChains:
 
 class TestGetAllTools:
     def test_returns_rows(self):
-        idx = _make_mock_index(rows=[
-            {"name": "a:tool", "description": "desc", "category": "file",
-             "server": "a", "parameters": {"x": "str"}, "examples": ["ex"]},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "a:tool",
+                    "description": "desc",
+                    "category": "file",
+                    "server": "a",
+                    "parameters": {"x": "str"},
+                    "examples": ["ex"],
+                },
+            ]
+        )
         with patch.object(ui, "get_index", return_value=idx):
             tools = ui.get_all_tools()
         assert len(tools) == 1
@@ -1122,10 +1290,22 @@ class TestFilterTools:
 
     def test_filter_by_server(self):
         tools = [
-            {"name": "a:t1", "description": "d1", "category": "file",
-             "server": "a", "parameters": {}, "examples": []},
-            {"name": "b:t2", "description": "d2", "category": "file",
-             "server": "b", "parameters": {}, "examples": []},
+            {
+                "name": "a:t1",
+                "description": "d1",
+                "category": "file",
+                "server": "a",
+                "parameters": {},
+                "examples": [],
+            },
+            {
+                "name": "b:t2",
+                "description": "d2",
+                "category": "file",
+                "server": "b",
+                "parameters": {},
+                "examples": [],
+            },
         ]
         with patch.object(ui, "get_all_tools", return_value=tools):
             out = ui.filter_tools("a", "All", "")
@@ -1134,10 +1314,22 @@ class TestFilterTools:
 
     def test_filter_by_category(self):
         tools = [
-            {"name": "a:t1", "description": "d", "category": "file",
-             "server": "a", "parameters": {}, "examples": []},
-            {"name": "a:t2", "description": "d", "category": "web",
-             "server": "a", "parameters": {}, "examples": []},
+            {
+                "name": "a:t1",
+                "description": "d",
+                "category": "file",
+                "server": "a",
+                "parameters": {},
+                "examples": [],
+            },
+            {
+                "name": "a:t2",
+                "description": "d",
+                "category": "web",
+                "server": "a",
+                "parameters": {},
+                "examples": [],
+            },
         ]
         with patch.object(ui, "get_all_tools", return_value=tools):
             out = ui.filter_tools("All", "web", "")
@@ -1146,10 +1338,22 @@ class TestFilterTools:
 
     def test_filter_by_search_text(self):
         tools = [
-            {"name": "alpha:read", "description": "alpha", "category": "file",
-             "server": "alpha", "parameters": {}, "examples": []},
-            {"name": "beta:write", "description": "beta", "category": "file",
-             "server": "beta", "parameters": {}, "examples": []},
+            {
+                "name": "alpha:read",
+                "description": "alpha",
+                "category": "file",
+                "server": "alpha",
+                "parameters": {},
+                "examples": [],
+            },
+            {
+                "name": "beta:write",
+                "description": "beta",
+                "category": "file",
+                "server": "beta",
+                "parameters": {},
+                "examples": [],
+            },
         ]
         with patch.object(ui, "get_all_tools", return_value=tools):
             out = ui.filter_tools("All", "All", "alpha")
@@ -1158,8 +1362,14 @@ class TestFilterTools:
 
     def test_no_matches_after_filter_renders_message(self):
         tools = [
-            {"name": "a:t", "description": "d", "category": "file",
-             "server": "a", "parameters": {}, "examples": []},
+            {
+                "name": "a:t",
+                "description": "d",
+                "category": "file",
+                "server": "a",
+                "parameters": {},
+                "examples": [],
+            },
         ]
         with patch.object(ui, "get_all_tools", return_value=tools):
             out = ui.filter_tools("nonexistent", "All", "")
@@ -1172,9 +1382,14 @@ class TestFilterTools:
 
     def test_tool_name_is_escaped_in_browser(self):
         tools = [
-            {"name": "<script>", "description": "<b>x</b>",
-             "category": "<i>", "server": "<svg/>",
-             "parameters": {}, "examples": []},
+            {
+                "name": "<script>",
+                "description": "<b>x</b>",
+                "category": "<i>",
+                "server": "<svg/>",
+                "parameters": {},
+                "examples": [],
+            },
         ]
         with patch.object(ui, "get_all_tools", return_value=tools):
             out = ui.filter_tools("All", "All", "")
@@ -1209,13 +1424,18 @@ class TestGetToolDetails:
         assert "Index not ready" in out
 
     def test_exact_match_renders_details(self):
-        idx = _make_mock_index(rows=[
-            {"name": "test:read_file",
-             "description": "Read file from disk",
-             "category": "file", "server": "test",
-             "parameters": {"path": "str"},
-             "examples": ["read file"]},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "test:read_file",
+                    "description": "Read file from disk",
+                    "category": "file",
+                    "server": "test",
+                    "parameters": {"path": "str"},
+                    "examples": ["read file"],
+                },
+            ]
+        )
         with patch.object(ui, "get_index", return_value=idx):
             out = ui.get_tool_details("test:read_file")
         assert "test:read_file" in out
@@ -1228,21 +1448,35 @@ class TestGetToolDetails:
         assert "read file" in out
 
     def test_tool_with_no_params_renders_no_params_text(self):
-        idx = _make_mock_index(rows=[
-            {"name": "noparams:tool", "description": "d",
-             "category": "c", "server": "s",
-             "parameters": {}, "examples": []},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "noparams:tool",
+                    "description": "d",
+                    "category": "c",
+                    "server": "s",
+                    "parameters": {},
+                    "examples": [],
+                },
+            ]
+        )
         with patch.object(ui, "get_index", return_value=idx):
             out = ui.get_tool_details("noparams:tool")
         assert "No parameters required" in out
 
     def test_partial_match_works(self):
-        idx = _make_mock_index(rows=[
-            {"name": "fully:qualified:tool", "description": "d",
-             "category": "c", "server": "s",
-             "parameters": {}, "examples": []},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "fully:qualified:tool",
+                    "description": "d",
+                    "category": "c",
+                    "server": "s",
+                    "parameters": {},
+                    "examples": [],
+                },
+            ]
+        )
         with patch.object(ui, "get_index", return_value=idx):
             out = ui.get_tool_details("qualified")
         assert "fully:qualified:tool" in out
@@ -1276,11 +1510,18 @@ class TestGetToolDetails:
         propagates and show_error=True dumps a raw traceback instead of the
         styled card. The fix mirrors get_all_tools (defaults to {}/[]).
         """
-        idx = _make_mock_index(rows=[
-            {"name": "corrupt:tool", "description": "d",
-             "category": "file", "server": "s",
-             "parameters": {}, "examples": []},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "corrupt:tool",
+                    "description": "d",
+                    "category": "file",
+                    "server": "s",
+                    "parameters": {},
+                    "examples": [],
+                },
+            ]
+        )
         # Overwrite the row with a non-JSON parameters blob the helper can't
         # produce on its own (it always json.dumps). This is the real on-disk
         # corruption the finding describes.
@@ -1300,11 +1541,18 @@ class TestGetToolDetails:
         """FE-SA-001: the sibling json.loads on row['examples'] is equally
         unguarded — a malformed examples blob must also degrade gracefully.
         """
-        idx = _make_mock_index(rows=[
-            {"name": "badex:tool", "description": "d",
-             "category": "file", "server": "s",
-             "parameters": {"path": "str"}, "examples": []},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "badex:tool",
+                    "description": "d",
+                    "category": "file",
+                    "server": "s",
+                    "parameters": {"path": "str"},
+                    "examples": [],
+                },
+            ]
+        )
         idx.db.execute(
             "UPDATE tools SET examples = ? WHERE name = ?",
             ("[broken json", "badex:tool"),
@@ -1338,12 +1586,14 @@ class TestGetAnalyticsDashboard:
                 "tool_calls": {
                     "total": 5,
                     "success_rate": 80,
-                    "top_tools": [{
-                        "tool": "test:read",
-                        "calls": 3,
-                        "success_rate": 100,
-                        "avg_latency_ms": 25,
-                    }],
+                    "top_tools": [
+                        {
+                            "tool": "test:read",
+                            "calls": 3,
+                            "success_rate": 100,
+                            "avg_latency_ms": 25,
+                        }
+                    ],
                 },
                 "failures": [
                     {"tool": "test:bad", "error": "boom", "count": 2},
@@ -1356,8 +1606,8 @@ class TestGetAnalyticsDashboard:
             out = ui.get_analytics_dashboard("24h")
         # Top metrics tiles
         assert ">12<" in out  # searches total
-        assert ">5<" in out   # tool calls total
-        assert "80%" in out   # success rate
+        assert ">5<" in out  # tool calls total
+        assert "80%" in out  # success rate
         # Section headers
         assert "Top Tools" in out
         assert "Top Queries" in out
@@ -1432,7 +1682,8 @@ class TestGetAnalyticsDashboard:
         async def fake_summary(timeframe):
             return {
                 "searches": {
-                    "total": 1, "avg_latency_ms": 0,
+                    "total": 1,
+                    "avg_latency_ms": 0,
                     "top_queries": [{"query": "<img src=x>", "count": 1}],
                 },
                 "tool_calls": {"total": 0, "success_rate": 0, "top_tools": []},
@@ -1445,8 +1696,9 @@ class TestGetAnalyticsDashboard:
         assert "&lt;img" in out
 
     def test_failure_renders_error_card(self):
-        with patch.object(ui, "get_analytics_instance",
-                          side_effect=RuntimeError("db gone")):
+        with patch.object(
+            ui, "get_analytics_instance", side_effect=RuntimeError("db gone")
+        ):
             out = ui.get_analytics_dashboard("24h")
         assert "Could not load analytics data" in out
 
@@ -1524,7 +1776,8 @@ class TestGetChainsView:
 
     def test_get_index_runtime_error_renders_error_html(self):
         with patch.object(
-            ui, "get_chain_indexer_instance",
+            ui,
+            "get_chain_indexer_instance",
             side_effect=RuntimeError("Failed to load index. Run: tool-compass sync"),
         ):
             out = ui.get_chains_view()
@@ -1553,19 +1806,28 @@ class TestGetSystemStatus:
 
     def test_all_healthy(self):
         ui._config = self._make_config()
-        idx = _make_mock_index(rows=[
-            {"name": "a:t", "description": "d", "category": "c", "server": "s",
-             "parameters": {}, "examples": []},
-        ])
+        idx = _make_mock_index(
+            rows=[
+                {
+                    "name": "a:t",
+                    "description": "d",
+                    "category": "c",
+                    "server": "s",
+                    "parameters": {},
+                    "examples": [],
+                },
+            ]
+        )
         fake_analytics = MagicMock()
         fake_analytics._hot_cache = {"a:t": None}
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=True)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
         assert "Passed" in out
         assert "Loaded" in out
@@ -1581,10 +1843,11 @@ class TestGetSystemStatus:
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=False)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", side_effect=RuntimeError("boom")), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", side_effect=RuntimeError("boom")),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
         assert "Not loaded" in out
         # Ollama unhealthy → Model not loaded
@@ -1596,10 +1859,13 @@ class TestGetSystemStatus:
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=True)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          side_effect=RuntimeError("analytics dead")), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(
+                ui, "get_analytics_instance", side_effect=RuntimeError("analytics dead")
+            ),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
         # analytics status falls into the Warning branch with the truncated err
         assert "analytics dead" in out
@@ -1609,10 +1875,11 @@ class TestGetSystemStatus:
         idx = _make_mock_index(rows=[])
         fake_analytics = MagicMock()
         fake_analytics._hot_cache = {}
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", side_effect=RuntimeError("conn refused")):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", side_effect=RuntimeError("conn refused")),
+        ):
             out = ui.get_system_status()
         assert "Failed" in out
         assert "Unavailable" in out
@@ -1639,10 +1906,11 @@ class TestGetSystemStatus:
             captured.update(kwargs)
             return fake_embedder
 
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", side_effect=_capture):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", side_effect=_capture),
+        ):
             out = ui.get_system_status()
         # Probe constructed against the CONFIGURED endpoint + model.
         assert captured.get("base_url") == "http://remote-host:9999"
@@ -1662,10 +1930,11 @@ class TestGetSystemStatus:
             side_effect=ConnectionError("ollama down")
         )
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
         # The raised health_check still routes to the Failed branch...
         assert "Failed" in out
@@ -1695,10 +1964,11 @@ class TestGetSystemStatus:
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=True)
         fake_embedder.close = AsyncMock()
-        with patch.object(ui, "get_index", return_value=idx), \
-             patch.object(ui, "get_analytics_instance",
-                          return_value=fake_analytics), \
-             patch("embedder.Embedder", return_value=fake_embedder):
+        with (
+            patch.object(ui, "get_index", return_value=idx),
+            patch.object(ui, "get_analytics_instance", return_value=fake_analytics),
+            patch("embedder.Embedder", return_value=fake_embedder),
+        ):
             out = ui.get_system_status()
         assert "<script>evil</script>" not in out
         assert "&lt;script&gt;" in out
@@ -1748,6 +2018,7 @@ class TestRunAsync:
         async def driver():
             async def inner():
                 return "ok"
+
             # Calling run_async inside a running loop must succeed via the
             # worker-thread fallback.
             return ui.run_async(inner())
@@ -1815,29 +2086,36 @@ def created_ui():
         "by_category": {"file": 7},
     }
     env = {**os.environ, "GRADIO_ANALYTICS_ENABLED": "False"}
-    with patch.dict(os.environ, env, clear=True), \
-         patch.object(ui, "get_filter_choices",
-                      return_value=(["All", "seed"], ["All", "file"])), \
-         patch.object(ui, "get_index", return_value=idx), \
-         patch.object(ui, "_check_ollama_banner", return_value=""), \
-         patch.object(ui, "filter_tools", return_value="<p>stub-browser</p>"), \
-         patch.object(ui, "get_analytics_dashboard",
-                      return_value="<p>stub-analytics</p>"), \
-         patch.object(ui, "get_chains_view",
-                      return_value="<p>stub-chains</p>"), \
-         patch.object(ui, "get_system_status",
-                      return_value="<p>stub-status</p>"), \
-         patch.object(ui, "get_analytics_instance",
-                      return_value=MagicMock(_hot_cache={})), \
-         patch.object(ui, "get_chain_indexer_instance", return_value=None), \
-         patch.object(ui, "load_config", return_value=MagicMock(
-             ollama_url="http://localhost:11434",
-             embedding_model="nomic-embed-text",
-             chain_indexing_enabled=False,
-             backends={},
-         )), \
-         patch("embedder.Embedder") as mock_embedder, \
-         patch.object(ui.gr.Blocks, "launch") as launch_mock:
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch.object(
+            ui, "get_filter_choices", return_value=(["All", "seed"], ["All", "file"])
+        ),
+        patch.object(ui, "get_index", return_value=idx),
+        patch.object(ui, "_check_ollama_banner", return_value=""),
+        patch.object(ui, "filter_tools", return_value="<p>stub-browser</p>"),
+        patch.object(
+            ui, "get_analytics_dashboard", return_value="<p>stub-analytics</p>"
+        ),
+        patch.object(ui, "get_chains_view", return_value="<p>stub-chains</p>"),
+        patch.object(ui, "get_system_status", return_value="<p>stub-status</p>"),
+        patch.object(
+            ui, "get_analytics_instance", return_value=MagicMock(_hot_cache={})
+        ),
+        patch.object(ui, "get_chain_indexer_instance", return_value=None),
+        patch.object(
+            ui,
+            "load_config",
+            return_value=MagicMock(
+                ollama_url="http://localhost:11434",
+                embedding_model="nomic-embed-text",
+                chain_indexing_enabled=False,
+                backends={},
+            ),
+        ),
+        patch("embedder.Embedder") as mock_embedder,
+        patch.object(ui.gr.Blocks, "launch") as launch_mock,
+    ):
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=True)
         fake_embedder.close = AsyncMock()
@@ -1914,7 +2192,8 @@ class TestCreateUi:
         levels = [level for level, _text in headings]
         assert 3 not in levels
         page_md = "\n".join(
-            b.value for b in created_ui.blocks.values()
+            b.value
+            for b in created_ui.blocks.values()
             if type(b).__name__ == "Markdown"
             and isinstance(getattr(b, "value", None), str)
         )
@@ -1922,8 +2201,7 @@ class TestCreateUi:
 
     def test_shell_elem_ids(self, created_ui):
         elem_ids = {
-            b.elem_id for b in created_ui.blocks.values()
-            if getattr(b, "elem_id", None)
+            b.elem_id for b in created_ui.blocks.values() if getattr(b, "elem_id", None)
         }
         assert "tc-search-input" in elem_ids
         assert "tc-search-btn" in elem_ids
@@ -1948,8 +2226,7 @@ class TestCreateUi:
 
     def test_logo_image_component(self, created_ui):
         image_blocks = [
-            b for b in created_ui.blocks.values()
-            if type(b).__name__ == "Image"
+            b for b in created_ui.blocks.values() if type(b).__name__ == "Image"
         ]
         assert image_blocks, "create_ui must attach the in-tree logo.png lockup"
         assert any(getattr(b, "elem_id", None) == "tc-logo" for b in image_blocks)
@@ -1967,18 +2244,22 @@ def test_create_ui_constructs_without_index():
         chain_indexing_enabled=True,
         backends={},
     )
-    with patch.dict(os.environ, env, clear=True), \
-         patch.object(
-             ui, "get_index",
-             side_effect=RuntimeError("Failed to load index. Run: tool-compass sync"),
-         ), \
-         patch.object(
-             ui, "get_analytics_instance",
-             side_effect=RuntimeError("analytics unavailable"),
-         ), \
-         patch.object(ui, "_check_ollama_banner", return_value=""), \
-         patch("embedder.Embedder") as mock_embedder, \
-         patch.object(ui.gr.Blocks, "launch") as launch_mock:
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch.object(
+            ui,
+            "get_index",
+            side_effect=RuntimeError("Failed to load index. Run: tool-compass sync"),
+        ),
+        patch.object(
+            ui,
+            "get_analytics_instance",
+            side_effect=RuntimeError("analytics unavailable"),
+        ),
+        patch.object(ui, "_check_ollama_banner", return_value=""),
+        patch("embedder.Embedder") as mock_embedder,
+        patch.object(ui.gr.Blocks, "launch") as launch_mock,
+    ):
         fake_embedder = MagicMock()
         fake_embedder.health_check = AsyncMock(return_value=False)
         fake_embedder.close = AsyncMock()
@@ -2022,7 +2303,9 @@ def _stub_ui_main_runtime(monkeypatch):
     return launched
 
 
-def _parse_dockerfile_stage(dockerfile_text: str, stage_name: str) -> tuple[dict[str, str], list[str]]:
+def _parse_dockerfile_stage(
+    dockerfile_text: str, stage_name: str
+) -> tuple[dict[str, str], list[str]]:
     """Extract ENV key/values and JSON-array CMD from a named Dockerfile stage."""
     logical_lines: list[str] = []
     buf = ""
@@ -2101,7 +2384,9 @@ class TestUiLoginStartup:
 
         assert exc_info.value.code == 2
         assert launched == []
-        err_lines = [ln for ln in capsys.readouterr().err.strip().splitlines() if ln.strip()]
+        err_lines = [
+            ln for ln in capsys.readouterr().err.strip().splitlines() if ln.strip()
+        ]
         assert len(err_lines) == 1
         assert "GRADIO_AUTH" in err_lines[0]
         assert "TOOL_COMPASS_UI_ALLOW_NO_LOGIN=1" in err_lines[0]
@@ -2206,4 +2491,3 @@ class TestUiLoginStartup:
 
         assert exc_info.value.code == 2
         assert launched == []
-

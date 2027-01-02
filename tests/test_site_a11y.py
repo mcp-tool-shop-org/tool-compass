@@ -18,7 +18,9 @@ def _relative_luminance(hex_color: str) -> float:
     color = hex_color.lstrip("#")
     assert len(color) == 6, f"Expected 6-digit hex color, got {hex_color!r}"
     channels = [int(color[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
-    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    linear = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
@@ -66,7 +68,9 @@ class TestGlobalCssA11y:
             assert token in tokens, f"Missing {token} in global.css @theme"
             for bg in ("#09090b", "#18181b"):
                 ratio = _contrast_ratio(tokens[token], bg)
-                assert ratio >= 3.0, f"{token} ({tokens[token]}) on {bg} is {ratio:.2f}:1 (< 3.0:1)"
+                assert (
+                    ratio >= 3.0
+                ), f"{token} ({tokens[token]}) on {bg} is {ratio:.2f}:1 (< 3.0:1)"
 
     def test_reflow_target_size_and_focus_rules(self) -> None:
         css = (SITE_DIR / "src" / "styles" / "global.css").read_text(encoding="utf-8")
@@ -86,8 +90,12 @@ class TestGlobalCssA11y:
 
 class TestStarlightThemeContrast:
     def test_dark_tokens_scoped_not_bare_root(self) -> None:
-        css = (SITE_DIR / "src" / "styles" / "starlight-custom.css").read_text(encoding="utf-8")
-        assert re.search(r"(?m)^:root\s*\{", css) is None, "Dark tokens must not sit on bare :root"
+        css = (SITE_DIR / "src" / "styles" / "starlight-custom.css").read_text(
+            encoding="utf-8"
+        )
+        assert (
+            re.search(r"(?m)^:root\s*\{", css) is None
+        ), "Dark tokens must not sit on bare :root"
         assert ":root:not([data-theme='light'])" in css
         assert ":root[data-theme='light']" in css
 
@@ -96,7 +104,9 @@ class TestStarlightThemeContrast:
         [":root:not([data-theme='light'])", ":root[data-theme='light']"],
     )
     def test_theme_text_and_border_contrast(self, selector: str) -> None:
-        css = (SITE_DIR / "src" / "styles" / "starlight-custom.css").read_text(encoding="utf-8")
+        css = (SITE_DIR / "src" / "styles" / "starlight-custom.css").read_text(
+            encoding="utf-8"
+        )
         tokens = _extract_css_vars(css, selector)
 
         for fg_key in (
@@ -109,17 +119,23 @@ class TestStarlightThemeContrast:
             "--sl-color-gray-3",
         ):
             assert fg_key in tokens, f"Missing {fg_key} in {selector}"
-            for bg_key in ("--sl-color-bg", "--sl-color-bg-nav", "--sl-color-bg-sidebar"):
+            for bg_key in (
+                "--sl-color-bg",
+                "--sl-color-bg-nav",
+                "--sl-color-bg-sidebar",
+            ):
                 ratio = _contrast_ratio(tokens[fg_key], tokens[bg_key])
                 assert ratio >= 4.5, (
                     f"{selector} {fg_key} ({tokens[fg_key]}) on {bg_key} ({tokens[bg_key]}) "
                     f"= {ratio:.2f}:1 (< 4.5:1)"
                 )
 
-        invert_ratio = _contrast_ratio(tokens["--sl-color-text-invert"], tokens["--sl-color-bg-accent"])
-        assert invert_ratio >= 4.5, (
-            f"{selector} invert on bg-accent = {invert_ratio:.2f}:1 (< 4.5:1)"
+        invert_ratio = _contrast_ratio(
+            tokens["--sl-color-text-invert"], tokens["--sl-color-bg-accent"]
         )
+        assert (
+            invert_ratio >= 4.5
+        ), f"{selector} invert on bg-accent = {invert_ratio:.2f}:1 (< 4.5:1)"
 
         for border_key in ("--sl-color-hairline", "--sl-color-hairline-light"):
             assert border_key in tokens, f"Missing {border_key} in {selector}"
@@ -136,7 +152,9 @@ class TestStarlightThemeContrast:
             )
             assert a_code_ratio >= 4.5, f"light a code = {a_code_ratio:.2f}:1 (< 4.5:1)"
             hover_ratio = _contrast_ratio(tokens["--sl-color-white"], "#d4d4d8")
-            assert hover_ratio >= 4.5, f"light a:hover code = {hover_ratio:.2f}:1 (< 4.5:1)"
+            assert (
+                hover_ratio >= 4.5
+            ), f"light a:hover code = {hover_ratio:.2f}:1 (< 4.5:1)"
             assert "site-search button[data-open-modal] > kbd" in css
             assert ".st-table-wrap" in css
             assert "display: table;" in css
@@ -154,13 +172,17 @@ class TestStarlightAndLandingWiring:
         assert "aria-label" in cfg
 
     def test_search_override_hides_shortcut_kbd(self) -> None:
-        search = (SITE_DIR / "src" / "components" / "Search.astro").read_text(encoding="utf-8")
+        search = (SITE_DIR / "src" / "components" / "Search.astro").read_text(
+            encoding="utf-8"
+        )
         assert "@astrojs/starlight/components/Search.astro" in search
         assert "shortcut.remove()" in search
         assert "display: none !important;" in search
 
     def test_markdown_content_wraps_tables(self) -> None:
-        md = (SITE_DIR / "src" / "components" / "MarkdownContent.astro").read_text(encoding="utf-8")
+        md = (SITE_DIR / "src" / "components" / "MarkdownContent.astro").read_text(
+            encoding="utf-8"
+        )
         assert "@mcptoolshop/site-theme/accessible-tables" in md
         assert "wrapAccessibleTablesHtml" in md
 
@@ -172,7 +194,9 @@ class TestStarlightAndLandingWiring:
         assert "aria-label" in index
 
 
-@pytest.mark.skipif(not DIST_DIR.is_dir(), reason="site/dist not built in Python-only CI")
+@pytest.mark.skipif(
+    not DIST_DIR.is_dir(), reason="site/dist not built in Python-only CI"
+)
 class TestBuiltSiteHtml:
     def test_handbook_tables_and_code_blocks_are_focusable_unique_regions(self) -> None:
         handbook_pages = sorted((DIST_DIR / "handbook").rglob("*.html"))
@@ -185,14 +209,16 @@ class TestBuiltSiteHtml:
                 r'<div class="st-table-wrap" tabindex="0" role="group" aria-label="[^"]+">',
                 html,
             )
-            assert len(wrapped) == len(tables), (
-                f"{page}: {len(wrapped)} wrapped tables vs {len(tables)} <table> tags"
-            )
+            assert len(wrapped) == len(
+                tables
+            ), f"{page}: {len(wrapped)} wrapped tables vs {len(tables)} <table> tags"
 
             pres = re.findall(r"<pre\b[^>]*>", html)
             for pre in pres:
                 assert 'tabindex="0"' in pre, f"{page}: <pre> missing tabindex=0: {pre}"
-                assert 'role="region"' in pre, f"{page}: <pre> missing role=region: {pre}"
+                assert (
+                    'role="region"' in pre
+                ), f"{page}: <pre> missing role=region: {pre}"
                 assert 'aria-label="' in pre, f"{page}: <pre> missing aria-label: {pre}"
 
             labels = re.findall(r'role="region"\s+aria-label="([^"]+)"', html)
@@ -203,11 +229,13 @@ class TestBuiltSiteHtml:
             group_dups = {k: v for k, v in Counter(group_labels).items() if v > 1}
             assert not group_dups, f"{page}: duplicate group aria-labels: {group_dups}"
 
-            search_btn = re.search(r"<button[^>]*data-open-modal[\s\S]*?</button>", html)
-            assert search_btn is not None, f"{page}: missing Search button"
-            assert "shortcut.remove()" in html, (
-                f"{page}: missing Search button <kbd> removal script"
+            search_btn = re.search(
+                r"<button[^>]*data-open-modal[\s\S]*?</button>", html
             )
+            assert search_btn is not None, f"{page}: missing Search button"
+            assert (
+                "shortcut.remove()" in html
+            ), f"{page}: missing Search button <kbd> removal script"
 
     def test_built_css_contains_remediations(self) -> None:
         css_bundle = "\n".join(

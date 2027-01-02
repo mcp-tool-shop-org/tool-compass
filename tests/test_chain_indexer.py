@@ -570,9 +570,9 @@ class TestChainSearch:
         for r in high_floor:
             assert r.score >= 0.99
         # Monotonicity: lowering the floor can only ADD results, never remove.
-        assert len(low_floor) >= len(high_floor), (
-            "lowering min_confidence must not reduce the result count"
-        )
+        assert len(low_floor) >= len(
+            high_floor
+        ), "lowering min_confidence must not reduce the result count"
 
 
 # =============================================================================
@@ -1014,9 +1014,7 @@ class TestEmbeddingDimSanity:
         assert "rebuild" in joined.lower()
 
     @pytest.mark.asyncio
-    async def test_load_succeeds_when_dim_matches(
-        self, chain_indexer, sample_chains
-    ):
+    async def test_load_succeeds_when_dim_matches(self, chain_indexer, sample_chains):
         """The happy path still works: matching dim loads normally."""
         self._seed_db(chain_indexer, sample_chains)
         await chain_indexer.build_chain_index(sample_chains)
@@ -1029,9 +1027,7 @@ class TestEmbeddingDimSanity:
         assert chain_indexer.index is not None
 
     @pytest.mark.asyncio
-    async def test_load_tolerates_missing_sidecar(
-        self, chain_indexer, sample_chains
-    ):
+    async def test_load_tolerates_missing_sidecar(self, chain_indexer, sample_chains):
         """A legacy index built before the sidecar existed (no .dim file)
         must still load — a MISSING sidecar is not a mismatch.
         """

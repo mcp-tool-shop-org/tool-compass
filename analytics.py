@@ -43,6 +43,7 @@ def _resolve_default_analytics_db_path(cfg: Optional[Any] = None) -> Path:
 
     return resolve_analytics_db_path(cfg)
 
+
 # Current analytics schema version. Bump + add a block to _run_migrations
 # whenever the table shape changes. See module docstring for the pattern.
 CURRENT_SCHEMA_VERSION = 1
@@ -185,9 +186,7 @@ class CompassAnalytics:
                         "analytics DB is closed; cannot reopen"
                     )
                 if self.db is None:
-                    conn = sqlite3.connect(
-                        str(self.db_path), check_same_thread=False
-                    )
+                    conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
                     conn.row_factory = sqlite3.Row
                     self._apply_sqlite_pragmas(conn)
                     self._init_db(conn)
@@ -324,9 +323,7 @@ class CompassAnalytics:
         self._run_migrations(db)
         logger.info(f"Analytics database initialized at {self.db_path}")
 
-    def get_schema_version(
-        self, db: Optional[sqlite3.Connection] = None
-    ) -> int:
+    def get_schema_version(self, db: Optional[sqlite3.Connection] = None) -> int:
         """Return the current analytics DB schema version (MCC-B-003).
 
         Accepts an optional connection so it can be called during lazy init
@@ -357,9 +354,7 @@ class CompassAnalytics:
         """
         current = self.get_schema_version(db)
         if current == CURRENT_SCHEMA_VERSION:
-            logger.debug(
-                f"Analytics schema version {current}; no migrations needed"
-            )
+            logger.debug(f"Analytics schema version {current}; no migrations needed")
             return
         # No migrations registered yet. Future versions add blocks here
         # in strict ascending order and bump schema_meta at the end.
@@ -684,8 +679,7 @@ class CompassAnalytics:
 
             with self._lock:
                 cur = db.execute(
-                    "DELETE FROM tool_calls "
-                    "WHERE created_at < datetime('now', ?)",
+                    "DELETE FROM tool_calls " "WHERE created_at < datetime('now', ?)",
                     (modifier,),
                 )
                 total_deleted += cur.rowcount or 0
@@ -754,9 +748,7 @@ class CompassAnalytics:
         if retention_days <= 0:
             return 0
 
-        total_deleted = await asyncio.to_thread(
-            self._prune_delete_sync, retention_days
-        )
+        total_deleted = await asyncio.to_thread(self._prune_delete_sync, retention_days)
 
         # Reclaim freed pages off the event loop and without holding self._lock.
         if total_deleted > 0:
@@ -857,9 +849,7 @@ class CompassAnalytics:
                 )
                 new_cache[tool_name] = entry
 
-                embedding_blob = (
-                    embedding.tobytes() if embedding is not None else None
-                )
+                embedding_blob = embedding.tobytes() if embedding is not None else None
                 schema_json = json.dumps(schema) if schema else None
                 upserts.append(
                     (
@@ -876,9 +866,7 @@ class CompassAnalytics:
                 # not abort the refresh (or record_tool_call every 100
                 # calls). Match load_hot_cache_from_db's skip set.
                 skipped += 1
-                logger.warning(
-                    f"Skipping corrupt hot_tools row '{tool_name}': {e}"
-                )
+                logger.warning(f"Skipping corrupt hot_tools row '{tool_name}': {e}")
                 self._note_degraded("refresh_hot_cache", e)
                 continue
 
