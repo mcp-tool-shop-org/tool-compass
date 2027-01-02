@@ -903,3 +903,81 @@ class TestAnalyticsNonBlockingAndSingleCommit:
         await analytics.record_search("query", [], 1.0)
         analytics._record_search_sync("query", "h", None, 0, 1.0, None, None)
         analytics.close()
+
+
+class TestWaveGG18A11yAndCI:
+    """[fd89c4d7, b90f6aa3, f5ea2b1e, 6c55b45f, 583d7015] UI a11y & CI hygiene."""
+
+    def test_tool_details_examples_are_keyboard_focusable_regions(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            "CREATE TABLE tools (name TEXT, description TEXT, category TEXT, server TEXT, parameters TEXT, examples TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO tools VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                "alpha:read",
+                "Read data",
+                "file",
+                "alpha",
+                '{"path": "string"}',
+                '["read(a)", "read(b)"]',
+            ),
+        )
+        fake_idx = MagicMock(db=conn)
+        try:
+            with patch.object(ui, "get_index", return_value=fake_idx):
+                markup = ui.get_tool_details("alpha:read")
+        finally:
+            conn.close()
+        assert (
+            "tabindex='0' role='region' aria-label='Example 1 for alpha:read'" in markup
+        )
+        assert (
+            "tabindex='0' role='region' aria-label='Example 2 for alpha:read'" in markup
+        )
+
+    def test_system_status_grid_reflows_at_320px(self):
+        fake_idx = MagicMock()
+        fake_idx.get_stats.return_value = {
+            "total_tools": 1,
+            "core_tools": 1,
+            "by_server": {"alpha": 1},
+            "by_category": {"file": 1},
+        }
+        with (
+            patch.object(ui, "get_index", return_value=fake_idx),
+            patch.object(ui, "get_analytics_instance", return_value=None),
+        ):
+            markup = ui.get_system_status()
+        assert "minmax(min(100%, 300px), 1fr)" in markup
+        assert "minmax(300px, 1fr)" not in markup
+
+    def test_search_results_heading_omits_disallowed_status_role(self):
+        ui_src = (Path(__file__).resolve().parent.parent / "ui.py").read_text(
+            encoding="utf-8"
+        )
+        assert '<h2 id="search-results-count" role="status"' not in ui_src
+        assert '<div role="status" aria-live="polite" aria-atomic="true">' in ui_src
+
+    def test_ci_checkout_steps_disable_persist_credentials_and_single_linux_pytest(
+        self,
+    ):
+        ci_text = (
+            Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml"
+        ).read_text(encoding="utf-8")
+        checkouts = [
+            idx
+            for idx, line in enumerate(ci_text.splitlines())
+            if "uses: actions/checkout@" in line
+        ]
+        assert len(checkouts) >= 8
+        lines = ci_text.splitlines()
+        for idx in checkouts:
+            window = "\n".join(lines[idx : idx + 4])
+            assert (
+                "persist-credentials: false" in window
+            ), f"checkout at line {idx + 1} missing persist-credentials: false"
+        assert "if: matrix.os != 'ubuntu-latest'" in ci_text
+        assert "npm audit --audit-level=high" in ci_text

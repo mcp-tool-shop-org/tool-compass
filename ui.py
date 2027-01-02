@@ -575,10 +575,11 @@ def search_tools(
     )
     html_parts.append(
         '<div role="region" aria-label="Search results">'
-        f'<h2 id="search-results-count" role="status" tabindex="-1" '
-        f'aria-live="polite" aria-atomic="true" '
+        '<div role="status" aria-live="polite" aria-atomic="true">'
+        f'<h2 id="search-results-count" tabindex="-1" '
         f'style="color: #b4b4c4; font-size: 1em; font-weight: normal; '
         f'margin: 0 0 12px 0;">{count_text}</h2>'
+        "</div>"
     )
     # Combobox popup listbox owns the role="option" elements via aria-owns so
     # combobox aria-controls="search-results-list" strictly targets role="listbox"
@@ -1133,8 +1134,18 @@ def get_tool_details(tool_name: str) -> str:
     examples_html = ""
     if examples:
         examples_html = f"<h3 style='color: #81c784; margin-top: 24px; font-size: 1.05em;'>Examples ({len(examples)})</h3>"
-        for ex in examples:
-            examples_html += f"<pre style='background: #22223e; color: #e8e8f0; padding: 16px; border-radius: 4px; overflow-x: auto; font-family: {mono}; line-height: 1.5;'>{html.escape(truncate_text(ex, 200), quote=True)}</pre>"
+        for ex_idx, ex in enumerate(examples, start=1):
+            ex_label = (
+                f"Example {ex_idx} for {safe_tool_name}"
+                if len(examples) > 1
+                else f"Example for {safe_tool_name}"
+            )
+            examples_html += (
+                f"<pre tabindex='0' role='region' aria-label='{ex_label}' "
+                f"style='background: #22223e; color: #e8e8f0; padding: 16px; "
+                f"border-radius: 4px; overflow-x: auto; font-family: {mono}; "
+                f"line-height: 1.5;'>{html.escape(truncate_text(ex, 200), quote=True)}</pre>"
+            )
 
     return f"""
     <div role="status" aria-live="polite" aria-atomic="true" style="padding: 16px;">
@@ -1829,7 +1840,7 @@ def get_system_status() -> str:
         return '<span aria-hidden="true">❌</span> Disabled'
 
     out = f"""
-    <div role="status" aria-live="polite" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+    <div role="status" aria-live="polite" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px;">
         <div>
             <h2 style="color: #4fc3f7; font-size: 1.2em;">System Health</h2>
             <ul style="color: #e8e8f0; list-style: none; padding-left: 0;">

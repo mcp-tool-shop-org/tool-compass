@@ -6,7 +6,7 @@
   "license": "MIT",
   "author": "mcp-tool-shop",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "bin": {
     "tool-compass": "bin/tool-compass.js"
