@@ -11,7 +11,7 @@ import os
 import threading
 import numpy as np
 from abc import ABC, abstractmethod
-from collections import deque
+from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any, List, Dict, Optional, Sequence
 from dataclasses import dataclass
@@ -604,6 +604,9 @@ class CompassIndex:
         self._catalog_cache: Optional[List[Dict[str, Any]]] = None
         self._exact_name_cache_key: Optional[tuple] = None
         self._exact_name_cache: Optional[tuple] = None
+        # d6e97090: bounded per-query embedding memo so compass() can reuse the
+        # query vector across tool search and chain search without double-embedding.
+        self._recent_query_embeddings: OrderedDict[str, np.ndarray] = OrderedDict()
 
         # IDX-COMPOSED-002: while build_index holds its BEGIN IMMEDIATE
         # rebuild transaction, embedding-cache mutations must NOT commit the
@@ -1442,6 +1445,7 @@ class CompassIndex:
         top_k: int = 5,
         category_filter: Optional[str] = None,
         server_filter: Optional[str] = None,
+        query_embedding: Optional[np.ndarray] = None,
     ) -> List[SearchResult]:
         """
         Search for tools matching the query intent.
@@ -1451,6 +1455,7 @@ class CompassIndex:
             top_k: Number of results to return
             category_filter: Optional category to filter by
             server_filter: Optional server to filter by
+            query_embedding: Optional precomputed query vector (d6e97090)
 
         Returns:
             List of SearchResult ordered by relevance
@@ -1463,7 +1468,12 @@ class CompassIndex:
         # Generate query embedding outside the DB/HNSW lock — embed may
         # await, and F-5ce336e7 forbids awaiting while a tools-table txn
         # (or this lock's rebuild section) is held on the search connection.
-        query_embedding = await self.embedder.embed_query(query)
+        if query_embedding is None:
+            query_embedding = await self.embedder.embed_query(query)
+        self._recent_query_embeddings[query] = query_embedding
+        self._recent_query_embeddings.move_to_end(query)
+        while len(self._recent_query_embeddings) > 32:
+            self._recent_query_embeddings.popitem(last=False)
 
         with self._db_write_lock:
             index = self.index

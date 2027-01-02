@@ -430,7 +430,11 @@ class ChainIndexer:
             return False
 
     async def search_chains(
-        self, query: str, top_k: int = 3, min_confidence: float = 0.3
+        self,
+        query: str,
+        top_k: int = 3,
+        min_confidence: float = 0.3,
+        query_embedding: Optional[np.ndarray] = None,
     ) -> List[ChainSearchResult]:
         """
         Search for relevant tool chains.
@@ -439,6 +443,7 @@ class ChainIndexer:
             query: Natural language search query
             top_k: Maximum number of results
             min_confidence: Minimum similarity threshold
+            query_embedding: Optional precomputed query vector (d6e97090)
 
         Returns:
             List of ChainSearchResult sorted by score
@@ -446,8 +451,9 @@ class ChainIndexer:
         if self.index is None or self.index.get_current_count() == 0:
             return []
 
-        # Generate query embedding
-        query_embedding = await self.embedder.embed_query(query)
+        # Reuse caller-provided query embedding when available (d6e97090)
+        if query_embedding is None:
+            query_embedding = await self.embedder.embed_query(query)
 
         # Search HNSW
         search_k = min(top_k * 2, self.index.get_current_count())

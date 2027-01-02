@@ -1741,6 +1741,44 @@ def _lexical_search_fallback(
     }
     query_idf_sum = sum(idf_map.get(st, 1.0) for st in eval_stems)
 
+    # d3aa2b53: precompute lowercased query tokens and per-server metadata tokens
+    # once per search instead of retokenizing server metadata and joining 9 fields
+    # on every tool row.
+    eval_tokens_lower = tuple(tok.lower() for tok in eval_tokens)
+    srv_meta_cache: Dict[str, tuple] = {}
+
+    def _get_srv_meta_scored(srv_key: str, srv_low: str) -> tuple:
+        cached = srv_meta_cache.get(srv_key)
+        if cached is not None:
+            return cached
+        s_desc, s_kws, s_cat = _backend_meta_for_server(cfg, srv_key)
+        s_desc_lower = s_desc.lower()
+        s_kws_lower = [k.lower() for k in s_kws]
+        s_kw_stems = {
+            _norm_stem(t)
+            for t in _tokenize_search_terms(" ".join([srv_low, s_cat, *s_kws_lower]))
+        }
+        s_desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(s_desc_lower)}
+        s_kw_matched = {st for st in primary_eval_stems if st in s_kw_stems}
+        s_desc_only = {
+            st
+            for st in primary_eval_stems
+            if st in s_desc_stems and st not in s_kw_stems
+        }
+        s_meta_hits = len(s_kw_matched) + len(s_desc_only)
+        s_blob = " ".join([srv_low, s_desc_lower, s_cat, *s_kws_lower])
+        entry = (
+            s_desc_lower,
+            s_kws_lower,
+            s_cat,
+            s_kw_matched,
+            s_desc_only,
+            s_meta_hits,
+            s_blob,
+        )
+        srv_meta_cache[srv_key] = entry
+        return entry
+
     scored: List[tuple[float, float, int, str, Dict[str, Any]]] = []
     for pr in parsed_rows:
         name_val = pr["name_val"]
@@ -1763,16 +1801,15 @@ def _lexical_search_fallback(
             else str(examples_val).lower()
         )
 
-        srv_desc, srv_kws, srv_cat = _backend_meta_for_server(cfg, srv_val)
-        srv_desc_lower = srv_desc.lower()
-        srv_kws_lower = [k.lower() for k in srv_kws]
-        srv_kw_stems = {
-            _norm_stem(t)
-            for t in _tokenize_search_terms(
-                " ".join([srv_lower, srv_cat, *srv_kws_lower])
-            )
-        }
-        srv_desc_stems = {_norm_stem(t) for t in _tokenize_search_terms(srv_desc_lower)}
+        (
+            srv_desc_lower,
+            srv_kws_lower,
+            srv_cat,
+            srv_kw_stems_matched,
+            srv_desc_only_matched,
+            srv_meta_hits,
+            srv_blob,
+        ) = _get_srv_meta_scored(srv_val, srv_lower)
         name_tokens = (
             pr.get("name_tokens")
             if "name_tokens" in pr
@@ -1805,13 +1842,6 @@ def _lexical_search_fallback(
                 tool_stem_hits += 1
                 matched_tool_stems.add(st)
 
-        srv_kw_stems_matched = {st for st in primary_eval_stems if st in srv_kw_stems}
-        srv_desc_only_matched = {
-            st
-            for st in primary_eval_stems
-            if st in srv_desc_stems and st not in srv_kw_stems
-        }
-        srv_meta_hits = len(srv_kw_stems_matched) + len(srv_desc_only_matched)
         # Only credit server domain terms not already counted inside tool zones so
         # a single repeated word ('character' in both tool desc and server keywords)
         # is never double-counted over multi-concept coverage.
@@ -1821,20 +1851,18 @@ def _lexical_search_fallback(
             matched_tool_stems | srv_kw_stems_matched | srv_desc_only_matched
         )
 
-        full_blob = " ".join(
-            [
-                name_lower,
-                desc_lower,
-                srv_lower,
-                cat_lower,
-                params_lower,
-                examples_lower,
-                srv_desc_lower,
-                srv_cat,
-                *srv_kws_lower,
-            ]
+        substr_hits = sum(
+            1
+            for tok in eval_tokens_lower
+            if (
+                tok in name_lower
+                or tok in desc_lower
+                or tok in srv_blob
+                or tok in cat_lower
+                or tok in params_lower
+                or tok in examples_lower
+            )
         )
-        substr_hits = sum(1 for tok in eval_tokens if tok.lower() in full_blob)
         matched_count = max(tool_stem_hits + srv_meta_hits, substr_hits)
 
         is_passive_meta = bool(pr["bare_name_raw_set"] & _META_TOOL_TOKENS)
@@ -3134,9 +3162,33 @@ async def compass(
         try:
             chain_indexer = await get_chain_indexer_instance()
             if chain_indexer:
-                chain_results = await chain_indexer.search_chains(
-                    intent, top_k=3, min_confidence=min_confidence
+                # d6e97090: reuse query embedding computed during index.search()
+                # when both indexes share the same embedder, avoiding a second
+                # identical embedding round-trip.
+                recent_vecs = getattr(index, "_recent_query_embeddings", None)
+                cached_vec = (
+                    recent_vecs.get(intent)
+                    if isinstance(recent_vecs, dict)
+                    and getattr(chain_indexer, "embedder", None)
+                    is getattr(index, "embedder", None)
+                    else None
                 )
+                if cached_vec is not None:
+                    try:
+                        chain_results = await chain_indexer.search_chains(
+                            intent,
+                            top_k=3,
+                            min_confidence=min_confidence,
+                            query_embedding=cached_vec,
+                        )
+                    except TypeError:
+                        chain_results = await chain_indexer.search_chains(
+                            intent, top_k=3, min_confidence=min_confidence
+                        )
+                else:
+                    chain_results = await chain_indexer.search_chains(
+                        intent, top_k=3, min_confidence=min_confidence
+                    )
                 for cr in chain_results:
                     chain_matches.append(
                         {
