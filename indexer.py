@@ -810,9 +810,7 @@ class CompassIndex:
         except sqlite3.OperationalError as e:
             logger.debug(f"embedding_cache put failed: {e}")
 
-    def _cache_put_batch(
-        self, items: List[tuple[str, np.ndarray, int, str]]
-    ) -> None:
+    def _cache_put_batch(self, items: List[tuple[str, np.ndarray, int, str]]) -> None:
         """Persist multiple embedding-cache vectors in a single SQLite commit (a12c08e0).
 
         Avoids issuing one SQLite commit (and disk sync) per tool during cold
