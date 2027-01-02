@@ -860,3 +860,67 @@ class TestInitEmptyAndStateDir:
         assert reloaded.load_index() is True
         assert len(reloaded._id_to_name) == 0
         await reloaded.close()
+
+    @pytest.mark.asyncio
+    async def test_cold_build_index_uses_wal_and_batches_cache_commits(
+        self, temp_index_path, temp_db_path, mock_embedder
+    ):
+        """a12c08e0: _init_db enables WAL+NORMAL and build_index persists all
+        cache misses via a single batched commit instead of N per-tool commits."""
+        tools = [
+            ToolDefinition(
+                name=f"srv:tool_{i}",
+                description=f"Unique tool description {i}",
+                category="test",
+                server="srv",
+                parameters={"x": "str"},
+                examples=[f"example {i}"],
+                is_core=False,
+            )
+            for i in range(25)
+        ]
+
+        index = CompassIndex(
+            index_path=temp_index_path,
+            db_path=temp_db_path,
+            embedder=mock_embedder,
+            vector_backend="numpy",
+        )
+        put_calls = 0
+        batch_calls = 0
+        orig_put = index._cache_put
+        orig_batch = index._cache_put_batch
+
+        def _counting_put(*args, **kwargs):
+            nonlocal put_calls
+            put_calls += 1
+            return orig_put(*args, **kwargs)
+
+        def _counting_batch(*args, **kwargs):
+            nonlocal batch_calls
+            batch_calls += 1
+            return orig_batch(*args, **kwargs)
+
+        index._cache_put = _counting_put
+        index._cache_put_batch = _counting_batch
+
+        await index.build_index(tools)
+
+        assert put_calls == 0, "cold build_index must not commit embeddings one tool at a time"
+        assert batch_calls == 1, "cold build_index must persist all cache misses in one batch"
+
+        journal = index.db.execute("PRAGMA journal_mode").fetchone()[0].lower()
+        assert journal == "wal", f"expected WAL journal_mode, got {journal!r}"
+
+        cached_count = index.db.execute(
+            "SELECT COUNT(*) AS c FROM embedding_cache"
+        ).fetchone()["c"]
+        assert cached_count == len(tools)
+
+        # Warm rebuild hits 100% cache with zero extra batch puts
+        batch_calls = 0
+        await index.build_index(tools)
+        assert batch_calls == 0
+        assert index.get_cache_stats()["hits"] >= len(tools)
+
+        await index.close()

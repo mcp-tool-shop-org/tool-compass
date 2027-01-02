@@ -810,6 +810,43 @@ class CompassIndex:
         except sqlite3.OperationalError as e:
             logger.debug(f"embedding_cache put failed: {e}")
 
+    def _cache_put_batch(
+        self, items: List[tuple[str, np.ndarray, int, str]]
+    ) -> None:
+        """Persist multiple embedding-cache vectors in a single SQLite commit (a12c08e0).
+
+        Avoids issuing one SQLite commit (and disk sync) per tool during cold
+        index builds, full syncs, and model switches. Respects
+        ``self._deferred_cache_ops`` when called inside an open rebuild txn.
+        """
+        if not items or self.db is None:
+            return
+        rows = [
+            (
+                text_hash,
+                np.asarray(vector, dtype=np.float32).reshape(-1).tobytes(),
+                int(dim),
+                provider,
+            )
+            for text_hash, vector, dim, provider in items
+        ]
+        if self._deferred_cache_ops is not None:
+            for text_hash, blob, dim, provider in rows:
+                self._deferred_cache_ops.append(("put", text_hash, blob, dim, provider))
+            return
+        try:
+            with self._db_write_lock:
+                self.db.executemany(
+                    """
+                    INSERT OR REPLACE INTO embedding_cache (text_hash, vector, dim, provider)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    rows,
+                )
+                self.db.commit()
+        except sqlite3.OperationalError as e:
+            logger.debug(f"embedding_cache batch put failed: {e}")
+
     def _flush_deferred_cache_ops_list(self, ops: List[tuple]) -> None:
         """Apply deferred embedding-cache ops AFTER build_index's own commit.
 
@@ -824,23 +861,29 @@ class CompassIndex:
             return
         try:
             with self._db_write_lock:
+                put_rows = []
+                del_rows = []
                 for op in ops:
                     if op[0] == "put":
                         _, text_hash, blob, dim, provider = op
-                        self.db.execute(
-                            """
-                            INSERT OR REPLACE INTO embedding_cache
-                                (text_hash, vector, dim, provider)
-                            VALUES (?, ?, ?, ?)
-                            """,
-                            (text_hash, blob, dim, provider),
-                        )
+                        put_rows.append((text_hash, blob, dim, provider))
                     elif op[0] == "delete":
                         _, text_hash = op
-                        self.db.execute(
-                            "DELETE FROM embedding_cache WHERE text_hash = ?",
-                            (text_hash,),
-                        )
+                        del_rows.append((text_hash,))
+                if del_rows:
+                    self.db.executemany(
+                        "DELETE FROM embedding_cache WHERE text_hash = ?",
+                        del_rows,
+                    )
+                if put_rows:
+                    self.db.executemany(
+                        """
+                        INSERT OR REPLACE INTO embedding_cache
+                            (text_hash, vector, dim, provider)
+                        VALUES (?, ?, ?, ?)
+                        """,
+                        put_rows,
+                    )
                 self.db.commit()
         except sqlite3.OperationalError as e:
             logger.debug(f"deferred embedding_cache flush failed: {e}")
@@ -899,6 +942,13 @@ class CompassIndex:
         with self._db_write_lock:
             self.db = sqlite3.connect(str(self.db_path), check_same_thread=False)
             self.db.row_factory = sqlite3.Row
+            # a12c08e0: align index DB pragmas with analytics/chain_indexer/sync_manager
+            # so index writes avoid per-commit rollback journal FULL fsync stalls.
+            try:
+                self.db.execute("PRAGMA journal_mode = WAL")
+                self.db.execute("PRAGMA synchronous = NORMAL")
+            except sqlite3.OperationalError:
+                pass
 
             self.db.executescript("""
                 CREATE TABLE IF NOT EXISTS tools (
@@ -1089,13 +1139,12 @@ class CompassIndex:
                     f"setting embedding_dim to the model's width."
                 )
             if use_cache:
-                for j, mi in enumerate(miss_indices):
-                    self._cache_put(
-                        hashes[mi],
-                        miss_embeddings[j],
-                        dim,
-                        provider,
-                    )
+                self._cache_put_batch(
+                    [
+                        (hashes[mi], miss_embeddings[j], dim, provider)
+                        for j, mi in enumerate(miss_indices)
+                    ]
+                )
         else:
             miss_embeddings = np.zeros((0, dim), dtype=np.float32)
         embed_time = time.time() - embed_start
