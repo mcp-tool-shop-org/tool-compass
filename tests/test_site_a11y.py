@@ -94,9 +94,9 @@ class TestGlobalCssA11y:
         # Must sit outside @layer components so it beats Tailwind v4 focus:fixed.
         layer_start = css.index("@layer components")
         rule_pos = css.index(selector)
-        assert rule_pos > css.index("\n}\n", layer_start), (
-            "Skip-link focus override must be unlayered (after @layer components)"
-        )
+        assert rule_pos > css.index(
+            "\n}\n", layer_start
+        ), "Skip-link focus override must be unlayered (after @layer components)"
         block = css[rule_pos:]
         for needle in (
             "position: static;",
